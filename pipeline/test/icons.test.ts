@@ -369,6 +369,27 @@ test("the previous build's icon is kept when this run cannot download, and dropp
   for (const dir of [dataDir, down.cacheDir, refused.cacheDir, denied.cacheDir]) rmSync(dir, { recursive: true });
 });
 
+test("the previous build's icon is dropped when a lookup that ran in this run no longer finds its original", async () => {
+  const png = await icon(180);
+  const dataDir = mkdtempSync(join(tmpdir(), "prev-"));
+  mkdirSync(join(dataDir, "icons"));
+  const site = "https://tool.example.org/";
+  const url = `${site}apple.png`;
+  const webp = await sharp(png).resize(192, 192).webp().toBuffer();
+  const file = `icons/${sha256(webp).slice(0, 16)}.webp`;
+  writeFileSync(join(dataDir, file), webp);
+  const record: IconRecord = { file, fileLarge: file, app: "android-foss-org-ex-site", name: "org.ex.site", rule: "site-icon", original: { url, sha256: sha256(png) }, revision: null, retrieved: "2026-11-01", author: "x", license: "MIT", project: null, changes: "resized" };
+  const html = { headers: { "content-type": "text/html" } };
+  const looked = await iconWorld({ website: site, routes: { [site]: { ...html, body: `<link rel="apple-touch-icon" href="/apple.png">` }, [url]: { body: png } } });
+  rmSync(join(looked.cacheDir, "originals"), { recursive: true });
+  const down = await iconWorld({ website: site, cacheDir: looked.cacheDir, offline: true, previous: { records: [record], dataDir } });
+  assert.equal(down.result.paths.get(record.app), file, "the cached lookup still states the icon; only its download failed");
+  const gone = await iconWorld({ website: site, routes: { [site]: { ...html, body: "<p>moved</p>" } }, previous: { records: [record], dataDir } });
+  assert.equal(gone.result.paths.size, 0, "no source states the original any more");
+  assert.deepEqual(gone.result.report.kept, []);
+  for (const dir of [dataDir, looked.cacheDir, gone.cacheDir]) rmSync(dir, { recursive: true });
+});
+
 test("a spent budget leaves lookups for a later run without failing the build", async () => {
   const entries = ["a", "b", "c"].map((name) => entry({ name, url: `https://${name}.example.org/` }));
   const identity = identify({ entries, categories: SOURCE_CATEGORIES, fdroid: fakeIndex("fdroid", {}), izzy: fakeIndex("izzy", {}), github: fakeGithub(), previous: null, overrides: NO_OVERRIDES });

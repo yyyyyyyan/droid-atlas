@@ -17,8 +17,9 @@
  *  6. Record: one `IconRecord` per app with an icon (icons.json).
  *  7. A lookup or download that fails or is rate-limited never fails the
  *     build, and never removes an icon the previous build had: that icon is
- *     kept unless the app or its source is now denied or its original was
- *     refused by a gate in this run.
+ *     kept unless the app or its source is now denied, its original was
+ *     refused by a gate in this run, or no source states that original any
+ *     more (a lookup that ran found the repository or page without it).
  */
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -496,10 +497,12 @@ export async function buildIcons(inputs: readonly IconInput[], options: IconOpti
     outcomes.set(app, [...(outcomes.get(app) ?? []), text]);
   };
 
+  const candidatesOf = (id: string): IconCandidate[] => [...(indexed.get(id) ?? []), ...reviewedCandidates(id, options.policy), ...(cache.entries[id]?.candidates ?? [])];
+  const statedUrls = (id: string): Set<string> => new Set(candidatesOf(id).map((candidate) => candidate.url));
+
   const chosen = new Map<string, Chosen>();
   const select = async ({ app }: IconInput, skip: ReadonlySet<string>): Promise<void> => {
-    const discovered = cache.entries[app.id]?.candidates ?? [];
-    const candidates = [...(indexed.get(app.id) ?? []), ...reviewedCandidates(app.id, options.policy), ...discovered];
+    const candidates = candidatesOf(app.id);
     for (const candidate of candidates) {
       if (skip.has(candidate.url)) continue;
       const veto = deniedSource(candidate, options.policy);
@@ -631,7 +634,7 @@ export async function buildIcons(inputs: readonly IconInput[], options: IconOpti
     if (records.has(app.id) || deniedApp(app, options.policy)) continue;
     const before = previous.get(app.id);
     const dataDir = options.previous?.dataDir ?? null;
-    if (before && dataDir && !refusedUrls.has(before.original.url) && !deniedSource({ rule: before.rule, url: before.original.url }, options.policy)) {
+    if (before && dataDir && statedUrls(app.id).has(before.original.url) && !refusedUrls.has(before.original.url) && !deniedSource({ rule: before.rule, url: before.original.url }, options.policy)) {
       const files = [before.file, before.fileLarge].map((file) => ({ file, path: join(dataDir, file) }));
       if (files.every(({ file, path }) => /^icons\/[0-9a-f]{16}\.webp$/.test(file) && existsSync(path) && sha256Hex(readFileSync(path)).startsWith(file.slice(6, 22)))) {
         for (const { file, path } of files) outputs.set(file.slice(6), readFileSync(path));
