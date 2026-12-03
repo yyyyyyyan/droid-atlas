@@ -8,7 +8,7 @@ import { test } from "node:test";
 import sharp from "sharp";
 import type { App } from "../../schema/catalog.ts";
 import type { IconRecord } from "../../schema/parts.ts";
-import { basisOf, discover, DISCOVERY_RULES, dueReason, forgePage, missBackoffDays, Net, ownsModule, RateLimited, retryAfterMs, type DiscoveryEntry, type DiscoveryTarget } from "../icon-discovery.ts";
+import { basisOf, discover, DISCOVERY_RULES, dueReason, forgePage, missBackoffDays, Net, ownsModule, RateLimited, retryAfterMs, Unavailable, type DiscoveryEntry, type DiscoveryTarget } from "../icon-discovery.ts";
 import { checkImage, encodeIcon } from "../icon-image.ts";
 import { buildIcons, deniedApp, deniedSource, discoveryTarget, gitBlobId, readIconPolicy, templateApps, type IconPolicyFile } from "../icons.ts";
 import { fetchableUrl, launcherIcons, pageIcons, playIcon, privateAddress, readmeLogo, safeRepoPath } from "../icon-sources.ts";
@@ -203,6 +203,21 @@ test("repository: fastlane first, then the launcher icon of the module whose man
     ],
   );
   assert.ok(candidates.every((c) => c.expect?.kind === "git-blob" && c.revision === HEAD));
+});
+
+test("a source that fails for now fails the lookup, so the cached candidates stay; a source that is not there gives nothing", async () => {
+  const site = "https://tool.example.org/";
+  const page = { body: `<link rel="manifest" href="/site.webmanifest">`, headers: { "content-type": "text/html" } };
+  const target: DiscoveryTarget = { app: "x", name: "Tool", github: null, gitlab: null, codeberg: null, website: site, play: null };
+  await assert.rejects(discover(target, net(fakeWeb({ [site]: page, [`${site}site.webmanifest`]: { status: 503 } }))), Unavailable, "manifest: HTTP 503");
+  const offline = (async (input: string | URL | Request) => {
+    if (String(input) === site) return new Response(page.body, { headers: page.headers });
+    throw new TypeError("fetch failed");
+  }) as typeof fetch;
+  await assert.rejects(discover(target, net(offline)), Unavailable, "manifest: the connection failed");
+  assert.deepEqual(await discover(target, net(fakeWeb({ [site]: page }))), [], "manifest: HTTP 404");
+  const { routes, target: repo } = await githubWorld({ "assets/logo.png": await icon(256) }, `<img src="assets/logo.png" alt="Tool">`);
+  await assert.rejects(discover(repo, net(fakeWeb({ ...routes, [`${RAW}/README.md`]: { status: 502 } }))), Unavailable, "README: HTTP 502");
 });
 
 test("README: the image marked as the logo, never a badge, a store button, a screenshot or a file outside the repository", async () => {

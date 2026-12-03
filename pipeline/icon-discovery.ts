@@ -147,6 +147,14 @@ export function dueReason(target: DiscoveryTarget, entry: DiscoveryEntry | undef
 
 export class RateLimited extends Error {}
 
+/** A request that failed for now (a server error or a failed connection): the lookup fails rather than read it as absence. */
+export class Unavailable extends Error {}
+
+/** Errors that stop a lookup instead of reading as "nothing there". */
+function stopsLookup(error: unknown): boolean {
+  return error instanceof RateLimited || error instanceof Unavailable;
+}
+
 export interface NetBudgets {
   /** GitHub REST API requests (the workflow token allows about 1,000 an hour). */
   githubApi: number;
@@ -265,7 +273,9 @@ export class Net {
       this.used.web++;
       await this.publicHost(url.hostname);
       await this.spaced(url.hostname);
-      const response = await this.options.fetchImpl(url.href, { headers: { accept, "user-agent": USER_AGENT, "accept-language": "en" }, redirect: "manual" });
+      const response = await this.options.fetchImpl(url.href, { headers: { accept, "user-agent": USER_AGENT, "accept-language": "en" }, redirect: "manual" }).catch((error: unknown) => {
+        throw new Unavailable(`${url.href}: ${error instanceof Error ? error.message : String(error)}`);
+      });
       if (response.status >= 300 && response.status < 400) {
         const next = response.headers.get("location");
         const target: URL | null = next ? fetchableUrl(next, url.href) : null;
@@ -284,6 +294,7 @@ export class Net {
         this.limited.add(url.hostname);
         throw new RateLimited(`${url.hostname}: HTTP ${response.status}`);
       }
+      if (response.status >= 500) throw new Unavailable(`${url.href}: HTTP ${response.status}`);
       if (!response.ok) throw new Error(`${url.href}: HTTP ${response.status}`);
       const declared = Number(response.headers.get("content-length") ?? "0");
       if (declared > maxBytes) throw new Error(`${url.href}: ${declared} bytes is too large`);
@@ -346,7 +357,7 @@ interface Forge {
   avatar: { url: string; rule: IconRule } | null;
 }
 
-/** Looks up one app. Throws `RateLimited` when a budget or a host stops it; the caller then keeps the old entry. */
+/** Looks up one app. Throws `RateLimited` when a budget or a host stops it and `Unavailable` when a source fails for now; the caller then keeps the old entry. */
 export async function discover(target: DiscoveryTarget, net: Net): Promise<IconCandidate[]> {
   const candidates: IconCandidate[] = [];
   const forge = await openForge(target, net);
@@ -566,12 +577,12 @@ async function adaptiveCandidate(forge: Forge, modules: readonly ManifestIcon[],
   return null;
 }
 
-/** The value, or null when the request failed for a reason other than a spent budget or a rate limit, which still stop the lookup. */
+/** The value, or null when the request failed for good; a spent budget, a rate limit or a failure for now still stops the lookup. */
 async function optional<T>(request: Promise<T>): Promise<T | null> {
   try {
     return await request;
   } catch (error) {
-    if (error instanceof RateLimited) throw error;
+    if (stopsLookup(error)) throw error;
     return null;
   }
 }
@@ -604,10 +615,7 @@ async function siteCandidates(website: string, net: Net): Promise<IconCandidate[
   const declared = pageIcons(html, finalUrl.href, MIN_SOURCE_PX);
   const urls: URL[] = [];
   if (declared.manifest) {
-    const text = await net.text(declared.manifest.href, 256 * 1024).catch((error: unknown) => {
-      if (error instanceof RateLimited) throw error;
-      return null;
-    });
+    const text = await optional(net.text(declared.manifest.href, 256 * 1024));
     const manifest = text ? parseJsonOrNull(text) : null;
     if (manifest) urls.push(...manifestIcons(manifest, declared.manifest.href, MIN_SOURCE_PX).slice(0, 2));
   }
