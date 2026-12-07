@@ -27,7 +27,7 @@ repos:
         args: [--force-exclude]
 
   - repo: https://github.com/zizmorcore/zizmor-pre-commit
-    rev: v1.33.0
+    rev: v1.33.1
     hooks:
       - id: zizmor
 
