@@ -149,51 +149,153 @@ export function githubToken(): string {
 export type Fetch = (url: string, init: { method: string; headers: Record<string, string>; body: string }) => Promise<{
   ok: boolean;
   status: number;
+  headers?: Pick<Headers, "get">;
   json(): Promise<unknown>;
 }>;
 
-async function postWithRetry(fetchImpl: Fetch, token: string, query: string): Promise<Json> {
-  let lastError: unknown = null;
-  for (let attempt = 0; attempt < 4; attempt++) {
-    if (attempt) await new Promise((r) => setTimeout(r, 1500 * 2 ** attempt));
+const MAX_ATTEMPTS = 4;
+/** A refresh should not exhaust its runner timeout waiting for the API. */
+const RATE_WAIT_BUDGET_MS = 5 * 60_000;
+const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+
+function integerHeader(headers: Pick<Headers, "get"> | undefined, name: string): number | null {
+  const value = headers?.get(name);
+  return value && /^\d{1,12}$/.test(value) ? Number(value) : null;
+}
+
+function graphqlErrors(body: Json | null): Json[] {
+  const errors = body?.["errors"];
+  return Array.isArray(errors) ? errors.map(asObject).filter((error): error is Json => error !== null) : [];
+}
+
+function isMissingRepo(error: Json): boolean {
+  return error["type"] === "NOT_FOUND" && Array.isArray(error["path"]) && Boolean(error["path"][0]);
+}
+
+function isRateError(error: Json): boolean {
+  return error["type"] === "RATE_LIMITED"
+    || asObject(error["extensions"])?.["code"] === "RATE_LIMITED"
+    || (typeof error["message"] === "string"
+      && /\b(?:secondary rate limit|(?:api )?rate limit (?:already )?exceeded)\b/i.test(error["message"]));
+}
+
+function retryMetadata(response: Awaited<ReturnType<Fetch>>) {
+  const remaining = integerHeader(response.headers, "x-ratelimit-remaining");
+  const reset = integerHeader(response.headers, "x-ratelimit-reset") || null;
+  const retryAfter = integerHeader(response.headers, "retry-after");
+  const requestId = response.headers?.get("x-github-request-id") ?? "";
+  const details = [
+    remaining === null ? "" : `remaining=${remaining}`,
+    reset === null ? "" : `reset=${reset}`,
+    retryAfter === null ? "" : `retry-after=${retryAfter}s`,
+    /^[A-F0-9:]{1,80}$/i.test(requestId) ? `request-id=${requestId}` : "",
+  ].filter(Boolean);
+  return { remaining, reset, retryAfter, suffix: details.length ? `; ${details.join(", ")}` : "" };
+}
+
+async function postWithRetry(
+  fetchImpl: Fetch,
+  token: string,
+  query: string,
+  batchLabel: string,
+  budget: { remaining: number },
+  wait: typeof sleep,
+  log: (text: string) => void,
+): Promise<Json> {
+  const context = `GitHub GraphQL (${batchLabel})`;
+  let delay = 0;
+  let throttleCount = 0;
+  let lastError = new Error(`${context}: request failed`);
+  for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
+    if (delay > 0) await wait(delay);
+    let response: Awaited<ReturnType<Fetch>>;
     try {
-      const response = await fetchImpl(ENDPOINT, {
+      response = await fetchImpl(ENDPOINT, {
         method: "POST",
         headers: { authorization: `bearer ${token}`, "content-type": "application/json", "user-agent": "droid-atlas-pipeline" },
         body: JSON.stringify({ query }),
       });
-      if (response.status >= 500 || response.status === 429) {
-        lastError = new Error(`GitHub GraphQL: HTTP ${response.status}`);
-        continue;
-      }
-      if (!response.ok) throw new Error(`GitHub GraphQL: HTTP ${response.status}`);
-      const body = asObject(await response.json());
-      if (!body) throw new Error("GitHub GraphQL: malformed response");
-      return body;
-    } catch (error) {
-      lastError = error;
-      if (error instanceof Error && /HTTP 4\d\d/.test(error.message) && !/HTTP 429/.test(error.message)) throw error;
+    } catch {
+      lastError = new Error(`${context}: network request failed`);
+      delay = 3000 * 2 ** attempt;
+      continue;
     }
+
+    const { remaining, reset, retryAfter, suffix } = retryMetadata(response);
+    const status = `HTTP ${response.status}${suffix}`;
+    if (response.status >= 500) {
+      lastError = new Error(`${context}: ${status}`);
+      // If a server error also specifies a wait, never retry ahead of it.
+      delay = Math.max(3000 * 2 ** attempt, (retryAfter ?? 0) * 1000);
+      if (delay > budget.remaining) throw lastError;
+      if (attempt + 1 < MAX_ATTEMPTS) budget.remaining -= delay;
+      continue;
+    }
+    if (!response.ok && response.status !== 403 && response.status !== 429) {
+      throw new Error(`${context}: ${status}`);
+    }
+
+    const body = asObject(await response.json().catch(() => null));
+    const errors = graphqlErrors(body).filter((error) => !isMissingRepo(error));
+    // An ordinary 403 is not throttling, even when the remaining quota is zero.
+    const isThrottled = response.status === 429
+      || (response.status === 403 && ((body !== null && isRateError(body)) || errors.some(isRateError)))
+      || (response.ok && errors.length > 0 && errors.every(isRateError));
+    if (isThrottled) {
+      lastError = new Error(`${context}: rate limited (${status})`);
+      if (attempt + 1 === MAX_ATTEMPTS) throw lastError;
+      if (remaining === 0 && reset === null) {
+        throw new Error(`${lastError.message}; quota reset time missing; not retrying`);
+      }
+      const resetWait = remaining === 0 && reset !== null
+        ? Math.max(0, reset * 1000 - Date.now() + 1000)
+        : null;
+      const serverWait = Math.max((retryAfter ?? 0) * 1000, resetWait ?? 0);
+      // GitHub permits honoring its explicit timer; otherwise use at least 60s,
+      // increasing the floor on repeated throttles even if the timer is short.
+      const backoff = (throttleCount > 0 || serverWait === 0)
+        ? 60_000 * 2 ** throttleCount
+        : 0;
+      throttleCount++;
+      delay = Math.max(serverWait, backoff);
+      if (delay > budget.remaining) {
+        throw new Error(`${lastError.message}; required wait exceeds remaining retry wait budget`);
+      }
+      budget.remaining -= delay;
+      log(`${lastError.message}; retrying in ${Math.ceil(delay / 1000)}s`);
+      continue;
+    }
+    if (!response.ok) throw new Error(`${context}: ${status}`);
+    if (!body) {
+      lastError = new Error(`${context}: malformed response (${status})`);
+      delay = 3000 * 2 ** attempt;
+      continue;
+    }
+    if (errors.length > 0) {
+      const type = errors[0]?.["type"];
+      const category = type === "FORBIDDEN" || type === "NOT_FOUND" || type === "UNPROCESSABLE"
+        ? type
+        : "unexpected GraphQL error";
+      throw new Error(`${context}: ${category} (${status})`);
+    }
+    return body;
   }
-  throw lastError instanceof Error ? lastError : new Error("GitHub GraphQL: request failed");
+  throw lastError;
 }
 
 /** Fetches every repository in `slugs`. Repositories GitHub reports as not found are recorded as missing. */
-export async function fetchGithub(slugs: string[], token: string, fetchImpl: Fetch, log: (text: string) => void): Promise<Record<string, GithubResult>> {
+export async function fetchGithub(slugs: string[], token: string, fetchImpl: Fetch, log: (text: string) => void, wait = sleep): Promise<Record<string, GithubResult>> {
   const results: Record<string, GithubResult> = {};
   const valid = slugs.filter((slug) => slug.split("/").length === 2 && slug.split("/").every((part) => NAME_RE.test(part)));
   for (const slug of slugs) if (!valid.includes(slug)) results[githubKey(slug)] = { missing: true };
+  const budget = { remaining: RATE_WAIT_BUDGET_MS };
+  const totalBatches = Math.ceil(valid.length / BATCH);
   for (let start = 0; start < valid.length; start += BATCH) {
     const batch = valid.slice(start, start + BATCH);
-    const body = await postWithRetry(fetchImpl, token, batchQuery(batch));
+    const batchLabel = `batch ${start / BATCH + 1}/${totalBatches} (${batch.length} repositories)`;
+    const body = await postWithRetry(fetchImpl, token, batchQuery(batch), batchLabel, budget, wait, log);
     const data = asObject(body["data"]) ?? {};
-    const errors = Array.isArray(body["errors"]) ? body["errors"].map(asObject).filter((e): e is Json => e !== null) : [];
-    const notFound = new Set<string>();
-    for (const error of errors) {
-      const path = Array.isArray(error["path"]) ? String(error["path"][0]) : "";
-      if (error["type"] === "NOT_FOUND" && path) notFound.add(path);
-      else throw new Error(`GitHub GraphQL error: ${String(error["message"] ?? "unknown")}`);
-    }
+    const notFound = new Set(graphqlErrors(body).filter(isMissingRepo).map((error) => String((error["path"] as unknown[])[0])));
     batch.forEach((slug, i) => {
       const alias = `r${i}`;
       const repo = repoFromNode(data[alias]);
