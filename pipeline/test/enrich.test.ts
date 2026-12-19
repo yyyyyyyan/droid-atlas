@@ -231,7 +231,15 @@ test("fetchGithub records not-found repositories as missing and skips invalid na
   assert.deepEqual(result["bad name/x"], { missing: true });
 });
 
-test("fetchGithub fails on any error other than not-found", async () => {
-  const { fetch } = fakeFetch([{ status: 200, body: { data: {}, errors: [{ type: "RATE_LIMITED", message: "slow down" }] } }]);
-  await assert.rejects(fetchGithub(["a/b"], "t", fetch, () => {}), /slow down/);
+test("fetchGithub rejects unrecognized GraphQL errors without logging the provider message", async () => {
+  const { fetch, calls } = fakeFetch([{
+    status: 200,
+    body: { data: {}, errors: [{ type: "VALIDATION_FAILED", message: "unexpected provider payload" }] },
+  }]);
+  await assert.rejects(fetchGithub(["a/b"], "t", fetch, () => {}), (error: Error) => {
+    assert.match(error.message, /unexpected GraphQL error/);
+    assert.doesNotMatch(error.message, /unexpected provider payload/);
+    return true;
+  });
+  assert.equal(calls.length, 1);
 });
