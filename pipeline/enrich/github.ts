@@ -253,7 +253,7 @@ async function postWithRetry(
       const serverWait = Math.max((retryAfter ?? 0) * 1000, resetWait ?? 0);
       // GitHub permits honoring its explicit timer; otherwise use at least 60s,
       // increasing the floor on repeated throttles even if the timer is short.
-      const backoff = (throttleCount > 0 || (retryAfter === null && resetWait === null))
+      const backoff = (throttleCount > 0 || serverWait === 0)
         ? 60_000 * 2 ** throttleCount
         : 0;
       throttleCount++;
