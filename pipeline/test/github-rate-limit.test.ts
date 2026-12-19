@@ -126,3 +126,15 @@ test("retrying a later batch does not replay completed requests", async () => {
   assert.equal(calls[1], calls[2]);
   assert.deepEqual(waits, [60_000]);
 });
+
+test("an expired reset and zero Retry-After still use the secondary cooldown", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: 1_800_000_000_000 });
+  const s = scenario(
+    response(403, { message: "You have exceeded a secondary rate limit." }, {
+      "x-ratelimit-remaining": "0", "x-ratelimit-reset": "1799999950", "retry-after": "0",
+    }),
+    response(200, { data: { r0: app } }),
+  );
+  await s.run();
+  assert.deepEqual(s.waits, [60_000]);
+});
