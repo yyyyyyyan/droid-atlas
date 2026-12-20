@@ -88,7 +88,7 @@ test("entries with a name word that begins with the text come first, ahead of th
   }
 });
 
-test("every row of a text search shows why it is there: the words marked in its name or summary, or a line naming where they were found", async ({ page }) => {
+test("every rendered row of a text search contains a marked match", async ({ page }) => {
   const text = commonNameWord();
   await launch(page, searchHash(text, []));
   const rows = resultList(page).locator("[data-row]");
@@ -101,14 +101,52 @@ test("every row of a text search shows why it is there: the words marked in its 
     if (!marks.some((mark) => fold(mark).includes(text.slice(0, 2)))) unexplained.push((await row.getAttribute("data-row")) ?? `row ${index}`);
   }
   expect(unexplained, "rows with nothing marked").toEqual([]);
+});
 
-  const hidden = build.apps.find((app) => app.searchText.includes(text) && !fold(app.name).includes(text) && !fold(app.summary ?? "").includes(text));
-  requireShape(Boolean(hidden), `entry that matches “${text}” somewhere other than its name and summary`);
-  if (!hidden) return;
-  await launch(page, searchHash(`${text} ${fold(hidden.name).split(" ")[0] ?? ""}`.trim(), []));
-  const row = resultList(page).locator(`[data-row="${hidden.id}"]`);
-  await expect(row).toContainText(new RegExp(`(Summary|Description|Also listed as|Package|Repository|Category): .*${escapeRegExp(text)}`, "i"));
-  await expect(row.locator("mark").filter({ hasText: new RegExp(escapeRegExp(text), "i") }).first()).toBeVisible();
+/** Both CI's fixture and the live catalog must exercise normal app rows, not resource links. */
+const appEntries = build.apps.filter((app) => app.listings.some((listing) => listing.kind !== "resource"));
+
+test("a word visible in the category is marked there without a redundant reason", async ({ page }) => {
+  // Include the name to keep the target row in the initial rendered window.
+  const match = appEntries.flatMap((app) => {
+    const category = build.categories.get(app.atlas.category)?.name ?? "";
+    const visible = fold(`${app.name} ${app.summary ?? ""}`);
+    return fold(category).split(" ")
+      .filter((word) => /^[a-z]{3,12}$/.test(word) && !visible.includes(word))
+      .map((word) => ({ app, word, query: `${word} ${fold(app.name)}` }));
+  }).find(({ app, query }) => {
+    const matches = matchingApps(build, query, []);
+    return matches.length <= 4 && matches.some((candidate) => candidate.id === app.id);
+  });
+  if (!match) throw new Error("no small search with a category-only match");
+  await launch(page, searchHash(match.query, []));
+  const row = resultList(page).locator(`[data-row="${match.app.id}"]`);
+  const mark = row.locator(".row-meta-text mark").filter({ hasText: new RegExp(escapeRegExp(match.word), "i") }).first();
+  await expect(mark).toBeVisible();
+  await expect(row.locator(".row-match")).toHaveCount(0);
+});
+
+test("a package not shown elsewhere gets a labeled reason with the package marked", async ({ page }) => {
+  // A unique complete package makes this branch independent of the current
+  // most common name word or the order of matches for it.
+  const match = appEntries.flatMap((app) => {
+    const other = [
+      app.name, app.summary ?? "", build.categories.get(app.atlas.category)?.name ?? "",
+      ...app.listings.flatMap((listing) => [listing.name, listing.description ?? ""]),
+    ].map(fold);
+    return app.atlas.packages
+      .filter((pkg) => /^[a-z0-9_]+(?:\.[a-z0-9_]+)+$/i.test(pkg) && !other.some((field) => field.includes(fold(pkg))))
+      .map((pkg) => ({ app, pkg }));
+  }).find(({ app, pkg }) => {
+    const matches = matchingApps(build, pkg, []);
+    return matches.length === 1 && matches[0]?.id === app.id;
+  });
+  if (!match) throw new Error("no unique hidden package match");
+  await launch(page, searchHash(match.pkg, []));
+  const reason = resultList(page).locator(`[data-row="${match.app.id}"] .row-match`);
+  await expect(reason).toHaveText(`Package: ${match.pkg}`);
+  await expect(reason.locator("mark")).toHaveText(match.pkg);
+  await expect(reason.locator("mark")).toBeVisible();
 });
 
 test("the compact bar is for the keyboard: when the keyboard goes away with the field still focused, Sort, Pin and the count return", async ({ page }, testInfo) => {
