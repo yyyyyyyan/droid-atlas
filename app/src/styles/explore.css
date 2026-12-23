@@ -17,19 +17,12 @@
   letter-spacing: -0.01em;
 }
 .home-meta {
-  min-width: 0;
   margin-left: auto;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  height: 18px;
-  overflow: hidden;
   font-size: 12.5px;
-  line-height: 18px;
-  color: var(--text-3);
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
+.home-meta a { display: flex; align-items: center; height: 44px; font-weight: 600; color: var(--text); text-underline-offset: 3px; }
 
 .mosaic {
   position: relative;
@@ -109,7 +102,6 @@
 .colophon { display: grid; gap: 24px; margin-top: 22px; padding-bottom: 24px; }
 .colophon a, .caption-link { position: relative; color: var(--text-2); text-underline-offset: 2px; white-space: nowrap; }
 .colophon a::before, .caption-link::before { content: ""; position: absolute; inset: -16px -2px; }
-.home-meta > span { white-space: pre; }
 .home-tagline { display: none; }
 .home-below { display: contents; }
 /* The guides are links, not apps: a line under the quick filters, not a region of the map. */
@@ -229,7 +221,7 @@
 }
 .head-note footer { margin-top: 2px; font-size: 11.5px; color: var(--p-on-2); }
 
-/* Sideways: categories of a region, siblings of a category, regions of a lens. One line that scrolls on a phone. */
+/* Sideways: categories of a region, siblings of a category, regions of a lens or of all apps. One line that scrolls on a phone. */
 .cats { padding: 6px 44px 6px var(--gutter); overflow-x: auto; scrollbar-width: none; }
 .cats ul { display: flex; flex-wrap: nowrap; gap: 10px 6px; width: max-content; }
 /* Opened, every name is in view at once, a block to read down and choose from. */

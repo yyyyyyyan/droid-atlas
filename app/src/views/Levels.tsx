@@ -1,10 +1,11 @@
 /**
- * The levels inside Explore: a region, one of its categories, and a lens.
+ * The levels inside Explore: a region, one of its categories, a lens, and all apps.
  * Each is a colored header, a way sideways (categories or regions), and the
  * shared app list. A region or category that holds only resources (guides and
  * further reading) is a list of links instead, with none of the app tools.
  */
 
+import type { ComponentChildren } from "preact";
 import { useMemo } from "preact/hooks";
 import { toggleFilter, type FilterDef } from "../catalog/filters.ts";
 import { categoryNotes, type CategoryView, type Entry, type RegionView } from "../catalog/model.ts";
@@ -142,16 +143,22 @@ export function CategoryLevel({ view }: { view: CategoryView }) {
   );
 }
 
-/** Region chips on a lens page. They are the query's region filters, so they combine with everything else and live in the URL. */
-function RegionNarrowing({ lens, total }: { lens: FilterDef; total: number }) {
+interface AcrossProps {
+  /** Which entries the page is about. */
+  test(entry: Entry): boolean;
+  /** Filter tokens the page itself stands for. */
+  implied: readonly string[];
+}
+
+/** Region chips on a page that crosses regions. They are the query's region filters, so they combine with everything else and live in the URL. */
+function RegionNarrowing({ test, implied, total }: AcrossProps & { total: number }) {
   const { model, vocabulary } = useServices();
-  const implied = useMemo(() => [lens.key], [lens.key]);
   const { query, apply } = useListQuery(implied);
   const perRegion = useMemo(
     () => model.regions
-      .map((view) => ({ view, count: view.entries.filter(lens.test).length }))
+      .map((view) => ({ view, count: view.entries.filter(test).length }))
       .filter((item) => item.count > 0),
-    [model, lens],
+    [model, test],
   );
   const active = query.filters.filter((key) => key.startsWith("r:"));
   if (perRegion.length < 2) return null;
@@ -160,7 +167,7 @@ function RegionNarrowing({ lens, total }: { lens: FilterDef; total: number }) {
     <ChipLine as="group" label="Narrow to regions" more="More regions">
       <li>
         <button type="button" class="chip" aria-pressed={active.length === 0} onClick={() => apply({ ...query, filters: query.filters.filter((key) => !key.startsWith("r:")) })}>
-          <span>All regions</span><span class="n">{total}</span>
+          <span>All regions</span><span class="n">{total.toLocaleString("en")}</span>
         </button>
       </li>
       {chosenFirst.map(({ view, count }) => {
@@ -177,15 +184,26 @@ function RegionNarrowing({ lens, total }: { lens: FilterDef; total: number }) {
   );
 }
 
-export function LensLevel({ lens }: { lens: FilterDef }) {
+/** A list that crosses regions: a header, the regions to narrow it to, and the entries. */
+function AcrossLevel({ title, label, test, implied }: AcrossProps & { title: ComponentChildren; label: string }) {
   const { model } = useServices();
-  const entries = useMemo(() => model.entries.filter(lens.test), [model, lens]);
-  const implied = useMemo(() => [lens.key], [lens.key]);
+  const entries = useMemo(() => model.entries.filter(test), [model, test]);
   return (
     <div class="view view-list place">
-      <PlaceHead title={<><span class="head-glyph"><LensGlyph lens={lens} size={22} /></span>{lens.label}</>} />
-      <RegionNarrowing lens={lens} total={entries.length} />
-      <AppList label={`Apps: ${lens.label}`} scope={entries} within={model.entries} implied={implied} hiddenGroups={["region"]} mixed {...nounsFor(entries)} />
+      <PlaceHead title={title} />
+      <RegionNarrowing test={test} implied={implied} total={entries.length} />
+      <AppList label={label} scope={entries} within={model.entries} implied={implied} hiddenGroups={["region"]} mixed {...nounsFor(entries)} />
     </div>
   );
+}
+
+export function LensLevel({ lens }: { lens: FilterDef }) {
+  return <AcrossLevel title={<><span class="head-glyph"><LensGlyph lens={lens} size={22} /></span>{lens.label}</>} label={`Apps: ${lens.label}`} test={lens.test} implied={[lens.key]} />;
+}
+
+const isApp = (entry: Entry): boolean => !entry.resource;
+
+/** Every app, by name. The guides and sites are links, not apps, and have a region of their own. */
+export function AllLevel() {
+  return <AcrossLevel title="All apps" label="All apps" test={isApp} implied={[]} />;
 }

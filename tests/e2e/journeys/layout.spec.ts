@@ -24,6 +24,7 @@ const VIEWS: { name: string; hash: string; sheet?: boolean }[] = [
   { name: "a region", hash: `#/region/${L.regionId}` },
   { name: "a category", hash: `#/cat/${L.category.id}` },
   { name: "a lens", hash: `#/lens/${LENS.key}` },
+  { name: "all apps", hash: "#/all" },
   { name: "Search, idle", hash: "#/search" },
   { name: "Search with text and a filter", hash: `#/search?q=${WORD}&f=${LENS.key}` },
   { name: "Saved, empty", hash: "#/saved" },
@@ -289,6 +290,7 @@ test.describe("first result position at 384 × 688", () => {
     { name: "a region", hash: `#/region/${L.regionId}` },
     { name: "a category", hash: `#/cat/${L.category.id}` },
     { name: "a lens", hash: `#/lens/${LENS.key}` },
+    { name: "all apps", hash: "#/all" },
     { name: "search with text", hash: `#/search?q=${WORD}` },
   ];
   for (const item of cases) {
@@ -326,16 +328,11 @@ test.describe("a label that does not fit gives way whole", () => {
       test.skip(testInfo.project.name !== "phone", "phone size");
       await page.setViewportSize({ width, height: 688 });
       await launch(page, "#/");
-      const header = await page.locator(".home-meta").evaluate((element) => {
-        const box = element.getBoundingClientRect();
-        return [...element.children].map((part) => {
-          const rect = part.getBoundingClientRect();
-          const shown = rect.top < box.bottom - 1;
-          return { text: part.textContent ?? "", shown, whole: rect.left >= box.left - 0.5 && rect.right <= box.right + 0.5 };
-        });
-      });
-      expect(header[0], "the count of entries is always shown").toMatchObject({ shown: true, whole: true });
-      expect(header.filter((part) => part.shown && !part.whole), "a count that does not fit is left out, not cut").toEqual([]);
+      const name = await page.locator(".wordmark").boundingBox();
+      const count = await page.locator(".home-meta a").boundingBox();
+      if (!name || !count) throw new Error("no name or no count in the header");
+      expect(count.x, "the count stands clear of the name").toBeGreaterThanOrEqual(name.x + name.width);
+      expect(count.x + count.width, "the count is whole on the screen").toBeLessThanOrEqual(width);
 
       const longest = [...build.apps]
         .filter((app) => app.listings.some((listing) => listing.kind === "app") && app.atlas.channels.length > 0 && app.atlas.channels.every((channel) => channel.type === "play" && channel.listed !== false))

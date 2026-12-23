@@ -26,7 +26,7 @@ import { AboutHome } from "./views/AboutHome.tsx";
 import { Explore } from "./views/Explore.tsx";
 import { DataHealth } from "./views/Health.tsx";
 import { IconCredits } from "./views/IconCredits.tsx";
-import { CategoryLevel, LensLevel, RegionLevel } from "./views/Levels.tsx";
+import { AllLevel, CategoryLevel, LensLevel, RegionLevel } from "./views/Levels.tsx";
 import { NotFound } from "./views/NotFound.tsx";
 import { Saved } from "./views/Saved.tsx";
 import { focusSearch, Search } from "./views/Search.tsx";
@@ -70,6 +70,8 @@ function resolveView(services: Services, route: Route): Resolved {
       if (lens) return { view: <LensLevel lens={lens} />, title: lens.label, list: true };
       break;
     }
+    case "all":
+      return { view: <AllLevel />, title: "All apps", list: true };
     case "search":
       return { view: <Search />, title: "Search", list: true };
     case "saved":

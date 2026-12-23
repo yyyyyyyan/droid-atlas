@@ -342,7 +342,7 @@ export function AppList({
             <div class="bar-suggest" role="group" aria-label="Quick filters">
               {suggestions.map((def) => (
                 <button key={def.key} type="button" class="tchip" aria-pressed="false" data-fit onClick={() => apply(toggleFilter(vocabulary, query, def.key))}>
-                  <span class="tchip-text">{def.short}</span>{" "}<span class="tchip-n">{suggestionCounts.get(def.key)}</span>
+                  <span class="tchip-text">{def.short}</span>{" "}<span class="tchip-n">{suggestionCounts.get(def.key)?.toLocaleString("en")}</span>
                 </button>
               ))}
             </div>

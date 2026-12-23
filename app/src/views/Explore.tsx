@@ -1,8 +1,9 @@
 /**
- * Explore: the shape of the catalog. A first-visit line saying what this is,
- * the map of the regions of apps, the quick filters (facts the sources state,
- * each a way in) and under them the guides and further reading, and what
- * entered the catalogs most recently.
+ * Explore: the shape of the catalog. The number of apps, which leads to the
+ * list of them all, a first-visit line saying what this is, the map of the
+ * regions of apps, the quick filters (facts the sources state, each a way in)
+ * and under them the guides and further reading, and what entered the catalogs
+ * most recently.
  *
  * In the wide layout the line saying what this is stands in the header, and
  * under the map the newest entries and the quick filters are two columns as
@@ -15,7 +16,7 @@ import { formatDay, licenseName, parseTime, plural, timeAgo } from "../lib/forma
 import { safeWebUrl } from "../links.ts";
 import { offlineStatus } from "../offline/client.ts";
 import { PRODUCT_NAME } from "../product.ts";
-import { aboutRoute, lensRoute, regionRoute, sheetOf } from "../router/route.ts";
+import { ALL_APPS, aboutRoute, lensRoute, regionRoute, sheetOf } from "../router/route.ts";
 import { useServices } from "../services.ts";
 import { Icon, Mark } from "../ui/Icon.tsx";
 import { LensGlyph } from "../ui/LevelHead.tsx";
@@ -65,7 +66,7 @@ export function Explore() {
       <header class="home-head">
         <h1 class="wordmark"><Mark />{PRODUCT_NAME}</h1>
         <p class="home-tagline">Android apps from two curated catalogs. <RouteLink route={aboutRoute()}>How to use it</RouteLink></p>
-        <p class="home-meta"><span>{plural(appCount, "app")}</span></p>
+        <p class="home-meta"><RouteLink route={ALL_APPS}>All {plural(appCount, "app")}</RouteLink></p>
       </header>
 
       {!settings.value.value.introSeen && (

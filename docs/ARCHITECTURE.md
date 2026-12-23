@@ -467,10 +467,11 @@ Hash routes, so the app runs from any static host and any sub-path.
 
 | Route | View |
 |---|---|
-| `#/` | Explore: region map, lenses, what is new |
+| `#/` | Explore: the count of apps, region map, lenses, what is new |
 | `#/region/<id>` | A region: its categories and apps |
 | `#/cat/<id>` | One category |
 | `#/lens/<id>` | Apps sharing one verified fact |
+| `#/all` | Every app, by name, reached from the count on Explore; the guides and sites are links and are not in it |
 | `#/search?q=&f=&sort=` | Combinable filters, pins |
 | `#/saved` | Saved apps |
 | `#/about`, `#/about/<page>` | About; sources and licenses, icon credits, data health, third-party notices |
