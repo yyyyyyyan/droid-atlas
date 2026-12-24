@@ -165,7 +165,7 @@ and never ask for the internet."
 - One app takes the singular ("1 app that puts…"). None is "No apps that…".
 - The sentence holds the list's count, so no other part of the screen says it.
 - Android's own word stands beside the known one only where a person will meet
-  it: "9 switches (tiles)", "shared photos (image/*)".
+  it: "9 switches (tiles)", "photo sharing (image/*)".
 - What a package declares is said as declared. "Never asks for the camera" is
   true of the permissions; nothing claims that an app works, or is safe.
 

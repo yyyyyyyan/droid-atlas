@@ -42,11 +42,11 @@ const WORDS: Readonly<Record<AbilityId, Words>> = {
   shortcuts: { phrase: "show shortcuts when you hold their icon", choice: "Shortcuts when you hold its icon", declares: "icon shortcuts" },
   home: { phrase: "can be your home screen", choice: "The home screen itself", declares: "a home screen" },
   wallpaper: { phrase: "have a live wallpaper", choice: "A live wallpaper", declares: "a live wallpaper" },
-  photo: { phrase: "accept a photo you share", choice: "A photo", declares: "shared photos" },
-  text: { phrase: "accept text you share", choice: "Text", declares: "shared text" },
-  video: { phrase: "accept a video you share", choice: "A video", declares: "shared videos" },
-  sound: { phrase: "accept a sound file you share", choice: "A sound file", declares: "shared sound" },
-  document: { phrase: "accept a PDF you share", choice: "A PDF", declares: "shared PDFs" },
+  photo: { phrase: "accept a photo you share", choice: "A photo", declares: "photo sharing" },
+  text: { phrase: "accept text you share", choice: "Text", declares: "text sharing" },
+  video: { phrase: "accept a video you share", choice: "A video", declares: "video sharing" },
+  sound: { phrase: "accept a sound file you share", choice: "A sound file", declares: "sound sharing" },
+  document: { phrase: "accept a PDF you share", choice: "A PDF", declares: "PDF sharing" },
   keyboard: { phrase: "can be your keyboard", choice: "Its own keyboard", declares: "a keyboard" },
   selection: { phrase: "act on text you select", choice: "Acts on text you select", declares: "an action for selected text" },
   passwords: { phrase: "fill in your passwords", choice: "Fills in your passwords", declares: "an autofill service" },
@@ -177,7 +177,7 @@ export function declaredWords(entry: Entry, id: AbilityId): string {
     return kinds.length > 0 ? `${words} ${kinds.join(", ").replace(/, (\w+)$/, " and $1")}` : words;
   }
   const type = Object.hasOwn(SHARED_TYPES, id) ? read?.types?.[id as ShareAbility] : undefined;
-  return type === "*/*" ? "any shared file" : type ? `${words} (${type})` : words;
+  return type === "*/*" ? "sharing of any file" : type ? `${words} (${type})` : words;
 }
 
 /** A version name long enough to push the facts off a row is cut. */

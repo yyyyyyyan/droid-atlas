@@ -145,7 +145,7 @@ describe("what a row and the details say", () => {
   test("the version and what it declares, in a known word first", () => {
     expect(proofFor(entry("a"), ["tile"])).toBe("1.0 declares 9 switches (tiles)");
     expect(proofFor(entry("c"), ["tile"])).toBe("1.0 declares 1 switch (tile)");
-    expect(proofFor(entry("b"), ["photo", "no-internet"])).toBe("1.0 declares shared photos (image/png), no internet permission");
+    expect(proofFor(entry("b"), ["photo", "no-internet"])).toBe("1.0 declares photo sharing (image/png), no internet permission");
     expect(proofFor(entry("d"), ["photo"])).toBeNull();
   });
 
@@ -156,14 +156,14 @@ describe("what a row and the details say", () => {
   test("Tasker roles, any file, and a version that is missing or long", () => {
     const of = (read: Parameters<typeof can>[2]) => ({ ...entry("b"), can: can(["tasker", "photo", "text"], [], read) });
     expect(declaredWords(of({ tasker: ["action-edit", "action-fire", "event-edit"] }), "tasker")).toBe("Tasker actions and events");
-    expect(proofFor(of({ types: { photo: "*/*", text: "*/*" }, version: null }), ["photo", "text"])).toBe("This version declares any shared file");
+    expect(proofFor(of({ types: { photo: "*/*", text: "*/*" }, version: null }), ["photo", "text"])).toBe("This version declares sharing of any file");
     expect(proofFor(of({ version: "2026.11.24-nightly" }), ["tasker"])).toBe("2026.11.24-… declares Tasker");
   });
 
   test("the details list each ability with the size of its list, and what is never asked for beside the permissions", () => {
     expect(abilitiesFor(model, entry("a")).map(({ link, detail }) => [link.key, link.label, link.count, detail])).toEqual([
       ["tile", "Puts a switch in the quick settings", 2, "9 switches (tiles)"],
-      ["photo", "Accepts a photo you share", 2, "shared photos (image/*)"],
+      ["photo", "Accepts a photo you share", 2, "photo sharing (image/*)"],
     ]);
     expect(abilitiesFor(model, entry("e"))).toEqual([]);
     const never = factsFor(model, entry("b")).find((fact) => fact.key === "never");
