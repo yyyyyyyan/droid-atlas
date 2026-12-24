@@ -18,7 +18,7 @@ import { afterLaunch, launchedFromNetwork, prepareLaunch, storedFetch, takeOverI
 import { watchInstall } from "./state/install.ts";
 import { PRODUCT_NAME } from "./product.ts";
 import { browserEnv, catalogPlaces, currentHash } from "./router/browser.ts";
-import { Router, type Navigation } from "./router/router.ts";
+import { Router, type Navigation, type ScrollPlan } from "./router/router.ts";
 import { destinationOf, parseHash, placeOf, type Place } from "./router/route.ts";
 import { ServicesContext, type Services } from "./services.ts";
 import { SITE_ROOT } from "./site.ts";
@@ -51,6 +51,13 @@ watchInstall();
  */
 const entry = document.getElementById("entry");
 
+/** Where the reader has scrolled to in a category's text, as the place in the app's list that shows the same app. */
+function readTo(): ScrollPlan | null {
+  if (!entry?.isConnected || window.scrollY < 1) return null;
+  const row = [...entry.querySelectorAll<HTMLAnchorElement>("li a")].find((link) => link.getBoundingClientRect().top >= 0);
+  return row ? { kind: "restore", memo: { y: window.scrollY, anchor: { key: row.pathname.split("/").pop() ?? "", offset: row.getBoundingClientRect().top } } } : null;
+}
+
 function versionFile(): string {
   if (!import.meta.env.DEV) return "version.json";
   const requested = new URLSearchParams(window.location.search).get("catalog") ?? "";
@@ -76,7 +83,9 @@ async function start(): Promise<Services> {
   const noteVisit = (next: Navigation): void => {
     if (placeOf(next.route).kind === "saved") visit.open(model.catalog);
   };
-  const first = router.start();
+  const read = readTo();
+  const started = router.start();
+  const first = read && started.scroll.kind === "top" ? { ...started, scroll: read } : started;
   noteVisit(first);
   const navigation = signal<Navigation>(first);
   router.subscribe((next) => {

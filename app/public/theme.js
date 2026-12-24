@@ -26,7 +26,7 @@
   });
   /* An entry page's own text waits for the app only when the hash is about the same entry. Deferred scripts run after this event, so the app finds it gone. */
   var own = location.pathname.replace(/\/$/, "").split("/").pop();
-  if (location.hash.length > 1 && location.hash.indexOf(own) === -1) {
+  if (location.hash.length > 1 && location.hash.split(/[/?&=#]/).indexOf(own) === -1) {
     root.dataset.elsewhere = "";
     document.addEventListener("readystatechange", function () {
       var entry = document.getElementById("entry");
