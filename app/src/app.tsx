@@ -12,6 +12,7 @@ import { PRODUCT_NAME } from "./product.ts";
 import { announce, announcement, isWide, prefersReducedMotion, useServices, type Services } from "./services.ts";
 import { Icon, Mark, type IconName } from "./ui/Icon.tsx";
 import { asksForKeyboardHelp, KeyboardHelp, openKeyboardHelp } from "./ui/KeyboardHelp.tsx";
+import { QUESTION } from "./ui/Lead.tsx";
 import { isPlainClick } from "./ui/Link.tsx";
 import { watchKeyboard } from "./ui/keyboard.ts";
 import { PullToRefresh } from "./ui/PullToRefresh.tsx";
@@ -28,6 +29,7 @@ import { DataHealth } from "./views/Health.tsx";
 import { IconCredits } from "./views/IconCredits.tsx";
 import { AllLevel, CategoryLevel, LensLevel, RegionLevel } from "./views/Levels.tsx";
 import { NotFound } from "./views/NotFound.tsx";
+import { PhoneLevel } from "./views/Phone.tsx";
 import { Saved } from "./views/Saved.tsx";
 import { focusSearch, Search } from "./views/Search.tsx";
 import { SettingsView } from "./views/Settings.tsx";
@@ -72,6 +74,8 @@ function resolveView(services: Services, route: Route): Resolved {
     }
     case "all":
       return { view: <AllLevel />, title: "All apps", list: true };
+    case "phone":
+      return { view: <PhoneLevel />, title: QUESTION, list: true };
     case "search":
       return { view: <Search />, title: "Search", list: true };
     case "saved":

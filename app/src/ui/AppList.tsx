@@ -101,6 +101,8 @@ interface Props {
   metaOf?(entry: Entry): string | undefined;
   /** Chips a row names before any other, where it returns some (Saved's marks). Return the same array for an unchanged entry: rows skip a render on equal props. */
   marksOf?(entry: Entry): readonly Chip[] | undefined;
+  /** Set where the question and its choices stand beside the list, so it opens with the sentence alone. */
+  asked?: boolean;
   /** Shown instead of the rows when the scope itself is empty. */
   whenEmpty?: ComponentChildren;
   /** Shown between the bar and the rows; scrolls away with them. */
@@ -112,19 +114,6 @@ const filterPanelRequest = signal(0);
 
 export function openFilters(): void {
   filterPanelRequest.value += 1;
-}
-
-/** Set by a link that leads to a list to choose from: the next list to appear opens its filter panel. */
-let askNext = false;
-
-export function openFiltersOnArrival(): void {
-  askNext = true;
-}
-
-function takeAsk(): boolean {
-  const asked = askNext;
-  askNext = false;
-  return asked;
 }
 
 export function useListQuery(implied: readonly string[] = []): { query: Query; apply(next: Query, options?: { settle?: boolean }): void } {
@@ -152,14 +141,14 @@ function sortApplies(sort: SortId, scope: readonly Entry[]): boolean {
 }
 
 export function AppList({
-  scope, natural, implied = [], within, hiddenGroups = [], mixed = false, noun = "entry", nounPlural = "entries", label, stripStart, quiet = false, metaOf, marksOf, whenEmpty, children,
+  scope, natural, implied = [], within, hiddenGroups = [], mixed = false, noun = "entry", nounPlural = "entries", label, stripStart, quiet = false, asked: askedBeside = false, metaOf, marksOf, whenEmpty, children,
 }: Props) {
   const { router, navigation, vocabulary, settings, model } = useServices();
   const route = navigation.value.route;
   const { query, apply } = useListQuery(implied);
   const density = settings.value.value.density;
   const height = rowHeight(density);
-  const [panelOpen, setPanelOpen] = useState(takeAsk);
+  const [panelOpen, setPanelOpen] = useState(false);
   const [sortOpen, setSortOpen] = useState(false);
   const sectionRef = useRef<HTMLElement>(null);
   const fitRef = useRef<HTMLDivElement>(null);
@@ -398,7 +387,7 @@ export function AppList({
 
   return (
     <section class="list" aria-label={label} ref={sectionRef}>
-      {model.abilities && !quiet && <Lead parts={lead} onAsk={() => setPanelOpen(true)} onRemove={removeChoice} />}
+      {model.abilities && !quiet && <Lead parts={lead} onAsk={askedBeside ? undefined : () => setPanelOpen(true)} onRemove={removeChoice} />}
       <div class="bar" data-sticky-bar>
         {!quiet && tools}
         {active}

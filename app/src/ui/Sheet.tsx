@@ -183,7 +183,7 @@ function PhoneSheet({ appId }: { appId: string | null }) {
 }
 
 /** The part of `CloseWatcher` used here; the DOM typings this project compiles against do not include it. */
-interface CloseWatcherLike {
+export interface CloseWatcherLike {
   onclose: (() => void) | null;
   destroy(): void;
 }
