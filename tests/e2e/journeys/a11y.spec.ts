@@ -26,6 +26,7 @@ const VIEWS: ViewCase[] = [
     await launch(page, `#/cat/${noted?.id ?? L.category.id}`);
   } },
   { name: "a lens", open: (page) => launch(page, `#/lens/${LENS.key}`) },
+  { name: "all apps", open: (page) => launch(page, "#/all") },
   { name: "Search with results and a filter", open: (page) => launch(page, `#/search?q=${encodeURIComponent((APP.name.split(" ")[0] ?? "").toLowerCase())}&f=${LENS.key}`) },
   { name: "Search with no results", open: (page) => launch(page, "#/search?q=zzzzqqqq") },
   { name: "Saved, empty", open: (page) => launch(page, "#/saved") },

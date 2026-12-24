@@ -144,7 +144,7 @@ src/
   lib/                format.ts, treemap.ts (the region map's rows: cut one at a time on a phone, all at once on the wide map,
                       where a tile also lists categories and so must not be a sliver)
   ui/                 components and their pure helpers
-  views/              Explore, Levels (region / category / lens), Search, Saved, Settings,
+  views/              Explore, Levels (region / category / lens / all apps), Search, Saved, Settings,
                       AboutHome (what it is, how to use it), About (sources and licenses), IconCredits,
                       Health, TextPage (a license or the third-party notices, read inside the app), NotFound
   styles/             base.css (tokens, shared parts, pages), explore.css, list.css, sheet.css
@@ -255,7 +255,7 @@ UI helpers worth knowing before changing a screen:
 | Route | View |
 |---|---|
 | `#/` | Explore |
-| `#/region/<id>`, `#/cat/<source>/<slug>`, `#/lens/<id>` | The levels |
+| `#/region/<id>`, `#/cat/<source>/<slug>`, `#/lens/<id>`, `#/all` | The levels |
 | `#/search?q=&f=&sort=` | Search |
 | `#/saved` | Saved |
 | `#/about` | About: what the app is, where its data comes from, how to use it, the project |

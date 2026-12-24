@@ -24,6 +24,7 @@ export type Place =
   | { kind: "region"; id: string }
   | { kind: "category"; id: string }
   | { kind: "lens"; id: string }
+  | { kind: "all" }
   | { kind: "search" }
   | { kind: "saved" }
   | { kind: "settings" }
@@ -35,6 +36,9 @@ export type Place =
 const PARAM_ORDER = ["q", "f", "sort", "app"];
 
 export const EXPLORE: Route = { path: [], params: {} };
+
+/** Every app, narrowed by nothing. */
+export const ALL_APPS: Route = { path: ["all"], params: {} };
 
 function safeDecode(text: string): string {
   try {
@@ -90,7 +94,7 @@ export function placeOf(route: Route): Place {
   }
   if (head === "about" && a === "license" && b && rest.length === 0) return { kind: "license", id: b };
   if (a !== undefined) return { kind: "unknown" };
-  if (head === "search" || head === "saved" || head === "settings") return { kind: head };
+  if (head === "all" || head === "search" || head === "saved" || head === "settings") return { kind: head };
   return { kind: "unknown" };
 }
 

@@ -840,6 +840,8 @@ describe("routes", () => {
     expect(placeOf(parseHash("#/"))).toEqual({ kind: "explore" });
     expect(placeOf(parseHash("#/cat/launchers?app=x"))).toEqual({ kind: "category", id: "launchers" });
     expect(placeOf(parseHash("#/app/org.example"))).toEqual({ kind: "share", id: "org.example" });
+    expect(placeOf(parseHash("#/all"))).toEqual({ kind: "all" });
+    expect(placeOf(parseHash("#/all/extra"))).toEqual({ kind: "unknown" });
     expect(placeOf(parseHash("#/search/extra"))).toEqual({ kind: "unknown" });
     expect(placeOf(parseHash("#/cat/android-foss/launcher"))).toEqual({ kind: "unknown" });
   });

@@ -18,7 +18,7 @@ const APP_COUNT = build.apps.filter((app) => !isLink(app)).length;
 test.describe("Explore", () => {
   test("the map is of apps, the guides are one line under the quick filters, and the header counts apps", async ({ page }) => {
     await launch(page, "#/");
-    await expect(page.locator(".home-meta")).toHaveText(`${APP_COUNT.toLocaleString("en")} ${APP_COUNT === 1 ? "app" : "apps"}`);
+    await expect(page.locator(".home-meta")).toHaveText(`All ${APP_COUNT.toLocaleString("en")} ${APP_COUNT === 1 ? "app" : "apps"}`);
     requireShape(GUIDES !== null, "a region of guides");
     if (!GUIDES) return;
     await expect(regionTile(page, GUIDES.id), "no tile for the guides").toHaveCount(0);

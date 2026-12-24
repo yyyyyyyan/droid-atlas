@@ -454,6 +454,10 @@
   .bar-fit { display: flex; flex: 1 1 auto; align-items: center; gap: 6px; min-width: 0; }
   .bar-active, .bar-suggest { display: flex; flex: none; align-items: center; gap: 6px; }
   .bar-row > .bar-count { margin-left: auto; padding-left: 8px; }
+  .bar-row:has(> .is-below) { flex-wrap: wrap; row-gap: 10px; }
+  .bar-fit.is-below { order: 1; flex-basis: 100%; }
+  .is-below > .bar-div { display: none; }
+  .is-below > .bar-active { flex: 1; flex-wrap: wrap; row-gap: 10px; max-height: min(40dvh, 240px); margin: -5px; padding: 5px; overflow-y: auto; }
   .strip { height: auto; min-height: var(--strip-h); padding-bottom: 8px; }
   .strip-chips { flex-wrap: wrap; row-gap: 16px; height: auto; margin-bottom: 0; padding-bottom: 0; overflow: visible; pointer-events: auto; }
   .row { grid-template-columns: minmax(0, 1fr) 52px; margin: 0 12px; border-radius: 16px; }

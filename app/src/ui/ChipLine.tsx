@@ -1,11 +1,11 @@
 /**
  * A row of chips one line high: the categories of a region, the siblings of a
- * category, the regions of a quick filter, Search's pins. On a phone it scrolls
- * sideways with every chip in it, and when they do not all fit a first chip
- * lays the row out over as many lines as it needs. In the wide layout the
- * chips that do not fit are left out and a last chip lays the row out. That
- * chip then reads "Fewer" and stays where it was clicked. Every arrival starts
- * with the row collapsed.
+ * category, the regions of a quick filter or of all apps, Search's pins. On a
+ * phone it scrolls sideways with every chip in it, and when they do not all
+ * fit a first chip lays the row out over as many lines as it needs. In the
+ * wide layout the chips that do not fit are left out and a last chip lays the
+ * row out. That chip then reads "Fewer" and stays where it was clicked. Every
+ * arrival starts with the row collapsed.
  */
 
 import { toChildArray, type ComponentChildren } from "preact";

@@ -109,6 +109,7 @@ function frameColumn(place: Place): string | null {
     case "region":
     case "category":
     case "lens":
+    case "all":
     case "share":
     case "search":
     case "saved":
