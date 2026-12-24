@@ -48,8 +48,9 @@
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
-import { extname, join, normalize, resolve } from "node:path";
+import { extname, join, normalize, relative, resolve } from "node:path";
 import { parseArgs } from "node:util";
+import { hostAnswer } from "../build/static-host.ts";
 
 const { values, positionals } = parseArgs({
   options: { dist: { type: "string", default: "dist" }, port: { type: "string", default: "4321" }, patience: { type: "string", default: "1" }, only: { type: "string" }, shots: { type: "string" } },
@@ -93,7 +94,10 @@ function startServer(): Promise<Server> {
     }
     const path = decodeURIComponent((request.url ?? "/").split("?")[0] ?? "/");
     requested.push(path);
-    const local = path.endsWith("/") ? `${path}index.html` : path;
+    const listed = path.endsWith("/") ? `${path}index.html` : path;
+    const page = hostAnswer(dist, request.url ?? "/");
+    /* An address that stands for a page (an entry address) is looked up as that page's file, so an overlay can replace it. */
+    const local = page.status === 200 && page.file ? `/${relative(dist, page.file)}` : listed;
     let body: Buffer | null | undefined = [...withdrawn].some((prefix) => local.startsWith(prefix)) ? null : overlay.get(local);
     if (body === undefined) {
       const file = normalize(join(dist, local));

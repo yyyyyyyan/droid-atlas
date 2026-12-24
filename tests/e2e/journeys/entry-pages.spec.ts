@@ -1,0 +1,278 @@
+/**
+ * Entry pages (docs/ARCHITECTURE.md § Entry pages): what an address without
+ * a "#" gives a crawler, a chat app, a reader without script and the app
+ * itself, and which address the bar shows while the app is in use.
+ *
+ * The tags that need the site's own address are checked when the site under
+ * test was built with one, which CI does.
+ */
+
+import AxeBuilder from "@axe-core/playwright";
+import type { APIRequestContext, Page } from "@playwright/test";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { expect, test } from "../lib/fixtures.ts";
+import { back, closeSheetButton, launch, ready, resultList, rowOf, sheet, snapshot, typeHash } from "../lib/app.ts";
+import { sheetHash } from "../lib/catalog.ts";
+import { appsInCategory, build, featuredApp, regionName } from "../lib/pick.ts";
+import { siteDir } from "../site.ts";
+
+const APP = featuredApp();
+const PAGE = `/app/${APP.id}`;
+const CATEGORIES = [...build.categories.values()];
+const SITEMAP = join(siteDir(), "sitemap.xml");
+const LISTED = existsSync(SITEMAP) ? [...readFileSync(SITEMAP, "utf8").matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1] ?? "") : [];
+const SITE = LISTED[0] ?? null;
+
+const path = (page: Page): string => new URL(page.url()).pathname;
+const shown = (page: Page): string => {
+  const { pathname, hash } = new URL(page.url());
+  return pathname + hash;
+};
+const attribute = (html: string, pattern: RegExp): string | null => pattern.exec(html)?.[1] ?? null;
+
+async function inTurns<T>(items: readonly T[], work: (item: T) => Promise<void>): Promise<void> {
+  const queue = [...items];
+  await Promise.all(Array.from({ length: 16 }, async () => {
+    for (let item = queue.shift(); item !== undefined; item = queue.shift()) await work(item);
+  }));
+}
+
+const html = async (request: APIRequestContext, address: string): Promise<string> => (await request.get(address)).text();
+
+test.describe("without script", () => {
+  test.use({ javaScriptEnabled: false });
+
+  test("an app's page has its name, one source's text with credit, its category and plain links that lead on", async ({ page }) => {
+    await page.goto(PAGE);
+    await expect(page).toHaveTitle(new RegExp(`^${APP.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")} · .+ · Droid Atlas$`));
+    const main = page.getByRole("main");
+    await expect(main.getByRole("heading", { level: 1 })).toHaveText(APP.name);
+    const listed = APP.listings.find((listing) => listing.source === "awesome-shizuku" && listing.description)?.description ?? null;
+    const text = APP.fdroid?.summary || APP.izzy?.summary || listed;
+    await expect(main.getByText(/^From /)).toHaveCount(text ? 1 : 0);
+    if (text) await expect(main.getByText(text, { exact: true })).toBeVisible();
+    if (APP.fdroid?.summary) await expect(main.getByText(/^From F-Droid · App: .+ · F-Droid data: AGPL-3\.0$/)).toBeVisible();
+    else if (APP.izzy?.summary) await expect(main.getByText(/^From IzzyOnDroid · App: .+ · IzzyOnDroid data: AGPL-3\.0 or later$/)).toBeVisible();
+    const category = CATEGORIES.find((entry) => entry.id === APP.atlas.category);
+    await main.getByRole("link", { name: category?.name, exact: true }).click();
+    await expect(page).toHaveURL(new RegExp(`/cat/${category?.id}$`));
+    await expect(main.getByRole("heading", { level: 1 })).toHaveText(category?.name ?? "");
+    await expect(main.getByRole("listitem")).toHaveCount(appsInCategory(category?.id ?? "").length);
+    await main.getByRole("link", { name: regionName(category?.region ?? ""), exact: true }).click();
+    await expect(page).toHaveURL(new RegExp(`/region/${category?.region}$`));
+    await main.getByRole("link", { name: "Droid Atlas, the map" }).click();
+    await page.getByRole("link", { name: regionName(category?.region ?? "") }).click();
+    await expect(page).toHaveURL(new RegExp(`/region/${category?.region}$`));
+  });
+
+  for (const width of [360, 1280]) {
+    test(`nothing is wider than a window of ${width} px, and every link of the page itself answers`, async ({ page, request }) => {
+      await page.setViewportSize({ width, height: 800 });
+      for (const address of [PAGE, `/cat/${APP.atlas.category}`]) {
+        await page.goto(address);
+        const { overflow, links } = await page.locator("html").evaluate((root) => ({
+          overflow: root.scrollWidth - root.clientWidth,
+          links: [...root.querySelectorAll<HTMLElement>("[href], [src]")].map((node) => node.getAttribute("href") ?? node.getAttribute("src") ?? ""),
+        }));
+        expect(overflow).toBeLessThanOrEqual(0);
+        const own = links.map((link) => new URL(link, page.url())).filter((url) => url.origin === new URL(page.url()).origin);
+        expect(own.length).toBeGreaterThan(5);
+        for (const url of own) expect((await request.get(url.href)).status(), url.href).toBe(200);
+      }
+    });
+  }
+
+  for (const scheme of ["dark", "light"] as const) {
+    test(`axe finds nothing serious, ${scheme}`, async ({ browser, baseURL }) => {
+      /* axe itself is a script, so the page is read in a context that allows it with the app's own scripts refused. */
+      const context = await browser.newContext({ baseURL, javaScriptEnabled: true, colorScheme: scheme, serviceWorkers: "block" });
+      const page = await context.newPage();
+      await page.route("**/assets/*.js", (route) => route.abort());
+      for (const address of [PAGE, `/cat/${APP.atlas.category}`, "/region/" + (CATEGORIES.find((entry) => entry.id === APP.atlas.category)?.region ?? ""), "/app/none"]) {
+        await page.goto(address);
+        const { violations } = await new AxeBuilder({ page }).analyze();
+        expect(violations.filter((found) => found.impact === "serious" || found.impact === "critical").map((found) => `${found.id}: ${found.nodes[0]?.html}`), address).toEqual([]);
+      }
+      await context.close();
+    });
+  }
+});
+
+test("every app, category and region has a page of its own that answers 200", async ({ request }) => {
+  const held = CATEGORIES.filter((category) => appsInCategory(category.id).length > 0);
+  const addresses = [...build.apps.map((app) => `/app/${app.id}`), ...held.map((category) => `/cat/${category.id}`), ...new Set(held.map((category) => `/region/${category.region}`))];
+  await inTurns(addresses, async (address) => {
+    const response = await request.get(address, { maxRedirects: 0 });
+    expect(response.status(), address).toBe(200);
+    expect(await response.text(), address).toContain('<main id="entry"');
+  });
+});
+
+test("every address in the sitemap answers 200, names itself as canonical and names a picture the site has", async ({ request }) => {
+  test.skip(SITE === null, "the site under test was built without its address");
+  expect(LISTED.length).toBeGreaterThan(build.apps.length);
+  expect(new Set(LISTED).size).toBe(LISTED.length);
+  const pictures = new Set<string>();
+  await inTurns(LISTED, async (address) => {
+    const response = await request.get(`/${address.slice(SITE?.length)}`, { maxRedirects: 0 });
+    expect(response.status(), address).toBe(200);
+    const text = await response.text();
+    expect(attribute(text, /<link rel="canonical" href="([^"]+)">/), address).toBe(address);
+    expect(attribute(text, /<meta property="og:url" content="([^"]+)">/), address).toBe(address);
+    pictures.add(attribute(text, /<meta property="og:image" content="([^"]+)">/) ?? `none on ${address}`);
+  });
+  for (const picture of pictures) {
+    const response = await request.get(`/${picture.slice(SITE?.length)}`);
+    expect([response.status(), response.headers()["content-type"]], picture).toEqual([200, "image/png"]);
+  }
+  expect(await html(request, "/robots.txt")).toContain(`Sitemap: ${SITE}sitemap.xml`);
+});
+
+test("a cold visit to an app's address opens what the '#' form opens, as one entry, and keeps the address", async ({ page }) => {
+  await launch(page, `#/app/${APP.id}`);
+  await expect(sheet(page, APP.name)).toBeVisible();
+  const old = await snapshot(page);
+  expect(shown(page), "an old link comes to the same address").toBe(PAGE + sheetHash(APP));
+
+  await page.goto(`${PAGE}?utm_source=chat`);
+  await ready(page);
+  await expect(sheet(page, APP.name)).toBeVisible();
+  const cold = await snapshot(page);
+  expect([cold.hash, cold.state?.idx, cold.state?.under]).toEqual([old.hash, old.state?.idx, old.state?.under]);
+  expect(path(page)).toBe(PAGE);
+});
+
+test("a cold visit to a category's or region's address opens it at the site's root", async ({ page }) => {
+  const region = CATEGORIES.find((category) => category.id === APP.atlas.category)?.region;
+  for (const place of [`cat/${APP.atlas.category}`, `region/${region}`]) {
+    await page.goto(`/${place}`);
+    await ready(page);
+    await expect(resultList(page)).toBeVisible();
+    expect(shown(page)).toBe(`/#/${place}`);
+  }
+});
+
+test("the last place is resumed at the site's root only", async ({ page }) => {
+  await launch(page, "#/about");
+  await page.goto(PAGE);
+  await ready(page);
+  await expect(sheet(page, APP.name)).toBeVisible();
+  await page.goto("/");
+  await ready(page);
+  expect(shown(page)).toBe(PAGE + sheetHash(APP));
+});
+
+test("the address is the app's while its details are open, through stepping, Back, closing and reload", async ({ page }) => {
+  const category = CATEGORIES.find((entry) => appsInCategory(entry.id).filter((app) => app.listings.some((listing) => listing.kind === "app")).length > 1);
+  test.skip(!category, "no category with two apps");
+  await launch(page, `#/cat/${category?.id}`);
+  expect(path(page)).toBe("/");
+  const rows = await resultList(page).locator("[data-row]").evaluateAll((all) => all.map((row) => row.getAttribute("data-row") ?? ""));
+  const [first = "", second = ""] = rows;
+  await rowOf(page, first).click();
+  await expect(sheet(page)).toBeVisible();
+  expect(shown(page)).toBe(`/app/${first}#/cat/${category?.id}?app=${first}`);
+
+  await page.getByRole("button", { name: /^Next/ }).click();
+  await expect.poll(() => shown(page)).toBe(`/app/${second}#/cat/${category?.id}?app=${second}`);
+
+  const left = (await snapshot(page)).state;
+  await page.reload();
+  await ready(page);
+  await expect(sheet(page)).toBeVisible();
+  expect(shown(page)).toBe(`/app/${second}#/cat/${category?.id}?app=${second}`);
+  expect((await snapshot(page)).state, "the entry is the one that was left").toMatchObject({ id: left?.id, idx: left?.idx });
+
+  await back(page);
+  await expect(sheet(page)).toBeHidden();
+  expect(shown(page)).toBe(`/#/cat/${category?.id}`);
+
+  await rowOf(page, first).click();
+  await closeSheetButton(page).click();
+  await expect(sheet(page)).toBeHidden();
+  expect(shown(page)).toBe(`/#/cat/${category?.id}`);
+});
+
+test("Copy, Share and the title's canonical address follow the app on screen, with nothing behind a '#'", async ({ page, context, baseURL }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.addInitScript(() => {
+    const shared: unknown[] = [];
+    Object.assign(window, { shared });
+    Object.defineProperty(navigator, "share", { configurable: true, value: (data: unknown) => Promise.resolve(void shared.push(data)) });
+  });
+  await launch(page, sheetHash(APP));
+  const address = `${baseURL?.replace(/\/$/, "")}${PAGE}`;
+  await sheet(page).getByRole("button", { name: "Copy link to this page" }).click();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(address);
+  await sheet(page).getByRole("button", { name: "Share", exact: true }).click();
+  expect(await page.evaluate(() => (window as unknown as { shared: { url: string }[] }).shared.map((data) => data.url))).toEqual([address]);
+  if (SITE !== null) {
+    await expect(page.locator("link[rel=canonical]")).toHaveAttribute("href", address);
+    await closeSheetButton(page).click();
+    await expect(page.locator("link[rel=canonical]")).toHaveAttribute("href", `${baseURL}cat/${APP.atlas.category}`);
+  }
+});
+
+test("a '#' typed on an app's page goes where it says", async ({ page }) => {
+  await page.goto(PAGE);
+  await ready(page);
+  await typeHash(page, "#/about");
+  await expect(page.getByRole("heading", { level: 1, name: "About" })).toBeVisible();
+  expect(shown(page)).toBe("/#/about");
+});
+
+test("an address nothing stands at answers 404 with the way back to the map", async ({ page }) => {
+  for (const address of ["/app/org.example.none", "/app", "/some/old/path", `${PAGE}/x`]) {
+    const response = await page.goto(address);
+    expect(response?.status(), address).toBe(404);
+    await expect(page.getByRole("heading", { level: 1, name: "Not found" })).toBeVisible();
+  }
+  await page.getByRole("link", { name: "Back to the map" }).click();
+  await ready(page);
+  expect(path(page)).toBe("/");
+});
+
+test("the page's text stays until the app draws, is never followed by an empty screen, and focus stays where a launch leaves it", async ({ page }) => {
+  let release = (): void => undefined;
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await page.route("**/data/version.json", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.addInitScript(() => {
+    const seen: string[] = [];
+    Object.assign(window, { seen });
+    const look = (): void => {
+      const entry = document.getElementById("entry");
+      const app = document.getElementById("main");
+      if (document.body && (entry || seen.length)) seen.push(entry && app ? "both" : entry ? "entry" : app ? "app" : "none");
+      if (seen.at(-1) !== "app") requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  });
+  await page.goto(PAGE, { waitUntil: "commit" });
+  await expect(page.getByRole("navigation", { name: "Primary" })).toBeVisible();
+  await expect(page.locator("#entry").getByRole("heading", { level: 1, name: APP.name })).toBeVisible();
+  await expect(page.getByText("Loading…")).toHaveCount(0);
+  const stood = await page.locator("#entry article").boundingBox();
+  release();
+  await ready(page);
+  await expect(sheet(page, APP.name)).toBeVisible();
+  expect(await page.evaluate(() => [...new Set((window as unknown as { seen: string[] }).seen)])).toEqual(["entry", "app"]);
+  const settled = (await sheet(page, APP.name).boundingBox())?.y;
+  expect(Math.abs((settled ?? 0) - (stood?.y ?? -99)), "the details stand where the text stood").toBeLessThanOrEqual(1);
+  const focused = (): Promise<string> => page.evaluate(() => document.activeElement?.id || document.activeElement?.tagName || "");
+  const here = await focused();
+  await page.goto("about:blank");
+  await launch(page, sheetHash(APP));
+  await expect(sheet(page, APP.name)).toBeVisible();
+  expect(here).toBe(await focused());
+});
+
+test("a page whose '#' asks for another place shows none of its text on the way there", async ({ page }) => {
+  await page.route("**/data/version.json", () => undefined);
+  await page.goto(`${PAGE}#/about`, { waitUntil: "commit" });
+  await expect(page.getByText("Loading…")).toBeVisible();
+  await expect(page.locator("#entry")).toHaveCount(0);
+});
