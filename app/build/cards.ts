@@ -155,7 +155,7 @@ function foot(corner: string | null, region: string | null): string {
 
 function picture(content: string): Promise<Buffer> {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${CARD.width}" height="${CARD.height}"><rect width="100%" height="100%"/>${content}</svg>`;
-  return sharp(Buffer.from(svg)).png({ palette: true, colours: 32, dither: 0, effort: 4 }).toBuffer();
+  return sharp(Buffer.from(svg)).png({ palette: true, colours: 32, dither: 0, effort: 1 }).toBuffer();
 }
 
 export function drawCard({ over, title, corner, region }: CardText): Promise<Buffer> {
