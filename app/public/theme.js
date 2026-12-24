@@ -20,6 +20,10 @@
   var root = document.documentElement;
   root.dataset.theme = dark ? "dark" : "light";
   root.dataset.density = density;
+  /* The app changes the path in front of the hash, and a browser reads a relative link against the path of the moment: the manifest's and the icons' are fixed first. */
+  document.querySelectorAll("link").forEach(function (link) {
+    link.href = link.href;
+  });
   /* An entry page's own text waits for the app only when the hash is about the same entry. Deferred scripts run after this event, so the app finds it gone. */
   var own = location.pathname.replace(/\/$/, "").split("/").pop();
   if (location.hash.length > 1 && location.hash.indexOf(own) === -1) {

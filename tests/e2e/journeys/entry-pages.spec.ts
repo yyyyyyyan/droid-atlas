@@ -214,6 +214,21 @@ test("Copy, Share and the title's canonical address follow the app on screen, wi
   }
 });
 
+test("the manifest and the icons are found from every address the app shows", async ({ page, request }) => {
+  /* The stylesheet is read once, as the page loads; these are looked up whenever the browser needs them. */
+  const links = (): Promise<string[]> => page.locator("link:not([rel=canonical], [rel=stylesheet])").evaluateAll((all) => all.map((link) => (link as HTMLLinkElement).href));
+  await launch(page, sheetHash(APP));
+  const open = await links();
+  await closeSheetButton(page).click();
+  await expect.poll(() => path(page)).toBe("/");
+  expect(await links(), "the same addresses once the path has changed").toEqual(open);
+  await page.goto(PAGE);
+  await ready(page);
+  expect(await links(), "and on a page one level down").toEqual(open);
+  expect(open).toHaveLength(3);
+  for (const address of open) expect((await request.get(address)).status(), address).toBe(200);
+});
+
 test("a '#' typed on an app's page goes where it says", async ({ page }) => {
   await page.goto(PAGE);
   await ready(page);
