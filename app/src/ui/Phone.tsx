@@ -52,14 +52,14 @@ interface Drawn {
   with(id: AbilityId): Entry[];
 }
 
-/** The choices of a place that are in force, as pictures beside a check mark. */
+/** The pictures of a place's choices that are in force. */
+function Pictures({ ids }: { ids: readonly AbilityId[] }) {
+  return <>{ids.map((id) => <Icon key={id} name={GLYPHS[id]} size={20} />)}</>;
+}
+
+/** Those pictures behind a check mark. */
 function Chosen({ ids }: { ids: readonly AbilityId[] }) {
-  return (
-    <span class="ph-on">
-      <Icon name="check" size={18} />
-      {ids.map((id) => <span key={id} class={id.startsWith("no-") && id !== "no-permissions" ? "ph-no" : undefined}><Icon name={GLYPHS[id]} size={20} /></span>)}
-    </span>
-  );
+  return <span class="ph-on"><Icon name="check" size={18} /><Pictures ids={ids} /></span>;
 }
 
 /** An app's icon with its region's tone, which the placeholder for a missing one takes. */
@@ -80,18 +80,23 @@ function Keys() {
     <span class="ph-keys">
       {KEYS.map((row, at) => (
         <span key={row}>
-          {at === 2 && <i class="is-side"><Icon name="up" size={18} /></i>}
+          {at === 2 && <i class="is-side"><Icon name="shift" size={18} /></i>}
           {[...row].map((key) => <i key={key}>{key}</i>)}
-          {at === 2 && <i class="is-side"><Icon name="back" size={18} /></i>}
+          {at === 2 && <i class="is-side"><Icon name="erase" size={18} /></i>}
         </span>
       ))}
     </span>
   );
 }
 
+/** A keyboard's last row, around its space bar. */
+function LastKeys({ children }: { children: ComponentChildren }) {
+  return <span class="ph-bottom"><i aria-hidden="true">?123</i>{children}<i aria-hidden="true"><Icon name="enter" size={18} /></i></span>;
+}
+
 /** The phone's own clock and signs, at its top edge. */
 function StatusBar() {
-  return <span class="ph-status"><b>9:30</b><i class="ph-lens" /><svg viewBox="0 0 34 14" width="34" height="14"><path d="M1 13L13 1v12zM19 3.5h10a1.5 1.5 0 0 1 1.5 1.5v5a1.5 1.5 0 0 1-1.5 1.5H19A1.5 1.5 0 0 1 17.5 10V5A1.5 1.5 0 0 1 19 3.5zM31.5 6H33v3h-1.5z" /></svg></span>;
+  return <span class="ph-status" aria-hidden="true"><b>9:30</b><i class="ph-lens" /><svg viewBox="0 0 48 14" width="48" height="14"><path d="M8 13L.5 4.7a11 11 0 0 1 15 0zM18 13L29 2v11zM33 3.5h10A1.5 1.5 0 0 1 44.5 5v5a1.5 1.5 0 0 1-1.5 1.5H33A1.5 1.5 0 0 1 31.5 10V5A1.5 1.5 0 0 1 33 3.5zM45.5 6H47v3h-1.5z" /></svg></span>;
 }
 
 function Slider() {
@@ -113,7 +118,7 @@ const CLOSED: Readonly<Record<PlaceId, (drawn: Drawn) => ComponentChildren>> = {
   ),
   automation: ({ place }) => (
     <span class={`ph-rule${place.on.length > 0 ? " is-on" : ""}`}>
-      {place.on.length > 0 ? <Chosen ids={place.on} /> : <Icon name="alarm" size={24} />}
+      {place.on.length > 0 ? <Chosen ids={place.on} /> : <><Icon name="alarm" size={24} /><b>7:00</b></>}
       <Icon name="next" size={18} />
       <Icons apps={place.apps} count={3} size={32} />
     </span>
@@ -123,34 +128,32 @@ const CLOSED: Readonly<Record<PlaceId, (drawn: Drawn) => ComponentChildren>> = {
       <span class={`ph-widget${place.on.length > 0 ? " is-on" : ""}`}>
         {place.on.length > 0
           ? <Chosen ids={place.on} />
-          : <svg viewBox="0 0 100 100"><path d="M50 14v9M50 77v9M14 50h9M77 50h9" /><path class="ph-hands" d="M50 50L34 38M50 50v23" /></svg>}
+          : <svg viewBox="0 0 100 100"><path d="M50 14v9M50 77v9M14 50h9M77 50h9" /><path class="ph-hands" d="M50 50L31 45M50 50v18" /></svg>}
       </span>
       <span class="ph-four"><Icons apps={place.apps} count={4} /></span>
     </>
   ),
   permissions: ({ place }) => (
     <span class="ph-dialog">
-      <Icon name="place" size={24} />
-      <span class="ph-answer">While using the app</span>
-      <span class={`ph-answer${place.on.length > 0 ? " is-on" : ""}`}>{place.on.length > 0 ? <Chosen ids={place.on} /> : "Don’t allow"}</span>
+      <span class="ph-asked">{place.on.length > 0 ? <Pictures ids={place.on} /> : <Icon name="person" size={24} />}</span>
+      <span class="ph-answer">Allow</span>
+      <span class={`ph-answer${place.on.length > 0 ? " is-on" : ""}`}>{place.on.length > 0 && <Icon name="check" size={18} />}Don’t allow</span>
       {place.count === 0 && <b class="ph-none">0</b>}
     </span>
   ),
   "share-sheet": ({ place }) => (
     <>
       <i class="ph-handle" />
-      <span class="ph-share-title">{place.on.length > 0 ? <Chosen ids={place.on} /> : <><Icon name="share" size={18} />Share</>}</span>
+      <span class="ph-share-title"><Icon name="share" size={18} />Share{place.on.length > 0 && <Chosen ids={place.on} />}</span>
       <span class="ph-row"><Icons apps={place.apps} count={4} /></span>
     </>
   ),
   typing: ({ place }) => (
     <>
       <Keys />
-      <span class="ph-bottom">
-        <i class="is-side">?1</i>
-        <span class={`ph-space${place.on.length > 0 ? " is-on" : ""}`}>{place.on.length > 0 && <Chosen ids={place.on} />}</span>
-        <i>{place.count === 0 ? "0" : <Icon name="next" size={18} />}</i>
-      </span>
+      <LastKeys>
+        <span class={`ph-space${place.on.length > 0 ? " is-on" : ""}`}>{place.on.length > 0 ? <Chosen ids={place.on} /> : place.count === 0 && "0"}</span>
+      </LastKeys>
     </>
   ),
   "tv-and-car": (drawn) => (
@@ -158,7 +161,7 @@ const CLOSED: Readonly<Record<PlaceId, (drawn: Drawn) => ComponentChildren>> = {
       <span class="ph-tv"><span class="ph-glass">{drawn.place.on.includes("tv") ? <Chosen ids={["tv"]} /> : <Icons apps={drawn.with("tv")} count={3} size={32} />}</span></span>
       <span class="ph-car">
         <span class="ph-glass">{drawn.place.on.includes("car") ? <Chosen ids={["car"]} /> : <Icons apps={drawn.with("car")} count={3} size={32} />}</span>
-        <svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" /><path d="M10 52h30l8-9h24l8 9h30M48 43v26l12 8 12-8V43M60 77v35" /></svg>
+        <svg viewBox="0 0 200 106"><path d="M0 32h200" /><path d="M6 53a50 50 0 1 0 100 0a50 50 0 1 0 -100 0zM8 46h25l9-10h28l9 10h25M42 36v22l14 9 14-9V36M56 67v36" /></svg>
       </span>
     </>
   ),
@@ -170,6 +173,7 @@ function Closed({ drawn, onOpen }: { drawn: Drawn; onOpen(id: PlaceId): void }) 
     <li class={`ph-at is-${place.id}`}>
       <button type="button" data-place={place.id} aria-label={`${PLACE_LABELS[place.id]}, ${plural(place.count, "app")}`} disabled={place.count === 0 && place.on.length === 0} onClick={() => onOpen(place.id)} />
       <span class="ph-draw" aria-hidden="true">{CLOSED[place.id](drawn)}</span>
+      {place.count > 0 && place.on.length === 0 && <span class="ph-plus" aria-hidden="true"><Icon name="plus" size={14} /></span>}
     </li>
   );
 }
@@ -290,12 +294,14 @@ const OPEN: Readonly<Record<PlaceId, (props: OpenProps) => ComponentChildren>> =
     <>
       {head}
       <Choice choice={choiceOf(place, "selection")} choose={choose} kind="toolbar" />
-      <p class="ph-field" aria-hidden="true"><mark>{PRODUCT_NAME}</mark></p>
+      <p class="ph-field" aria-hidden="true"><span><mark>{PRODUCT_NAME}</mark></span></p>
       <Fill apps={place.apps} columns={4} row={84} size={46} kind="grid" />
       <div class="ph-board">
         <Choice choice={choiceOf(place, "passwords")} choose={choose} kind="suggest" />
         <div aria-hidden="true"><Keys /></div>
-        <Choice choice={choiceOf(place, "keyboard")} choose={choose} kind="space" />
+        <LastKeys>
+          <Choice choice={choiceOf(place, "keyboard")} choose={choose} kind="space">{choiceOf(place, "keyboard").on && <Icon name="check" size={18} />}<span>{choiceOf(place, "keyboard").label}</span></Choice>
+        </LastKeys>
       </div>
     </>
   ),
@@ -364,7 +370,12 @@ function Open({ drawn, choose, onClose }: { drawn: Drawn; choose: Choose; onClos
       <button type="button" class="icon-btn" aria-label="Close" onClick={onClose}><Icon name="close" /><Tip text="Close" keys="Esc" at="end" /></button>
     </header>
   );
-  return <section class={`ph-open is-${place.id}`} aria-labelledby="ph-title" tabIndex={-1} ref={ref}>{OPEN[place.id]({ ...drawn, choose, head })}</section>;
+  return (
+    <section class={`ph-open is-${place.id}`} aria-labelledby="ph-title" tabIndex={-1} ref={ref}>
+      {place.id !== "share-sheet" && place.id !== "tv-and-car" && <StatusBar />}
+      {OPEN[place.id]({ ...drawn, choose, head })}
+    </section>
+  );
 }
 
 export function Phone({ scope, query, apply }: { scope: readonly Entry[]; query: Query; apply(next: Query): void }) {
@@ -384,6 +395,7 @@ export function Phone({ scope, query, apply }: { scope: readonly Entry[]; query:
       <div class="ph">
         <ul class="ph-screen" aria-label="Places on a phone" inert={open !== undefined}>{closed(false)}</ul>
         {onTheScreen && panel}
+        <i class="ph-pill" aria-hidden="true" />
       </div>
       <ul class="ph-beside" aria-label="Places beside it" inert={open !== undefined}>{closed(true)}</ul>
       {!onTheScreen && panel}

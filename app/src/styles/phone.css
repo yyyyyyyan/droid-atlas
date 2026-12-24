@@ -38,7 +38,7 @@
   --ph-key: var(--bg);
 }
 .ph-screen, .ph-beside { --dp: calc(100cqw / 412); }
-.ph-screen { display: grid; grid-template-rows: 186fr 76fr 164fr 164fr 114fr 180fr; height: 100%; }
+.ph-screen { display: grid; grid-template-rows: 186fr 78fr 168fr 150fr 114fr 190fr; height: 100%; }
 .ph-at { position: relative; min-width: 0; min-height: 0; }
 .ph-at > button { position: absolute; inset: 0; z-index: 1; padding: 0; border: 0; background: none; cursor: pointer; }
 .is-automation > button { top: auto; min-height: 44px; height: 100%; }
@@ -53,15 +53,23 @@
 .ph-on { display: inline-flex; align-items: center; justify-content: center; gap: calc(7 * var(--dp)); }
 .ph-on .icon { width: calc(27 * var(--dp)); height: calc(27 * var(--dp)); }
 .is-on { background: var(--p-accent) !important; color: var(--p-on-accent); }
-.ph-no { position: relative; display: inline-flex; }
-.ph-no::after { content: ""; position: absolute; top: 50%; left: 50%; width: 125%; height: 2px; background: currentColor; translate: -50% -50%; rotate: 45deg; box-shadow: 0 2px 0 var(--p-accent); }
 
 /* The shade: the clock, the brightness, a row of tiles, and a notification under them. */
 .is-quick-settings .ph-draw, .ph-at.is-automation { background: var(--ph-shade); }
 .is-quick-settings .ph-draw { padding: 0 calc(16 * var(--dp)); }
 .ph-status { position: relative; display: flex; align-items: center; justify-content: space-between; height: calc(44 * var(--dp)); padding: 0 calc(12 * var(--dp)); }
 .ph-status b { font-weight: 600; font-variant-numeric: tabular-nums; }
-.ph-status svg { width: calc(38 * var(--dp)); height: auto; fill: currentColor; }
+.ph-status svg { width: calc(50 * var(--dp)); height: auto; fill: currentColor; }
+.ph-open .ph-status { height: 24px; flex: none; margin-bottom: -6px; padding: 0 8px; font-size: 12px; }
+.ph-open .ph-status svg { width: 36px; }
+.ph-open .ph-lens { width: 14px; height: 14px; }
+/* Where a place can be pressed and holds nothing yet. */
+.ph-plus { position: absolute; right: calc(10 * var(--dp)); bottom: calc(10 * var(--dp)); display: grid; place-items: center; width: calc(28 * var(--dp)); height: calc(28 * var(--dp)); border-radius: 50%; background: var(--p-on); color: var(--p-container); pointer-events: none; }
+.ph-plus .icon { width: 70%; height: 70%; stroke-width: 3; }
+.is-permissions > .ph-plus { right: calc(40 * var(--dp)); }
+.is-share-sheet > .ph-plus { top: calc(9 * var(--dp)); right: calc(18 * var(--dp)); }
+.is-typing > .ph-plus { right: auto; bottom: calc(26 * var(--dp)); left: 50%; translate: -50%; }
+.ph-pill { position: absolute; z-index: 2; bottom: 5px; left: 50%; width: 27%; height: 3px; border-radius: 2px; background: var(--p-on); translate: -50%; pointer-events: none; }
 .ph-lens { position: absolute; left: 50%; width: calc(22 * var(--dp)); height: calc(22 * var(--dp)); border-radius: 50%; background: #000; translate: -50%; }
 .ph-slider { display: block; flex: none; height: calc(44 * var(--dp, 0.78px)); border-radius: calc(16 * var(--dp, 0.78px)); background: var(--p-container-hi); overflow: hidden; }
 .ph-slider > span { display: flex; align-items: center; justify-content: flex-end; width: 62%; height: 100%; padding-right: 10px; border-right: 3px solid var(--p-on); background: var(--ph-fill); }
@@ -88,19 +96,20 @@
 
 /* The permission dialog, with Android's own words. */
 .ph-dialog { background: var(--ph-shade); color: var(--p-on); }
-.ph-at .ph-dialog { display: flex; flex-direction: column; align-items: center; gap: calc(4 * var(--dp)); width: calc(312 * var(--dp)); margin: calc(6 * var(--dp)) auto 0; padding: calc(12 * var(--dp)) calc(20 * var(--dp)) calc(16 * var(--dp)); border-radius: calc(28 * var(--dp)); }
-.ph-at .ph-dialog > .icon { width: calc(26 * var(--dp)); height: calc(26 * var(--dp)); margin-bottom: calc(2 * var(--dp)); color: var(--p-accent); }
-.ph-answer { display: grid; place-items: center; width: 100%; height: calc(46 * var(--dp)); border-radius: calc(6 * var(--dp)); background: var(--p-container-hi); font-weight: 600; }
-.ph-answer:nth-of-type(1) { border-radius: calc(20 * var(--dp)) calc(20 * var(--dp)) calc(6 * var(--dp)) calc(6 * var(--dp)); }
-.ph-answer:nth-of-type(2) { border-radius: calc(6 * var(--dp)) calc(6 * var(--dp)) calc(20 * var(--dp)) calc(20 * var(--dp)); }
+.ph-at .ph-dialog { display: flex; flex-direction: column; align-items: center; gap: calc(4 * var(--dp)); width: calc(312 * var(--dp)); margin: 0 auto; padding: calc(8 * var(--dp)) calc(18 * var(--dp)) calc(14 * var(--dp)); border-radius: calc(28 * var(--dp)); }
+.ph-asked { display: flex; gap: calc(12 * var(--dp)); margin-bottom: calc(2 * var(--dp)); color: var(--p-accent); }
+.ph-asked .icon { width: calc(28 * var(--dp)); height: calc(28 * var(--dp)); }
+.ph-answer { display: flex; align-items: center; justify-content: center; gap: calc(8 * var(--dp)); width: 100%; height: calc(42 * var(--dp)); border-radius: calc(6 * var(--dp)); background: var(--p-container-hi); font-weight: 600; }
+.ph-answer:nth-of-type(2) { border-radius: calc(20 * var(--dp)) calc(20 * var(--dp)) calc(6 * var(--dp)) calc(6 * var(--dp)); }
+.ph-answer:nth-of-type(3) { border-radius: calc(6 * var(--dp)) calc(6 * var(--dp)) calc(20 * var(--dp)) calc(20 * var(--dp)); }
 
 /* The share sheet, four apps to a row. */
 .ph-at.is-share-sheet { border-radius: calc(28 * var(--dp)) calc(28 * var(--dp)) 0 0; background: var(--ph-shade); }
 .ph-handle { display: block; width: 32px; height: 4px; margin: 0 auto; border-radius: 2px; background: currentColor; opacity: 0.5; }
 .ph-at .ph-handle { position: absolute; top: calc(8 * var(--dp)); left: 50%; width: calc(32 * var(--dp)); height: calc(4 * var(--dp)); translate: -50%; }
-.ph-share-title { display: flex; align-items: center; gap: calc(6 * var(--dp)); height: calc(40 * var(--dp)); padding: calc(10 * var(--dp)) calc(24 * var(--dp)) 0; font-weight: 600; }
+.ph-share-title { display: flex; align-items: center; gap: calc(6 * var(--dp)); height: calc(42 * var(--dp)); padding: calc(8 * var(--dp)) calc(24 * var(--dp)) 0; font-weight: 600; }
 .ph-share-title > .icon { width: calc(20 * var(--dp)); height: calc(20 * var(--dp)); }
-.ph-share-title .ph-on { padding: calc(1 * var(--dp)) calc(10 * var(--dp)); border-radius: calc(14 * var(--dp)); background: var(--p-accent); color: var(--p-on-accent); }
+.ph-share-title .ph-on { margin-left: calc(6 * var(--dp)); padding: 0 calc(10 * var(--dp)); border-radius: calc(14 * var(--dp)); background: var(--p-accent); color: var(--p-on-accent); }
 .ph-row { --ph-ico: 56; display: grid; grid-template-columns: repeat(4, 1fr); justify-items: center; padding: calc(6 * var(--dp)) calc(8 * var(--dp)) 0; }
 
 /* The keyboard. */
@@ -113,20 +122,24 @@
 .ph-at .ph-keys i .icon, .ph-at .ph-bottom i .icon { width: calc(20 * var(--dp)); height: calc(20 * var(--dp)); }
 .ph-bottom { display: flex; justify-content: center; gap: calc(6 * var(--dp)); margin-top: calc(6 * var(--dp)); }
 .ph-bottom i { border-radius: calc(18 * var(--dp)); }
+.ph-board .ph-bottom i { flex: none; height: 44px; width: 38px; border-radius: 19px; font-size: 11px; }
 .ph-space { display: grid; place-items: center; width: calc(260 * var(--dp)); height: calc(36 * var(--dp)); border-radius: calc(18 * var(--dp)); background: var(--ph-key); }
 
 /* What stands beside the phone, cut by the edge of a narrow page. */
 .ph-beside { flex: 1; align-self: center; min-width: 0; container-type: normal; --dp: calc(var(--ph-h) / 874); }
 .ph-at .ph-tv, .ph-at .ph-car { position: relative; display: block; width: calc(260 * var(--dp)); }
-.ph-glass { display: flex; align-items: center; gap: calc(12 * var(--dp)); background: var(--p-container); color: var(--p-on); }
-.ph-at .ph-glass { --ph-ico: 36; padding: 0 calc(18 * var(--dp)); }
+.ph-glass { display: flex; align-items: center; justify-content: center; gap: calc(12 * var(--dp)); border: 3px solid var(--ph-edge); border-radius: 9px; background: var(--p-container); color: var(--p-on); }
+.ph-at .ph-glass { --ph-ico: 40; }
+.ph-at .ph-car .ph-glass { --ph-ico: 34; gap: calc(9 * var(--dp)); }
 .ph-at .ph-glass .is-on { background: none; }
-.ph-tv .ph-glass { border: 3px solid var(--ph-edge); border-radius: 8px; }
-.ph-at .ph-tv .ph-glass { height: calc(150 * var(--dp)); }
-.ph-at .ph-tv::after { content: ""; display: block; width: 46%; height: calc(12 * var(--dp)); margin: 0 auto; border: solid var(--ph-edge); border-width: 0 3px 3px; }
-.ph-at .ph-car { margin-top: calc(70 * var(--dp)); }
-.ph-at .ph-car .ph-glass { height: calc(96 * var(--dp)); border: 3px solid var(--ph-edge); border-radius: 12px; }
-.ph-car svg:not(.icon) { display: block; width: calc(190 * var(--dp)); margin: calc(14 * var(--dp)) 0 0 calc(10 * var(--dp)); fill: none; stroke: var(--ph-edge); stroke-width: 5; stroke-linejoin: round; }
+.ph-at .ph-tv .ph-glass { height: calc(148 * var(--dp)); }
+.ph-at .ph-tv::after { content: ""; display: block; width: 40%; height: calc(9 * var(--dp)); margin: calc(7 * var(--dp)) auto 0; border-radius: 2px; background: var(--ph-edge); }
+.ph-at .ph-car { margin-top: calc(80 * var(--dp)); }
+/* The car's screen stands on the dashboard, the wheel before it. */
+.ph-at .ph-car .ph-glass { width: 62%; height: calc(110 * var(--dp)); margin-left: 34%; border-bottom: 0; border-radius: 12px 12px 0 0; }
+.ph-car svg:not(.icon) { position: relative; display: block; width: 100%; margin-top: calc(-42 * var(--dp)); fill: var(--bg); stroke: var(--ph-edge); stroke-width: 3px; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.ph-car svg:not(.icon) path { vector-effect: non-scaling-stroke; }
+.is-tv-and-car .ph-plus { right: auto; bottom: auto; top: calc(-14 * var(--dp)); left: calc(-6 * var(--dp)); }
 
 /* ---------- A place open ---------- */
 
@@ -137,7 +150,7 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 6px 12px 12px;
+  padding: 6px 12px 16px;
   background: var(--ph-shade);
   color: var(--p-on);
   overflow: hidden auto;
@@ -195,8 +208,8 @@
 .ph-menu .ph-choice { width: 100%; }
 .ph-menu p { padding: 0 14px 6px 48px; font-size: 12px; color: var(--p-on-2); }
 
-.ph-open .ph-dialog { flex: none; padding: 10px 14px; border-radius: 28px; }
-.ph-ask { display: flex; align-items: center; gap: 8px; min-height: 52px; font: 600 14px/1.2 var(--font-ui); }
+.ph-open .ph-dialog { flex: none; padding: 8px 10px 8px 14px; border-radius: 28px; }
+.ph-ask { display: flex; align-items: center; gap: 7px; min-height: 52px; font: 600 13.5px/1.2 var(--font-ui); }
 .ph-ask > .icon { color: var(--p-accent); }
 .ph-ask > span { flex: 1; min-width: 0; }
 .ph-choice.is-deny { gap: 6px; min-height: 44px; padding: 0 10px; border-radius: 14px; background: var(--p-container-hi); font-size: 13px; }
@@ -215,8 +228,10 @@
   .ph-choice { gap: 9px; padding: 0 11px; font-size: 13px; }
 }
 @container (max-width: 236px) {
-  .ph-choice.is-deny { flex-direction: column; justify-content: center; gap: 1px; padding: 0 8px; }
-  .ph-things { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+  .ph-ask { min-height: 50px; }
+  .ph-choice.is-deny { flex-direction: column; justify-content: center; gap: 2px; padding: 0 8px; font-size: 12px; line-height: 1; }
+  .ph-choice.is-deny > span:not(.ph-n) { flex: none; }
+  .ph-things { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 4px !important; }
   .ph-choice.is-thing { min-height: 62px !important; }
   .ph-fill.is-grid .ico { --ico: 42px !important; }
 }
@@ -229,19 +244,25 @@
 .ph-choice.is-toolbar[aria-pressed="true"] { background: var(--p-accent); }
 .ph-field { flex: none; margin: 0; padding: 12px 14px; border: 2px solid var(--p-accent); border-radius: 14px; font: 500 18px/1.3 var(--font-ui); }
 .ph-field mark { background: color-mix(in oklch, var(--p-accent) 40%, transparent); color: inherit; }
+.ph-field span { position: relative; display: inline-block; }
+.ph-field span::before, .ph-field span::after { content: ""; position: absolute; top: 100%; width: 11px; height: 11px; border-radius: 50%; background: var(--p-accent); }
+.ph-field span::before { right: 100%; border-top-right-radius: 0; }
+.ph-field span::after { left: 100%; border-top-left-radius: 0; }
 .ph-board { --dp: calc(100cqw / 412); flex: none; margin: 0 -12px -12px; padding: 4px 4px 10px; background: var(--p-dim); }
 .ph-open.is-typing { background: var(--p-container); }
-.ph-board .ph-choice { width: 100%; }
-.ph-choice.is-space { width: 76% !important; min-height: 44px; margin: 6px auto 0; border-radius: 22px; background: var(--ph-key); }
+.ph-board > .ph-choice { width: 100%; }
+.ph-choice.is-space { flex: 1; width: auto !important; min-height: 44px; border-radius: 22px; background: var(--ph-key); }
 .ph-choice.is-space[aria-pressed="true"] { background: var(--p-accent); }
 
-.ph-open.is-tv-and-car { inset: 0 var(--gutter) 0 0; background: var(--bg); padding: 0; color: var(--text); }
+.ph-open.is-tv-and-car { z-index: 3; inset: 0 var(--gutter) 0 0; background: var(--bg); padding: 0; color: var(--text); }
 .ph-open .ph-glass { padding: 10px; }
 .ph-open .ph-tv { flex: 5 1 0; min-height: 0; }
 .ph-open .ph-car { flex: 4 1 0; min-height: 0; }
 .ph-open .ph-glass { height: 100%; }
 .ph-open .ph-car .ph-glass { border: 3px solid var(--ph-edge); border-radius: 22px; }
 .ph-open .ph-fill { align-self: stretch; }
+.is-tv-and-car .ph-fill, .is-permissions .ph-fill, .is-typing .ph-fill { align-content: center; }
+.ph-open .ph-tv .ph-glass { border-radius: 10px; }
 .is-banners .ph-app { flex-direction: column; justify-content: center; gap: 3px; padding: 0 4px; border-radius: 6px; background: var(--p-dim); font-size: 11.5px; text-align: center; }
 
 .ph-mark { flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }

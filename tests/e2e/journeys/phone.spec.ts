@@ -73,7 +73,10 @@ test("every choice in every place has the count of the catalog's files", async (
 
 test("press a place and choose: the count, the list and the drawing follow, and the choice is taken back in either place", async ({ page }) => {
   await launch(page, "#/phone");
+  const signs = (): Promise<string[]> => picture(page, "When you share").locator("svg").evaluateAll((all) => all.map((svg) => svg.innerHTML));
+  const plain = await signs();
   await place(page, "When you share").click();
+  const photoSign = await choice(open(page, "When you share"), "Accepts photos").locator("svg").innerHTML();
   const entry = entryOf(await snapshot(page));
   await choice(open(page, "When you share"), "Accepts photos").click();
   await expect(choice(open(page, "When you share"), "Accepts photos")).toHaveAttribute("aria-pressed", "true");
@@ -86,7 +89,8 @@ test("press a place and choose: the count, the list and the drawing follow, and 
 
   await page.keyboard.press("Escape");
   await expect(place(page, "When you share")).toHaveAccessibleName(`When you share, ${apps(photo.length)}`);
-  await expect(picture(page, "When you share").getByText("Share", { exact: true }), "the drawn sheet names what is shared instead").toHaveCount(0);
+  expect(plain).not.toContain(photoSign);
+  expect(await signs(), "the closed sheet shows what is shared").toContain(photoSign);
 
   await place(page, "Permissions").click();
   await choice(open(page, "Permissions"), "Don’t allow camera").click();
@@ -100,7 +104,7 @@ test("press a place and choose: the count, the list and the drawing follow, and 
   await page.keyboard.press("Escape");
   await phrase(page, /^accepts? a photo you share, remove$/).click();
   await expect.poll(() => hashOf(page)).toBe("#/phone");
-  await expect(picture(page, "When you share").getByText("Share", { exact: true })).toHaveCount(1);
+  expect(await signs()).not.toContain(photoSign);
 });
 
 test("a place is put away by a press outside it, and is no step for Back", async ({ page }) => {
