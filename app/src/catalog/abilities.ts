@@ -16,15 +16,15 @@ import type { Entry } from "./model.ts";
 
 export { ABILITIES, type AbilityId };
 
-/** What a place is called over its choices. The choices finish the words: "Never asks for", "The camera". */
+/** What a place is called over its choices. Each choice reads on its own, since a finger covers the heading. */
 export const PLACE_LABELS: Readonly<Record<PlaceId, string>> = {
   "quick-settings": "In the quick settings",
   "home-screen": "On the home screen",
-  "share-sheet": "Takes what you share",
+  "share-sheet": "When you share",
   typing: "When you type",
   automation: "Automation",
   "tv-and-car": "On a TV or in a car",
-  permissions: "Never asks for",
+  permissions: "Permissions",
 };
 
 interface Words {
@@ -40,25 +40,25 @@ const WORDS: Readonly<Record<AbilityId, Words>> = {
   tile: { phrase: "put a switch in the quick settings", choice: "A switch", declares: "switch (tile)" },
   widget: { phrase: "put a widget on the home screen", choice: "A widget", declares: "widget" },
   shortcuts: { phrase: "show shortcuts when you hold their icon", choice: "Shortcuts when you hold its icon", declares: "icon shortcuts" },
-  home: { phrase: "can be your home screen", choice: "The home screen itself", declares: "a home screen" },
+  home: { phrase: "can be your home screen", choice: "Replaces the home screen", declares: "a home screen" },
   wallpaper: { phrase: "have a live wallpaper", choice: "A live wallpaper", declares: "a live wallpaper" },
-  photo: { phrase: "accept a photo you share", choice: "A photo", declares: "photo sharing" },
-  text: { phrase: "accept text you share", choice: "Text", declares: "text sharing" },
-  video: { phrase: "accept a video you share", choice: "A video", declares: "video sharing" },
-  sound: { phrase: "accept a sound file you share", choice: "A sound file", declares: "sound sharing" },
-  document: { phrase: "accept a PDF you share", choice: "A PDF", declares: "PDF sharing" },
+  photo: { phrase: "accept a photo you share", choice: "Accepts photos", declares: "photo sharing" },
+  text: { phrase: "accept text you share", choice: "Accepts text", declares: "text sharing" },
+  video: { phrase: "accept a video you share", choice: "Accepts videos", declares: "video sharing" },
+  sound: { phrase: "accept a sound file you share", choice: "Accepts sound files", declares: "sound sharing" },
+  document: { phrase: "accept a PDF you share", choice: "Accepts PDFs", declares: "PDF sharing" },
   keyboard: { phrase: "can be your keyboard", choice: "Its own keyboard", declares: "a keyboard" },
   selection: { phrase: "act on text you select", choice: "Acts on text you select", declares: "an action for selected text" },
   passwords: { phrase: "fill in your passwords", choice: "Fills in your passwords", declares: "an autofill service" },
   tasker: { phrase: "work with Tasker", choice: "Works with Tasker", declares: "Tasker" },
   tv: { phrase: "show up on a TV", choice: "TV", declares: "a TV app" },
   car: { phrase: "show up in Android Auto", choice: "Android Auto", declares: "Android Auto" },
-  "no-internet": { phrase: "never ask for the internet", choice: "The internet", declares: "no internet permission" },
-  "no-location": { phrase: "never ask for your location", choice: "Your location", declares: "no location permission" },
-  "no-camera": { phrase: "never ask for the camera", choice: "The camera", declares: "no camera permission" },
-  "no-microphone": { phrase: "never ask for the microphone", choice: "The microphone", declares: "no microphone permission" },
-  "no-contacts": { phrase: "never ask for your contacts", choice: "Your contacts", declares: "no contacts permission" },
-  "no-permissions": { phrase: "ask for no permission at all", choice: "Any permission", declares: "no permissions" },
+  "no-internet": { phrase: "never ask for the internet", choice: "No internet", declares: "no internet permission" },
+  "no-location": { phrase: "never ask for your location", choice: "No location", declares: "no location permission" },
+  "no-camera": { phrase: "never ask for the camera", choice: "No camera", declares: "no camera permission" },
+  "no-microphone": { phrase: "never ask for the microphone", choice: "No microphone", declares: "no microphone permission" },
+  "no-contacts": { phrase: "never ask for your contacts", choice: "No contacts", declares: "no contacts permission" },
+  "no-permissions": { phrase: "ask for no permission at all", choice: "No permissions", declares: "no permissions" },
 };
 
 /** The phrase after "1 app that": "never asks for the camera", "shows shortcuts when you hold its icon". */

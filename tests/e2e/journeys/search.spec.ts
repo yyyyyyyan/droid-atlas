@@ -16,7 +16,7 @@ const build = loadBuild();
 
 /** A token the app offers: it drops tokens for facts no entry carries and places the catalog does not have. */
 /** The internet filter in the panel: among the abilities in a build that has them. */
-const INTERNET_OPTION = packagesOf(build) ? /^The internet \d+$/ : /^No internet permission \d+$/;
+const INTERNET_OPTION = packagesOf(build) ? /^No internet \d+$/ : /^No internet permission \d+$/;
 
 function isOffered(token: string): boolean {
   if (token.startsWith("r:")) return build.apps.some((app) => app.regions.has(token.slice(2)));

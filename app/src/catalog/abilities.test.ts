@@ -168,7 +168,7 @@ describe("what a row and the details say", () => {
     expect(abilitiesFor(model, entry("e"))).toEqual([]);
     const never = factsFor(model, entry("b")).find((fact) => fact.key === "never");
     expect(never?.lines[0]?.sources).toEqual(["Its package"]);
-    expect(never?.lines[0]?.links?.map((link) => link.label)).toEqual(["The internet"]);
+    expect(never?.lines[0]?.links?.map((link) => link.label)).toEqual(["Internet"]);
     expect(factsFor(model, entry("a")).find((fact) => fact.key === "never")?.lines[0]?.sources).toEqual(["F-Droid"]);
     expect(factsFor(model, entry("b")).find((fact) => fact.key === "permissions")?.lines[0]).toMatchObject({ value: "4", sources: ["Its package"] });
     expect(factsFor(model, entry("e")).find((fact) => fact.key === "permissions")?.lines[0]?.value).toBe("Unknown");

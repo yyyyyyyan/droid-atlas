@@ -18,25 +18,25 @@ const WORDS: Record<(typeof ABILITY_TOKENS)[number], [group: string, choice: str
   tile: ["In the quick settings", "A switch", "put a switch in the quick settings", "puts a switch in the quick settings"],
   widget: ["On the home screen", "A widget", "put a widget on the home screen", "puts a widget on the home screen"],
   shortcuts: ["On the home screen", "Shortcuts when you hold its icon", "show shortcuts when you hold their icon", "shows shortcuts when you hold its icon"],
-  home: ["On the home screen", "The home screen itself", "can be your home screen", "can be your home screen"],
+  home: ["On the home screen", "Replaces the home screen", "can be your home screen", "can be your home screen"],
   wallpaper: ["On the home screen", "A live wallpaper", "have a live wallpaper", "has a live wallpaper"],
-  photo: ["Takes what you share", "A photo", "accept a photo you share", "accepts a photo you share"],
-  text: ["Takes what you share", "Text", "accept text you share", "accepts text you share"],
-  video: ["Takes what you share", "A video", "accept a video you share", "accepts a video you share"],
-  sound: ["Takes what you share", "A sound file", "accept a sound file you share", "accepts a sound file you share"],
-  document: ["Takes what you share", "A PDF", "accept a PDF you share", "accepts a PDF you share"],
+  photo: ["When you share", "Accepts photos", "accept a photo you share", "accepts a photo you share"],
+  text: ["When you share", "Accepts text", "accept text you share", "accepts text you share"],
+  video: ["When you share", "Accepts videos", "accept a video you share", "accepts a video you share"],
+  sound: ["When you share", "Accepts sound files", "accept a sound file you share", "accepts a sound file you share"],
+  document: ["When you share", "Accepts PDFs", "accept a PDF you share", "accepts a PDF you share"],
   keyboard: ["When you type", "Its own keyboard", "can be your keyboard", "can be your keyboard"],
   selection: ["When you type", "Acts on text you select", "act on text you select", "acts on text you select"],
   passwords: ["When you type", "Fills in your passwords", "fill in your passwords", "fills in your passwords"],
   tasker: ["Automation", "Works with Tasker", "work with Tasker", "works with Tasker"],
   tv: ["On a TV or in a car", "TV", "show up on a TV", "shows up on a TV"],
   car: ["On a TV or in a car", "Android Auto", "show up in Android Auto", "shows up in Android Auto"],
-  "no-internet": ["Never asks for", "The internet", "never ask for the internet", "never asks for the internet"],
-  "no-location": ["Never asks for", "Your location", "never ask for your location", "never asks for your location"],
-  "no-camera": ["Never asks for", "The camera", "never ask for the camera", "never asks for the camera"],
-  "no-microphone": ["Never asks for", "The microphone", "never ask for the microphone", "never asks for the microphone"],
-  "no-contacts": ["Never asks for", "Your contacts", "never ask for your contacts", "never asks for your contacts"],
-  "no-permissions": ["Never asks for", "Any permission", "ask for no permission at all", "asks for no permission at all"],
+  "no-internet": ["Permissions", "No internet", "never ask for the internet", "never asks for the internet"],
+  "no-location": ["Permissions", "No location", "never ask for your location", "never asks for your location"],
+  "no-camera": ["Permissions", "No camera", "never ask for the camera", "never asks for the camera"],
+  "no-microphone": ["Permissions", "No microphone", "never ask for the microphone", "never asks for the microphone"],
+  "no-contacts": ["Permissions", "No contacts", "never ask for your contacts", "never asks for your contacts"],
+  "no-permissions": ["Permissions", "No permissions", "ask for no permission at all", "asks for no permission at all"],
 };
 type Token = keyof typeof WORDS;
 
@@ -56,7 +56,7 @@ const PAIR = pair();
 
 const question = (page: Page): Locator => page.getByRole("main").getByRole("button", { name: "What should the app do?", exact: true });
 const phrase = (page: Page, token: Token): Locator => page.getByRole("main").getByRole("button", { name: new RegExp(`^(${WORDS[token][2]}|${WORDS[token][3]}), remove$`) });
-const sentence = (page: Page): Locator => page.getByRole("main").locator("p").filter({ has: page.getByRole("button", { name: "Add to what the app should do" }) });
+const sentence = (page: Page): Locator => page.getByRole("main").locator("p").filter({ has: page.getByRole("button", { name: "Add to what the app should do", includeHidden: true }) });
 
 /** What the sentence has to say for these choices, in the order the choices are listed. */
 function said(...tokens: Token[]): string {
@@ -123,6 +123,7 @@ test("the first row stays in view on a phone under two choices, and nothing scro
     const nav = await page.getByRole("navigation").last().boundingBox();
     expect((box?.y ?? Infinity) + (box?.height ?? 0), `the first row ends above the bottom bar at ${width} px`).toBeLessThanOrEqual(nav?.y ?? height);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+    await expect(sentence(page).getByRole("button")).toHaveCount(PAIR.length + 1);
     for (const control of await sentence(page).getByRole("button").all()) {
       const target = await control.boundingBox();
       expect(Math.min(target?.width ?? 0, target?.height ?? 0), await control.innerText()).toBeGreaterThanOrEqual(44);

@@ -45,16 +45,22 @@
 .say-ask {
   display: flex;
   align-items: center;
-  gap: 4px;
-  width: 100%;
-  min-height: 48px;
+  justify-content: space-between;
+  gap: 8px;
+  width: calc(100% - 2 * var(--gutter));
+  min-height: 46px;
+  margin: 2px var(--gutter);
+  padding: 0 12px 0 16px;
   border: 0;
-  background: none;
+  border-radius: 23px;
+  background: var(--surface-2);
+  font-size: 18px;
   line-height: 1.15;
   text-align: left;
   cursor: pointer;
 }
-.say-ask .icon { flex: none; color: var(--text-3); }
+.say-ask .icon { flex: none; color: var(--text-2); }
+.say-ask:active { background: var(--surface-3); }
 .say-part {
   display: inline-flex;
   align-items: center;
@@ -71,8 +77,9 @@
   cursor: pointer;
 }
 .say-part > span:first-child { text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 4px; }
-.say-part .icon { flex: none; margin-left: 4px; color: var(--text-3); }
-.say-more { position: relative; display: inline-grid; place-items: center; width: 44px; height: 44px; margin-left: -6px; padding: 0; border: 0; background: none; color: var(--text-2); vertical-align: middle; cursor: pointer; }
+.say-part .icon { flex: none; margin-left: 4px; color: var(--text-2); }
+.say-more { display: inline-grid; place-items: center; min-width: 44px; height: 44px; padding: 0; border: 0; background: none; color: var(--text); font: 600 14px/1 var(--font-ui); vertical-align: middle; cursor: pointer; }
+.say-more > span { padding: 8px 12px; border-radius: 15px; background: var(--surface-2); }
 .say-ask:focus-visible, .say-part:focus-visible, .say-more:focus-visible { outline-offset: -3px; border-radius: 12px; }
 .say.is-text { flex: none; max-height: 30%; padding-block: 10px; border-bottom: 1px solid var(--line); overflow-y: auto; font-size: 18px; line-height: 23px; }
 .say.is-text b { font-weight: inherit; color: var(--p-text, inherit); }
@@ -516,7 +523,7 @@
   .bsheet.panel:not(.is-short) { inset: 0 0 0 auto; width: var(--panel-w); height: 100dvh; max-height: none; margin: 0; border-radius: 28px 0 0 28px; }
   .panel:not(.is-short)::backdrop { background: rgb(0 0 0 / 0.2); }
   .say { font-size: 26px; }
-  .say-ask { min-height: 44px; padding-top: 0; font-size: 22px; }
+  .say-ask { width: fit-content; min-height: 44px; margin-block: 0; border-block: 4px solid transparent; background-clip: padding-box; font-size: 18px; }
   .say-ask + .bar .bar-row { min-height: 0; padding-block: 0 3px; }
   .panel.is-short { width: min(520px, calc(100vw - 96px)); height: fit-content; }
 }

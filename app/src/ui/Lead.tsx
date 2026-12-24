@@ -9,7 +9,6 @@
 import { useRef } from "preact/hooks";
 import type { SentencePart } from "../catalog/abilities.ts";
 import { Icon } from "./Icon.tsx";
-import { Tip } from "./Tip.tsx";
 
 const QUESTION = "What should the app do?";
 
@@ -43,13 +42,13 @@ export function Lead({ parts, onAsk, onRemove }: { parts: readonly SentencePart[
         const index = at;
         return (
           <button key={key} type="button" class="say-part" aria-label={`${part.text}, remove`} onClick={() => remove(key, index)}>
-            <span>{part.text}</span>{rest[place + 1]?.text === ", " && <span>,</span>}<Icon name="close" size={14} />
+            <span>{part.text}</span>{rest[place + 1]?.text === ", " && <span>,</span>}<Icon name="close" size={16} />
           </button>
         );
       })}
       {" "}
       <button type="button" class="say-more" aria-haspopup="dialog" aria-label="Add to what the app should do" onClick={onAsk}>
-        <Icon name="import" size={24} /><Tip text="Add" />
+        <span>Add</span>
       </button>
     </p>
   );
