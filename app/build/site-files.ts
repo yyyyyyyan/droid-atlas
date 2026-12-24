@@ -6,6 +6,7 @@
  */
 
 import { createHash } from "node:crypto";
+import { ENTRY_PATHS } from "../src/router/address.ts";
 import { PRODUCT_APP_ID, PRODUCT_DESCRIPTION, PRODUCT_NAME, PRODUCT_REPOSITORY, PRODUCT_SHORT_NAME, THEME_COLORS } from "../src/product.ts";
 
 /** The one policy, used for the page's `<meta>` tag and, with `frame-ancestors`, for the real header. */
@@ -87,7 +88,9 @@ export function headersFile(policy: string = CONTENT_SECURITY_POLICY): string {
     ["/data/c/*", [immutable]],
     ["/data/icons/*", [immutable]],
     ["/data/upstream/*", [immutable]],
+    ["/cards/*", [immutable]],
     ["/", [revalidate]],
+    ...ENTRY_PATHS.map((path): [string, string[]] => [`/${path}`, [revalidate]]),
     ["/index.html", [revalidate]],
     ["/data/version.json", [revalidate]],
     [`/${WORKER_FILE}`, [revalidate]],

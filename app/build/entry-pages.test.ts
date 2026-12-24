@@ -1,0 +1,203 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, test } from "vitest";
+import type { App, Catalog, IndexFacts, SourceInfo } from "../../schema/catalog.ts";
+import { app, catalog, listing } from "../src/catalog/fixtures.ts";
+import { ENTRY_PATHS } from "../src/router/address.ts";
+import { NEUTRAL_TONE, REGION_TONES } from "../src/ui/place.ts";
+import { clip, ENTRY_PAGES, entryPages, escape, notFoundPage, renderPage, robots, servable, siteAddress, sitemap, statementOf, type EntryPage, type EntrySource } from "./entry-pages.ts";
+import { fillTemplate } from "./site-files.ts";
+
+const TEMPLATE = fillTemplate(readFileSync(new URL("../index.html", import.meta.url), "utf8"));
+const SITE = "https://atlas.example/";
+const CARD = "cards/0123456789abcdef.png";
+
+const index = (origin: "fdroid" | "izzy", pkg: string): IndexFacts => ({
+  origin, pkg, version: "1", updatedAt: null, addedAt: null, minSdk: null, targetSdk: null, sizeBytes: null, author: null,
+  antiFeatures: [], antiFeatureReasons: {}, permissionCount: 0, declaresShizuku: false, declaresInternet: false,
+});
+const SHIZUKU: SourceInfo = {
+  id: "awesome-shizuku", name: "awesome-shizuku", url: "https://github.com/timschneeb/awesome-shizuku", license: "CC-BY-SA-3.0",
+  licenseUrl: "https://creativecommons.org/licenses/by-sa/3.0/", commit: "0".repeat(40), committedAt: "2026-11-01T00:00:00Z", entries: 1, anomalies: [],
+};
+
+function source(apps: App[], more: Partial<Catalog> = {}): EntrySource {
+  return {
+    catalog: catalog({ apps, sources: [SHIZUKU], ...more }),
+    attribution: { "awesome-shizuku": "awesome-shizuku by timschneeb and contributors" },
+    icons: new Map(),
+    hasLicenseText: (id) => id !== "Custom",
+  };
+}
+
+const base = catalog();
+const place = { category: base.categories[0]?.id ?? "", region: base.categories[0]?.region ?? "" };
+const make = (fields: Partial<App>): App => app({ ...place, ...fields });
+const pageOf = (from: EntrySource, path: string): EntryPage => {
+  const page = entryPages(from).find((candidate) => candidate.path === path);
+  if (!page) throw new Error(`no page at ${path}`);
+  return page;
+};
+const render = (from: EntrySource, path: string, site: string | null = SITE): string => renderPage(TEMPLATE, pageOf(from, path), siteAddress(site), site ? CARD : null);
+
+describe("the table of entry pages", () => {
+  test("has a writer for every entry address, and each writes only under its own", () => {
+    expect(Object.keys(ENTRY_PAGES).sort()).toEqual([...ENTRY_PATHS].sort());
+    const paths = entryPages(source([make({ id: "org.a", name: "A" })])).map((page) => page.path);
+    expect(paths).toEqual(["app/org.a", `cat/${place.category}`, `region/${place.region}`]);
+  });
+
+  test("a category or region that holds nothing has no page", () => {
+    expect(entryPages(source([]))).toEqual([]);
+  });
+
+  test("a retired id has its successor's page under the successor's address, and none without a successor", () => {
+    const from = source([make({ id: "org.new", name: "New" })], { redirects: { "org.old": "org.new", "org.gone": null } });
+    expect(entryPages(from).filter((page) => page.path.startsWith("app/")).map((page) => [page.path, page.canonical])).toEqual([["app/org.new", undefined], ["app/org.old", "app/org.new"]]);
+    expect(render(from, "app/org.old")).toContain('<link rel="canonical" href="https://atlas.example/app/org.new">');
+    expect(sitemap(entryPages(from), SITE)).not.toContain("org.old");
+  });
+
+  test("ids that differ only in case are two pages; an id the host reads as another address has none", () => {
+    const every = "Aa0._-Zz9";
+    const from = source(["org.App", "org.app", every, "index", "Index", "..", "x.html"].map((id) => make({ id, name: id })));
+    expect(entryPages(from).map((page) => page.path).filter((path) => path.startsWith("app/"))).toEqual(["app/org.App", "app/org.app", `app/${every}`]);
+    expect(servable("a".repeat(251))).toBe(false);
+  });
+});
+
+describe("one source per page", () => {
+  const listed = listing({ source: "awesome-shizuku", description: "Text of the list." });
+  const statement = (fields: Partial<App>): { text: string; credit: string } | null => statementOf(make({ listings: [listed], ...fields }), source([]));
+
+  test("an index's summary comes first, with the app's license as that index states it and the index's own", () => {
+    const text = statement({
+      summary: { value: "Text of the index.", origin: "fdroid" }, index: [index("fdroid", "org.a")],
+      licenses: [{ value: "MIT", origin: "github" }, { value: "GPL-3.0-only", origin: "fdroid" }],
+    });
+    expect(text?.text).toBe("Text of the index.");
+    expect(text?.credit).toBe('From <a href="https://f-droid.org/packages/org.a/" rel="noopener">F-Droid</a> · App: <a href="./data/licenses/GPL-3.0-only.txt" rel="noopener">GPL-3.0</a> · F-Droid data: <a href="./data/licenses/AGPL-3.0-only.txt" rel="noopener">AGPL-3.0</a>');
+    const izzy = statement({ summary: { value: "Izzy.", origin: "izzy" }, index: [index("izzy", "org.a")], licenses: [] });
+    expect(izzy?.credit).toContain("no license stated · IzzyOnDroid data: ");
+    expect(izzy?.credit).toContain("AGPL-3.0 or later");
+  });
+
+  test("then awesome-shizuku's description, credited to its authors under its license, and marked where it is an excerpt", () => {
+    const text = statement({ summary: { value: "Text of the list.", origin: "awesome-shizuku" } });
+    expect(text?.text).toBe("Text of the list.");
+    expect(text?.credit).toBe('From <a href="https://github.com/timschneeb/awesome-shizuku" rel="noopener">awesome-shizuku by timschneeb and contributors</a> · <a href="https://creativecommons.org/licenses/by-sa/3.0/" rel="noopener">CC BY-SA 3.0</a>');
+    expect(statement({ summary: null, listings: [listing({ source: "awesome-shizuku", description: "Cut…" })] })?.credit).toMatch(/ · Excerpt$/);
+  });
+
+  test("GitHub's description is not used: such a page has facts only", () => {
+    const from = source([make({ id: "org.a", name: "A", summary: { value: "Text of GitHub.", origin: "github" }, listings: [listing({ description: null })] })]);
+    const html = render(from, "app/org.a");
+    expect(html).not.toContain("Text of GitHub.");
+    expect(pageOf(from, "app/org.a").description).toBe(`${base.categories[0]?.name} · ${base.regions.find((region) => region.id === place.region)?.name}`);
+  });
+
+  test("the texts of two sources never stand on one page, nor a link's name from a list", () => {
+    const from = source([make({
+      id: "org.a", name: "A", summary: { value: "Text of the index.", origin: "fdroid" }, index: [index("fdroid", "org.a")],
+      listings: [{ ...listed, extraLinks: [{ name: "Name of a link", url: "https://example.org/x" }] }],
+    })]);
+    expect(render(from, "app/org.a")).toContain("Text of the index.");
+    expect(render(from, "app/org.a")).not.toMatch(/Text of the list|Name of a link/);
+  });
+});
+
+describe("hostile names and texts", () => {
+  const NAME = `"><script>alert(1)</script></title>' onload=x $& $' $\` ="./ <!--/head-->`;
+  const TEXT = `</p></main><script src=//evil.example></script> "quoted" & <img src=x onerror=y> \u0000\u0007`;
+  const hostile = make({ id: "org.a", name: NAME, summary: { value: TEXT, origin: "fdroid" }, index: [{ ...index("fdroid", "org.a"), author: NAME }], licenses: [{ value: NAME, origin: "fdroid" }], website: "javascript:alert(1)" });
+
+  test.each(["app/org.a", `cat/${place.category}`])("nothing of them is markup on %s", (path) => {
+    const html = render(source([hostile]), path);
+    const plain = render(source([make({ id: "org.a", name: "A", summary: { value: "B", origin: "fdroid" }, index: [{ ...index("fdroid", "org.a"), author: "C" }], licenses: [{ value: "D", origin: "fdroid" }] })]), path);
+    const tags = (text: string): string[] => (text.match(/<\/?[a-z!][^\s>]*/gi) ?? []);
+    expect(tags(html)).toEqual(tags(plain));
+    expect(html).not.toMatch(/[\u0000-\u0008]|javascript:/);
+    expect(html).toContain("$&amp; $&#39; $`");
+  });
+
+  test("the structured data parses back to the name", () => {
+    const json = /<script type="application\/ld\+json">([\s\S]*?)<\/script>/.exec(render(source([hostile]), "app/org.a"))?.[1] ?? "";
+    const crumbs = JSON.parse(json) as { itemListElement: { name: string; item: string }[] };
+    expect(crumbs.itemListElement.at(-1)).toMatchObject({ name: NAME, item: `${SITE}app/org.a` });
+  });
+
+  test("right-to-left text sets its own direction and cannot turn the tags around it", () => {
+    const from = source([make({ id: "org.a", name: "\u202eمتصفح\u202c", summary: { value: "\u2067نص\u2069", origin: "fdroid" }, index: [index("fdroid", "org.a")] })]);
+    const html = render(from, "app/org.a");
+    expect(html).toContain('<h1 dir="auto">');
+    expect(html).toContain('<p class="sheet-summary" dir="auto">');
+    expect(html.slice(0, html.indexOf("</head>"))).not.toMatch(/[\u202a-\u202e\u2066-\u2069]/);
+    expect(pageOf(from, "app/org.a").title.startsWith("متصفح · ")).toBe(true);
+  });
+
+  test("600 characters are whole in the page and one marked line in the tags", () => {
+    const long = `${"word ".repeat(119)}ends.`;
+    const from = source([make({ id: "org.a", name: "A", summary: { value: long, origin: "fdroid" }, index: [index("fdroid", "org.a")] })]);
+    const { description } = pageOf(from, "app/org.a");
+    expect([...description].length).toBeLessThanOrEqual(200);
+    expect(description).toMatch(/ word…$/);
+    expect(render(from, "app/org.a")).toContain(long);
+    expect(clip("x".repeat(600))).toBe(`${"x".repeat(199)}…`);
+    expect(clip("short\n text")).toBe("short text");
+  });
+
+  test("escaping covers both quotes and both brackets", () => {
+    expect(escape(`<a b="c" d='e'>&`)).toBe("&lt;a b=&quot;c&quot; d=&#39;e&#39;&gt;&amp;");
+  });
+});
+
+describe("addresses", () => {
+  const from = source([make({ id: "org.a", name: "A" })]);
+
+  test("every link of a page leads from one level down, so it works under any path", () => {
+    const html = render(from, "app/org.a", "https://atlas.example/some/path");
+    expect(html).not.toMatch(/(href|src)="\.\//);
+    const local = [...html.matchAll(/(?:href|src)="(\.\.\/[^"]*)"/g)].map((match) => new URL(match[1] ?? "", "https://atlas.example/some/path/app/org.a").href);
+    expect(local.length).toBeGreaterThan(6);
+    for (const href of local) expect(href.startsWith("https://atlas.example/some/path/")).toBe(true);
+    expect(html).toContain('<link rel="canonical" href="https://atlas.example/some/path/app/org.a">');
+    expect(html).toContain(`content="https://atlas.example/some/path/${CARD}"`);
+  });
+
+  test("without the site's address there is no absolute one: no canonical, no preview picture, no structured data", () => {
+    const html = render(from, "app/org.a", null);
+    expect(html).not.toMatch(/canonical|og:image|og:url|twitter:|ld\+json|null/);
+    expect(html).toContain('<meta property="og:title"');
+    expect(robots(null)).toBe("User-agent: *\nAllow: /\n");
+  });
+
+  test("the site's address is taken with or without its last slash, and nothing else is", () => {
+    expect(siteAddress("https://atlas.example")).toBe(SITE);
+    expect(siteAddress("https://atlas.example/sub")).toBe("https://atlas.example/sub/");
+    expect(siteAddress("")).toBeNull();
+    for (const bad of ["ftp://x.example/", "https://x.example/?a", "https://x.example/#a", "https://u@x.example/"]) expect(() => siteAddress(bad), bad).toThrow();
+    expect(() => siteAddress("nonsense")).toThrow();
+  });
+
+  test("the sitemap lists the map and each page once; robots.txt names it", () => {
+    const text = sitemap(entryPages(from), SITE);
+    expect([...text.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1])).toEqual([SITE, `${SITE}app/org.a`, `${SITE}cat/${place.category}`, `${SITE}region/${place.region}`]);
+    expect(robots(SITE)).toContain("Sitemap: https://atlas.example/sitemap.xml");
+  });
+
+  test("the page for an unknown address links from the site's root at any depth, and does not start the app", () => {
+    const html = notFoundPage(TEMPLATE, "https://atlas.example/some/path/");
+    expect(html).toContain('<a class="btn" href="/some/path/">');
+    expect(html).not.toMatch(/="\.\.?\/|type="module"/);
+    expect(notFoundPage(TEMPLATE, null)).toContain('<a class="btn" href="/">');
+  });
+});
+
+test("the stylesheet gives each region on an entry page the tone the app gives it", () => {
+  const css = readFileSync(new URL("../src/styles/base.css", import.meta.url), "utf8");
+  const tones = Object.fromEntries([...css.matchAll(/\.entry \[data-tone="([a-z]+)"\] \{ --h: ([\d.]+); --cs: ([\d.]+); \}/g)].map((match) => [match[1], { h: Number(match[2]), cs: Number(match[3]) }]));
+  expect({ ...tones, guides: NEUTRAL_TONE }).toEqual(REGION_TONES);
+});
+
+test("writing refuses an index page without the places it fills", () => {
+  expect(() => renderPage("<!doctype html>", pageOf(source([make({ id: "org.a", name: "A" })]), "app/org.a"), null, null)).toThrow(/no place for/);
+});

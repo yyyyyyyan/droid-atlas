@@ -130,11 +130,11 @@ describe("the _headers file", () => {
     expect(CONTENT_SECURITY_POLICY).toBe("default-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'");
   });
 
-  test.each(["/assets/*", "/data/c/*", "/data/icons/*"])("%s is cached for good", (path) => {
+  test.each(["/assets/*", "/data/c/*", "/data/icons/*", "/cards/*"])("%s is cached for good", (path) => {
     expect(rule(path)).toContain("Cache-Control: public, max-age=31536000, immutable");
   });
 
-  test.each(["/", "/index.html", "/data/version.json", "/sw.js", "/manifest.webmanifest"])("%s is always revalidated", (path) => {
+  test.each(["/", "/app/*", "/cat/*", "/region/*", "/index.html", "/data/version.json", "/sw.js", "/manifest.webmanifest"])("%s is always revalidated", (path) => {
     expect(rule(path)).toContain("Cache-Control: no-cache");
     expect(rule(path)).not.toContain("immutable");
   });

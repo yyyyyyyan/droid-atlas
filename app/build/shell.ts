@@ -5,9 +5,11 @@
  * bundled in a second pass once the first has written the files it must list.
  */
 
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { build, type Plugin, type ResolvedConfig } from "vite";
+import { isEntryPath } from "../src/router/address.ts";
+import { entryPages, notFoundPage, readSource, renderPage } from "./entry-pages.ts";
 import {
   CONTENT_SECURITY_POLICY,
   fillTemplate,
@@ -21,6 +23,7 @@ import {
   webManifest,
   WORKER_FILE,
 } from "./site-files.ts";
+import { hostAnswer } from "./static-host.ts";
 
 /** The product's name and colors in `index.html` come from one module. */
 export function pageTemplate(): Plugin {
@@ -64,6 +67,56 @@ export function siteFiles(): Plugin {
         }
         response.setHeader("Content-Type", "application/manifest+json");
         response.end(manifest());
+      });
+    },
+  };
+}
+
+/**
+ * Serves entry addresses while developing and previewing as the host does
+ * (`static-host.ts`). Development writes each page when it is asked for, from
+ * the catalog in `public/data`; a preview serves the pages `pnpm run site`
+ * has written into the build.
+ */
+export function entryAddresses(): Plugin {
+  let config: ResolvedConfig;
+  return {
+    name: "droid-atlas:entry-addresses",
+    configResolved(resolved) {
+      config = resolved;
+    },
+    configureServer(server) {
+      const data = join(config.publicDir, "data");
+      return () => {
+        server.middlewares.use((request, response, next) => {
+          const url = request.originalUrl ?? "/";
+          const path = (url.split("?")[0] ?? "").slice(1).replace(/\/$/, "");
+          if (path === "" || path === "index.html" || !existsSync(join(data, "version.json"))) {
+            next();
+            return;
+          }
+          const template = fillTemplate(readFileSync(join(config.root, "index.html"), "utf8"));
+          const page = isEntryPath(path) ? entryPages(readSource(data)).find((candidate) => candidate.path === path) : undefined;
+          const html = page ? renderPage(template, page, null, null) : notFoundPage(template, null);
+          server.transformIndexHtml(url, html).then((sent) => {
+            response.writeHead(page ? 200 : 404, { "Content-Type": "text/html; charset=utf-8" }).end(sent);
+          }, next);
+        });
+      };
+    },
+    configurePreviewServer(server) {
+      const root = resolve(config.root, config.build.outDir);
+      server.middlewares.use((request, response, next) => {
+        const answer = hostAnswer(root, request.url ?? "/");
+        if (answer.status === 307) {
+          response.writeHead(307, { Location: answer.location }).end();
+          return;
+        }
+        if (answer.file === null || !answer.file.endsWith(".html")) {
+          next();
+          return;
+        }
+        response.writeHead(answer.status, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache" }).end(readFileSync(answer.file));
       });
     },
   };
