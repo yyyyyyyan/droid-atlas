@@ -575,7 +575,8 @@ Hash routes, so the app runs from any static host and any sub-path.
 | `#/region/<id>` | A region: its categories and apps |
 | `#/cat/<id>` | One category |
 | `#/lens/<id>` | Apps sharing one verified fact |
-| `#/all` | Every app, by name, reached from the count on Explore and from "What should the app do?" there, which opens its choices on arrival; the guides and sites are links and are not in it |
+| `#/all` | Every app, by name, reached from the count on Explore; the guides and sites are links and are not in it |
+| `#/phone?f=` | The same apps, asked for on a drawn phone (§ The drawn phone), reached from "What should the app do?" on Explore |
 | `#/search?q=&f=&sort=` | Combinable filters, pins |
 | `#/saved` | Saved apps |
 | `#/about`, `#/about/<page>` | About; sources and licenses, icon credits, data health, third-party notices |
@@ -647,6 +648,48 @@ differs from an index's, the Permissions row has a line for each. Permissions an
 app names under its own package id count in the figure, which is the source's,
 and not against `no-permissions`; the row then says they are the app's own.
 
+#### The drawn phone
+
+`#/phone` asks the question of `#/all` in another form: a phone drawn with
+Android's own surfaces, whose places are pressed. Everything under it is that
+list: the tokens in `f`, `runQuery` and `countOptions`, the sentence, the note
+on apps with no answer, the rows, the details. `catalog/phone.ts` only sorts
+the result into places. The two forms replace each other in history, as
+sibling categories do, and keep the choices. Explore has one door to both.
+The list's filter panel stays the way to a precise choice.
+
+- **A place** is a button named by place and count, and the drawing in it is
+  hidden from assistive technology. It shows apps of the current list that
+  declare something there: those with an icon first, then by stars, then by
+  name. A plus says it can be pressed. A check mark and a picture say what
+  was chosen in it. With no app it says 0, and is disabled unless it holds a
+  choice.
+- **An open place** has no address, so it is no history entry. It is not
+  modal: on a wide screen the list beside it stays in use. It closes by the
+  platform's close request (a `CloseWatcher`; else Escape and
+  `Router.holdBack`), its close control, or a press outside it. In a browser
+  without `CloseWatcher` it also closes when an app's details open.
+- **Not on the screen.** A television and a car's screen stand beside the
+  phone. A rule stands for automation: a time, an arrow and the apps.
+- **A build without package readings** has no door, and the address leads on
+  to all apps.
+
+The proportions come from `platform/frameworks/base`, read on 2026-12-24 in
+the mirror `aosp-mirror/platform_frameworks_base`. A closed place is laid out
+in dp of a screen 412 wide (`--dp` in `styles/phone.css`). No drawing or icon
+was copied.
+
+| Drawn | From |
+|---|---|
+| Tiles 72 dp high, four small ones to a row, a pill while off, a 24 dp corner while on | `packages/SystemUI/src/…/qs/panels/ui/compose/infinitegrid/CommonTile.kt`, `Tile.kt`; `quick_settings_infinite_grid_num_columns` in `packages/SystemUI/res/values/config.xml` |
+| 16 dp at the sides of the shade, 28 dp corners | `packages/SystemUI/res/values/dimens.xml` |
+| Share sheet: 28 dp corner, handle 4 dp high, 56 dp icons, four to a row | `core/res/res/values/dimens.xml` (`chooser_*`), `core/res/res/layout/chooser_grid.xml`, `config_chooser_max_targets_per_row` |
+| Permission groups and their names | `permgrouplab_*` in `core/res/res/values/strings.xml` |
+| Permission dialog: picture above, buttons stacked, "Allow" first | `res/layout/grant_permissions.xml` in the mirror `platform_packages_apps_packageinstaller` |
+
+"Don’t allow" is the wording of current phones. The mirrored sources still
+say "Deny". The dialog drawn is the one for contacts, which has two buttons.
+
 #### Facts that lead to lists
 
 The filter panel holds the questions a person brings before they know any
@@ -716,7 +759,8 @@ dialog.** Levels and the app sheet have URLs. The filter panel, the sort menu,
 the mark legend and the sheet's half/full height do not: they are modal
 `<dialog>` elements or popovers, closed by the platform's close request (the
 Android Back gesture, Escape) and by a visible control. They never touch
-`history`.
+`history`. A place open on the drawn phone has no URL either and follows the
+same rule without being modal (§ The drawn phone).
 
 Every entry this app creates carries `{ id, idx, under }` in `history.state`:
 a random id (`crypto.randomUUID()`), its position in the app's own stack, and,

@@ -71,7 +71,8 @@ names its source, and every app links to its own pages there.
   or works with Shizuku, and pin a search to keep it.
 - **Say what the app should do.** Choose from what shows on a phone: a switch in
   the quick settings, a widget, a photo it accepts when you share one, a camera
-  it never asks for. A sentence with a live count answers.
+  it never asks for. Press the place on a drawn phone, or pick from a list. A
+  sentence with a live count answers.
 - **Check an app before you get it.** An app's details show its description,
   statistics and who lists it, each with its source. They also show the
   permissions its index lists, grouped by how Android grants them, and the

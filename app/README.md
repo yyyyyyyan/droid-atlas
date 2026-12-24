@@ -123,6 +123,7 @@ src/
     facts.ts          what a row, the sheet's facts and its statistics say about an entry; the measure a sorted row shows
     abilities.ts      what an app adds to a phone: the words of each ability, the packages part as read, the
                       sentence over a list, and what a row and the details say for each
+    phone.ts          what each place on the drawn phone holds: its choices, their counts, the apps that show there
     filters.ts        filter vocabulary (each anti-feature its own pair of filters), URL ⇄ query, running a query,
                       ranking, counts, sorts, where a search matched, and the line above a list an anti-feature
                       or ability filter narrows: whose statement it is and how many apps nobody states anything of
@@ -146,10 +147,10 @@ src/
   lib/                format.ts, treemap.ts (the region map's rows: cut one at a time on a phone, all at once on the wide map,
                       where a tile also lists categories and so must not be a sliver)
   ui/                 components and their pure helpers
-  views/              Explore, Levels (region / category / lens / all apps), Search, Saved, Settings,
+  views/              Explore, Levels (region / category / lens / all apps), Phone, Search, Saved, Settings,
                       AboutHome (what it is, how to use it), About (sources and licenses), IconCredits,
                       Health, TextPage (a license or the third-party notices, read inside the app), NotFound
-  styles/             base.css (tokens, shared parts, pages), explore.css, list.css, sheet.css
+  styles/             base.css (tokens, shared parts, pages), explore.css, list.css, sheet.css, phone.css
 ```
 
 UI helpers worth knowing before changing a screen:
@@ -161,6 +162,11 @@ UI helpers worth knowing before changing a screen:
   packages declare: the question that leads to the choices, or the sentence
   they make. It scrolls away; the sticky bar does not. While it is a sentence
   it holds the count and the choices, so the bar has neither.
+- `ui/Phone.tsx`, `styles/phone.css` — the drawn phone of `#/phone`. `CLOSED`
+  holds the picture of each place and `OPEN` what it becomes when pressed;
+  `catalog/phone.ts` says which apps and counts go in. Closed places are laid
+  out in Android's dp (`--dp`), open ones in px with 44 px targets. An open
+  place shows as many rows of apps as fit (`Fill`), so it does not scroll.
 - `ui/AppList.tsx` — the list every list screen is. Its sticky bar is one row
   of tools (Filters, Sort) running on into quick-filter chips, and, only
   while something narrows the list, a second 36 px row with the result count
@@ -168,8 +174,7 @@ UI helpers worth knowing before changing a screen:
   density) are bottom sheets, not history entries. `quiet` (set by Search
   while the on-screen keyboard is up) puts the tools row away; the search
   field then carries its own Filters button, which opens the same sheet
-  through `openFilters()`. `openFiltersOnArrival()` is for a link that leads
-  to a list to choose from: the next list to appear opens the sheet.
+  through `openFilters()`.
 - `ui/ResourceList.tsx` — a region or category that holds only guides and
   sites: headed groups of links, with none of an app list's tools.
 - `ui/VirtualList.tsx`, `ui/window.ts`, `ui/scroll.ts` — window-scrolled
@@ -263,6 +268,7 @@ UI helpers worth knowing before changing a screen:
 |---|---|
 | `#/` | Explore |
 | `#/region/<id>`, `#/cat/<source>/<slug>`, `#/lens/<id>`, `#/all` | The levels |
+| `#/phone?f=` | All apps, asked for on a drawn phone |
 | `#/search?q=&f=&sort=` | Search |
 | `#/saved` | Saved |
 | `#/about` | About: what the app is, where its data comes from, how to use it, the project |
@@ -699,6 +705,7 @@ phrase of the sentence over a list reads its words followed by ", remove".
 | `router/router.test.ts` | history rules 1–8, cold start, resume and its setting, restoration incl. loads without `history.state`, header back, a sheet that holds Back with an entry of its own |
 | `catalog/catalog.test.ts` | model, redirects, filters, sorts, counts, each anti-feature as its own filter, whose statement an anti-feature filter rests on and how many apps it leaves out, row chips fitted beside the category name at each width, cautions said shorter or counted, the width of a name, how much of a summary a row shows, the note above a download sort, the measure a sorted row shows, statistics, sheet facts, search ranking, marked matches and where a search matched, descriptions as paragraphs and lists, marks for same-named categories, Saved's archived and release marks pinned first on comfortable and compact rows |
 | `catalog/abilities.test.ts` | the sentence for no, one, two and three choices, in both numbers, with places and a search; the ability filters, their counts and the one internet filter; the line that counts apps with no answer; what a row and the details say; a build without the part; a part that is damaged or from a newer build |
+| `catalog/phone.test.ts` | what each place on the drawn phone holds: which apps, in which order, how many, none, no answer; the counts of its choices; a build without the part |
 | `catalog/statements.test.ts` | what the sheet says where something is missing, over the shapes of entry the catalog holds: "Unknown" rows exactly for an app no index carries, nothing called "none", every stated line naming who states it, the source the Details heading names |
 | `catalog/load.test.ts` | loading from parts, tampered and missing files, wrong shapes, newer schema, on-demand files, part headers, icon credits |
 | `catalog/about.test.ts` | part headers, links to build files, license ids, source credits incl. hostile input, catalog health, icon credit search, About routes |
