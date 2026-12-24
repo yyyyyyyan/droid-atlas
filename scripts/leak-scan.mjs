@@ -178,6 +178,9 @@ function isEntryFile(path) {
   return path === "sitemap.xml" || (path.endsWith(".html") && isEntryPath(path.slice(0, -".html".length)));
 }
 
+/** A card is named by a hash of its content, and one in some thousand of those has enough digits in a row to read as a device's number. */
+const withoutCardNames = (text) => text.replace(/\bcards\/[0-9a-f]{16}\.png\b/g, "cards/");
+
 /**
  * Scans every file under `root`. With `config`, files the allowlist does not
  * cover are findings too. Returns `{ findings, files, denyList }`.
@@ -198,10 +201,10 @@ export function scanTree(root, { config = null, deny = null, site = false } = {}
       quotesAddresses = true;
     }
     if (config && !site && !allowed(path, config)) findings.push({ path, cls: "not-allowed", line: 0, match: path });
-    for (const finding of scanText(path, { classes, deny, contacts })) findings.push({ ...finding, path, line: 0 });
+    for (const finding of scanText(site ? withoutCardNames(path) : path, { classes, deny, contacts })) findings.push({ ...finding, path, line: 0 });
     const buffer = readFileSync(join(root, path));
     if (isBinary(buffer)) continue;
-    for (const finding of scanText(buffer.toString("utf8"), { classes, deny, contacts, quotesAddresses })) findings.push({ ...finding, path });
+    for (const finding of scanText(site ? withoutCardNames(buffer.toString("utf8")) : buffer.toString("utf8"), { classes, deny, contacts, quotesAddresses })) findings.push({ ...finding, path });
   }
   return { findings: findings.filter((f) => !excepted(f)), files: files.length, denyList: deny !== null };
 }

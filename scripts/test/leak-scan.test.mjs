@@ -185,3 +185,12 @@ test("an entry page is scanned as a report is: a source's own words pass, a toke
   writeTree(root, { "app/org.a.html": `gh${"p"}_${"a".repeat(36)}`, "index.html": model });
   assert.deepEqual(scanTree(root, { site: true }).findings.map((finding) => [finding.path, finding.cls]), [["app/org.a.html", "token"], ["index.html", "device"]]);
 });
+
+test("a card named by a hash that is all digits is no device number, on disk or where a page names it", (t) => {
+  const root = tempDir(t);
+  const card = `cards/${"0373630074214".padEnd(15, "9")}f.png`;
+  writeTree(root, { [card]: "png", "index.html": `<meta content="https://atlas.example/${card}">` });
+  assert.deepEqual(scanTree(root, { site: true }).findings, []);
+  writeTree(root, { "index.html": "0373630074214".padEnd(15, "9") });
+  assert.deepEqual(scanTree(root, { site: true }).findings.map((finding) => finding.cls), ["device"]);
+});
