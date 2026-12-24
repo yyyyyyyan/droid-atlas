@@ -39,6 +39,9 @@
  *  9. What does not hold the purge: a window that shows a file of the site
  *     and not the app, and, after a day, a window of the app that never said
  *     what it shows.
+ * 10. Entry addresses: opened offline and online through the worker, one never
+ *     visited included, each shows its own app at its own address, and no
+ *     entry page is ever stored.
  *
  * Exits 0 when every check passes, 1 otherwise. What it cannot show is what
  * only a phone shows: the installed app, the system Back gesture, a process
@@ -830,6 +833,36 @@ try {
     check(await window.evaluate(STORED("build")) === thirdBuild, "a day after it was first seen, the silent window no longer holds anything", await window.evaluate(STORED("build")));
     const entries = await window.evaluate("caches.open('droid-atlas:pointer').then((cache) => cache.keys()).then((keys) => keys.filter((request) => request.url.includes('/pointer/window/')).length)");
     check(entries === 2, "the worker keeps an entry for each open window of the app and none for the text file or for windows that are gone", entries);
+  });
+
+  await scenario("10. Entry addresses open the right app from the stored shell, and are never stored themselves", async (window) => {
+    const idOf = (route: string): string => new URLSearchParams(route.split("?")[1]).get("app") ?? "";
+    const names = JSON.parse(readFileSync(join(dist, "data/c", liveDir, "atlas.json"), "utf8")) as { apps: { id: string; category: string }[] };
+    const open = async (path: string, title: string): Promise<void> => {
+      await send("Page.navigate", { url: `${origin}/${path}` }, window.sessionId);
+      await window.until(title, `/${path} to open`);
+    };
+    const opened = (id: string): string => `location.pathname === '/app/${id}' && location.hash.endsWith('?app=${id}') && Boolean(document.querySelector('#sheet-title')?.textContent)`;
+    await settled(window);
+    const visited = idOf(VIEWED);
+    const never = idOf(NOT_VIEWED);
+
+    requested.length = 0;
+    await open(`app/${visited}?utm_source=chat`, opened(visited));
+    check(await window.evaluate(LOADED_THROUGH_WORKER), "online, the worker answers an app's address with the stored shell, and the app opens");
+    check(!requested.some((path) => path.startsWith("/app/")), "without asking the site for the page", requested);
+    check(!requested.some((path) => path.startsWith("/app/assets") || path.startsWith("/app/theme")), "the shell's files are asked for at the site's root", requested);
+
+    unreachable = true;
+    await open(`app/${never}`, opened(never));
+    check(await window.evaluate("getComputedStyle(document.querySelector('.nav')).position") === "fixed", "offline, an app never visited opens, with its styles");
+    await open(`app/${never}/`, opened(never));
+    check(true, "and with a slash behind its address");
+    const category = names.apps.find((app) => app.id === never)?.category ?? "";
+    await open(`cat/${category}`, `location.pathname === '/' && location.hash === '#/cat/${category}' && ${ROWS} > 0`);
+    check(true, "offline, a category's address opens its list");
+    const stored = await window.evaluate("caches.keys().then((names) => Promise.all(names.map((name) => caches.open(name).then((cache) => cache.keys())))).then((all) => all.flat().map((request) => new URL(request.url).pathname).filter((path) => /^\\/(app|cat|region|cards)\\//.test(path)))");
+    check((stored as string[]).length === 0, "no entry page and no card is stored", stored);
   });
 } finally {
   socket.close();
