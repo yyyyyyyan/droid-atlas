@@ -1,13 +1,14 @@
 /**
  * The full list: Explore's count of apps leads to every app the catalog
  * holds, by name, with nothing narrowing it. The page is a level like any
- * other: Back returns to Explore, and its address opens it again.
+ * other: Back returns to Explore, and its address opens it again. Any number
+ * of regions can be chosen on it, and each stays in reach.
  */
 
 import { expect, test } from "../lib/fixtures.ts";
 import { isLink } from "../lib/catalog.ts";
 import { build } from "../lib/pick.ts";
-import { back, countStatus, currentSort, hashOf, launch, parseCount, ready, resultList, snapshot } from "../lib/app.ts";
+import { appRows, back, countStatus, currentSort, hashOf, launch, parseCount, ready, resultList, sheet, snapshot, sortButton } from "../lib/app.ts";
 
 const APPS = build.apps.filter((app) => !isLink(app));
 const TOTAL = `${APPS.length.toLocaleString("en")} ${APPS.length === 1 ? "app" : "apps"}`;
@@ -61,4 +62,28 @@ test("a region chosen on the full list narrows it to that region's apps, and All
   await all.click();
   await expect(countStatus(page)).toHaveText(TOTAL);
   expect(hashOf(page)).toBe("#/all");
+});
+
+test("with every region chosen beside an app's details, Tab reaches each active filter, whole on the screen and clear of the count", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop", "wide layout");
+  await page.setViewportSize({ width: 1024, height: 768 });
+  const regions = build.atlas.regions.filter(({ id }) => APPS.some((app) => app.regions.has(id)));
+  await launch(page, `#/all?f=${regions.map(({ id }) => `r:${id}`).join(",")}`);
+  await appRows(page).first().click();
+  await expect(sheet(page)).toBeVisible();
+  await page.waitForTimeout(300);
+
+  const filters = page.getByRole("group", { name: "Active filters" }).getByRole("button");
+  await expect(filters).toHaveCount(regions.length);
+  const count = await countStatus(page).boundingBox();
+  if (!count) throw new Error("no count in the bar");
+  await sortButton(page).focus();
+  for (const filter of await filters.all()) {
+    await page.keyboard.press("Tab");
+    await expect(filter).toBeFocused();
+    await expect(filter).toBeInViewport({ ratio: 1 });
+    const box = await filter.boundingBox();
+    if (!box) throw new Error("an active filter has no box");
+    expect(box.x + box.width <= count.x || box.y >= count.y + count.height, `${await filter.innerText()}: clear of the count`).toBe(true);
+  }
 });

@@ -4,9 +4,10 @@
  * into quick filters. On a phone, while something narrows the list, a second
  * row holds the result count and the active filters; in the wide layout they
  * share the one line, the active filters first, then as many quick filters
- * as fit, and the count at its end. A list narrowed by an anti-feature
- * filter opens with one line saying whose statement that is and how many
- * apps are left out for want of one.
+ * as fit, and the count at its end; active filters that do not all fit there
+ * stand below it, on as many lines as they need. A list narrowed by an
+ * anti-feature filter opens with one line saying whose statement that is and
+ * how many apps are left out for want of one.
  *
  * The query lives in the URL (`q`, `f`, `sort`) and is changed by replacing
  * the current history entry, so it never adds a Back step and comes back with
@@ -280,8 +281,10 @@ export function AppList({
     const lay = (): void => {
       if (!live) return;
       const chips = [...box.querySelectorAll<HTMLElement>("[data-fit]")];
+      box.classList.remove("is-below");
       if (wide) fitLine(box, chips);
       else showAll(chips);
+      if (wide && box.scrollWidth > box.clientWidth + 1) box.classList.add("is-below");
     };
     lay();
     void document.fonts?.ready.then(lay);
