@@ -40,7 +40,7 @@ export function workerConfig({ name, siteUrl, assets, preview = false }) {
     assets: {
       directory: resolve(assets),
       html_handling: "auto-trailing-slash",
-      not_found_handling: "none",
+      not_found_handling: "404-page",
     },
     workers_dev: preview,
     preview_urls: false,

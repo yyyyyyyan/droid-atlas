@@ -81,7 +81,8 @@ jobs:
           node scripts/third-party-licenses.mjs --filter ./app --dist app/dist \
             --out "$RUNNER_TEMP/third-party-licenses.txt"
           node scripts/assemble-site.mjs --app-dist app/dist \
-            --third-party "$RUNNER_TEMP/third-party-licenses.txt" --out "$RUNNER_TEMP/site"
+            --third-party "$RUNNER_TEMP/third-party-licenses.txt" --out "$RUNNER_TEMP/site" \
+            --site-url https://atlas.example/
           node scripts/leak-scan.mjs --root "$RUNNER_TEMP/site" --site
 
       - name: End-to-end journeys

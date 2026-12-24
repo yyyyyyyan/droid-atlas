@@ -25,7 +25,8 @@
  * classes that would expose the machine that built it. A build report quotes
  * upstream web addresses (an icon it could not download), so in those two
  * files a UUID that is part of an `http(s)` address is not a finding; the
- * address is still held to every other rule.
+ * address is still held to every other rule. The entry pages and the sitemap
+ * carry the catalogs' names and texts too, and are scanned as a report is.
  *
  * A finding the config's `allowFindings` names exactly (path or list of
  * paths, class and matched text, with a reason) is a reviewed exception and is
@@ -43,6 +44,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
+import { isEntryPath } from "../app/src/router/address.ts";
 import { matchesAny, walk } from "./lib/files.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -171,6 +173,11 @@ const SOURCE_CLASSES = ["home-path", "private-ip", "tailnet", "email", "device",
 const SITE_CLASSES = SOURCE_CLASSES.filter((c) => c !== "email");
 const SITE_REPORT_CLASSES = ["home-path", "deny-list", "session", "token"];
 
+/** Whether a site's file is one the entry page writer made from the catalog. */
+function isEntryFile(path) {
+  return path === "sitemap.xml" || (path.endsWith(".html") && isEntryPath(path.slice(0, -".html".length)));
+}
+
 /**
  * Scans every file under `root`. With `config`, files the allowlist does not
  * cover are findings too. Returns `{ findings, files, denyList }`.
@@ -184,8 +191,9 @@ export function scanTree(root, { config = null, deny = null, site = false } = {}
   for (const path of files) {
     let classes = site ? SITE_CLASSES : SOURCE_CLASSES;
     let quotesAddresses = false;
-    if (site && path.startsWith("data/")) {
-      if (!/^data\/report\.(json|md)$/.test(path)) continue;
+    const quotes = /^data\/report\.(json|md)$/.test(path) || isEntryFile(path);
+    if (site && path.startsWith("data/") && !quotes) continue;
+    if (site && quotes) {
       classes = SITE_REPORT_CLASSES;
       quotesAddresses = true;
     }
