@@ -618,9 +618,11 @@ with `sitemap.xml`, `robots.txt` and `404.html`, and
   checker asks for the second once the first is there. An address ending in
   `/*` has a page per id. The service worker, `_headers`, the sitemap, the
   site check and the local servers follow the table.
-- **Retired ids.** An id with a successor (`Catalog.redirects`) has its
-  successor's page, with the successor's canonical address, and is not in the
-  sitemap. One without a successor has none, and answers 404.
+- **Retired ids.** An app id with a successor (`Catalog.redirects`) has its
+  successor's page, and a renamed category (`RENAMED_CATEGORIES`) that of the
+  category that replaced it or of its region. Such a page names the
+  successor's canonical address and is not in the sitemap. An app id without
+  a successor has no page, and answers 404.
 - **Ids.** Each page is one file named by the id, so ids that differ only in
   case are two pages on a file system that tells case apart, as the build's
   and the host's do. `index`, a name of dots and one ending in `.html` mean
@@ -629,6 +631,9 @@ with `sitemap.xml`, `robots.txt` and `404.html`, and
 - **The site's address** is an argument (`--site-url`, from `SITE_URL`).
   Without it the pages have relative links and no canonical address, no
   preview picture and no sitemap, and the site check says so.
+- **The canonical address** keeps the site's configured origin while the app
+  is in use, on whatever host it runs, and follows the place on screen: a
+  browser's own Share hands it out.
 
 **The app takes over.** The text stands in the page until the app has a view
 to draw, and both change in one frame. Where script runs, the text stands
@@ -636,7 +641,7 @@ where the app's details will: in the half-height sheet on a phone, in the
 panel on a wide screen, under the category's header in its place. Without
 script it is a page to read. When the hash asks for another place than the
 page is about, `theme.js` removes the text and the ordinary loading frame
-shows. On a slow line (2 s latency, 400 kbit/s, a processor slowed four times, 1,306
+shows. A category read down to some app stays at that app. On a slow line (2 s latency, 400 kbit/s, a processor slowed four times, 1,306
 invented apps) an app's name is on screen after 6.9 seconds instead of 17.4,
 and the app itself is ready at the same time as before.
 

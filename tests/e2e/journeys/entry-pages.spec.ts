@@ -14,7 +14,7 @@ import { join } from "node:path";
 import { expect, test } from "../lib/fixtures.ts";
 import { back, closeSheetButton, launch, ready, resultList, rowOf, sheet, snapshot, typeHash } from "../lib/app.ts";
 import { sheetHash } from "../lib/catalog.ts";
-import { appsInCategory, build, featuredApp, regionName } from "../lib/pick.ts";
+import { appsInCategory, build, featuredApp, regionName, TALL_LIST } from "../lib/pick.ts";
 import { siteDir } from "../site.ts";
 
 const APP = featuredApp();
@@ -83,12 +83,18 @@ test.describe("without script", () => {
     });
   }
 
-  for (const scheme of ["dark", "light"] as const) {
-    test(`axe finds nothing serious, ${scheme}`, async ({ browser, baseURL }) => {
-      /* axe itself is a script, so the page is read in a context that allows it with the app's own scripts refused. */
+  for (const scheme of ["dark", "light"] as const) for (const layout of ["none", "enabled"] as const) {
+    test(`axe finds nothing serious, ${scheme}, laid out for scripting: ${layout}`, async ({ browser, baseURL }) => {
+      /* axe itself is a script, so the page is read in a context that allows it with the app's own scripts refused, and the layout for readers without script is asked for in the stylesheet. */
       const context = await browser.newContext({ baseURL, javaScriptEnabled: true, colorScheme: scheme, serviceWorkers: "block" });
       const page = await context.newPage();
       await page.route("**/assets/*.js", (route) => route.abort());
+      await page.route("**/assets/*.css", async (route) => {
+        const response = await route.fetch();
+        const css = await response.text();
+        expect(css).toMatch(/\(scripting: ?enabled\)/);
+        await route.fulfill({ response, body: layout === "enabled" ? css : css.replace(/\(scripting: ?enabled\)/g, "(scripting: none)") });
+      });
       for (const address of [PAGE, `/cat/${APP.atlas.category}`, "/region/" + (CATEGORIES.find((entry) => entry.id === APP.atlas.category)?.region ?? ""), "/app/none"]) {
         await page.goto(address);
         const { violations } = await new AxeBuilder({ page }).analyze();
@@ -118,7 +124,7 @@ test("every address in the sitemap answers 200, names itself as canonical and na
     const response = await request.get(`/${address.slice(SITE?.length)}`, { maxRedirects: 0 });
     expect(response.status(), address).toBe(200);
     const text = await response.text();
-    expect(attribute(text, /<link rel="canonical" href="([^"]+)">/), address).toBe(address);
+    expect(attribute(text, /<link rel="canonical" href="([^"]+)"/), address).toBe(address);
     expect(attribute(text, /<meta property="og:url" content="([^"]+)">/), address).toBe(address);
     pictures.add(attribute(text, /<meta property="og:image" content="([^"]+)">/) ?? `none on ${address}`);
   });
@@ -208,9 +214,9 @@ test("Copy, Share and the title's canonical address follow the app on screen, wi
   await sheet(page).getByRole("button", { name: "Share", exact: true }).click();
   expect(await page.evaluate(() => (window as unknown as { shared: { url: string }[] }).shared.map((data) => data.url))).toEqual([address]);
   if (SITE !== null) {
-    await expect(page.locator("link[rel=canonical]")).toHaveAttribute("href", address);
+    await expect(page.locator("link[rel=canonical]")).toHaveAttribute("href", `${SITE}${PAGE.slice(1)}`);
     await closeSheetButton(page).click();
-    await expect(page.locator("link[rel=canonical]")).toHaveAttribute("href", `${baseURL}cat/${APP.atlas.category}`);
+    await expect(page.locator("link[rel=canonical]")).toHaveAttribute("href", `${SITE}cat/${APP.atlas.category}`);
   }
 });
 
@@ -285,9 +291,36 @@ test("the page's text stays until the app draws, is never followed by an empty s
   expect(here).toBe(await focused());
 });
 
-test("a page whose '#' asks for another place shows none of its text on the way there", async ({ page }) => {
+test("a page whose '#' asks for another place shows none of its text on the way there, an app whose id only begins alike included", async ({ page }) => {
   await page.route("**/data/version.json", () => undefined);
-  await page.goto(`${PAGE}#/about`, { waitUntil: "commit" });
-  await expect(page.getByText("Loading…")).toBeVisible();
-  await expect(page.locator("#entry")).toHaveCount(0);
+  for (const hash of ["#/about", `#/cat/${APP.atlas.category}?app=${APP.id}.other`]) {
+    await page.goto("about:blank");
+    await page.goto(PAGE + hash, { waitUntil: "commit" });
+    await expect(page.getByText("Loading…")).toBeVisible();
+    await expect(page.locator("#entry")).toHaveCount(0);
+  }
+});
+
+test("a list read down to an app before the app has started stays at that app", async ({ page }) => {
+  const tall = CATEGORIES.map((category) => ({ id: category.id, size: appsInCategory(category.id).length })).sort((a, b) => b.size - a.size)[0];
+  test.skip(!tall || tall.size < TALL_LIST, "no list taller than a screen");
+  let release = (): void => undefined;
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await page.route("**/data/version.json", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto(`/cat/${tall?.id}`);
+  await expect(page.getByRole("navigation", { name: "Primary" })).toBeVisible();
+  const { id, top } = await page.evaluate(() => {
+    const link = document.querySelectorAll<HTMLAnchorElement>("#entry li a")[10];
+    window.scrollTo(0, (link?.getBoundingClientRect().top ?? 0) - 200);
+    return { id: link?.pathname.split("/").pop() ?? "", top: [...document.querySelectorAll("#entry li a")].findIndex((other) => other.getBoundingClientRect().top >= 0) };
+  });
+  const first = await page.evaluate((index) => document.querySelectorAll<HTMLAnchorElement>("#entry li a")[index]?.pathname.split("/").pop() ?? "", top);
+  release();
+  await ready(page);
+  await expect(resultList(page).locator(`[data-row="${first}"]`)).toBeInViewport();
+  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+  expect(id).not.toBe("");
 });
