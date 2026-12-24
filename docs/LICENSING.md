@@ -1068,6 +1068,18 @@ audio" may not be protected at all; they are handled as if they were. The
 build never fetches Android: a person regenerates the table from a newer tag
 by hand (`pipeline/NOTES.md`).
 
+### M. The file for Obtainium
+
+The app writes a file with the package id, source address, author and name of
+the apps a person saved, in the shape Obtainium imports. It is made on the
+person's device, at their request, and is not published or sent.
+
+**JUDGMENT.** It raises nothing new. Ids, addresses and names are facts, the
+selection is the person's own, and no summary, description or other text of a
+source is in it. Obtainium (GPL-3.0) is not copied: its import code was read
+to learn which keys it takes, and a file format is not protected. The name is
+used as a word, as in §2.G.
+
 ## 3. Things to ask upstream
 
 These have not been sent. Each removes a JUDGMENT or OPEN item. The answers

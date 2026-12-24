@@ -235,6 +235,27 @@ function repoSlug(app: App): string | null {
   return isValidSlug(app.repo.slug) ? app.repo.slug : null;
 }
 
+/** An id that names a build for one store or of one flavor (`org.app.fdroid`): a project's own releases may carry another. */
+const STORE_BUILD = /\.(fdroid|(fl?)?oss|libre|g?play(store)?)$/i;
+
+/** What Obtainium would track for an app, and what it calls the author there. */
+export interface ImportSource {
+  url: string;
+  via: string;
+  author: string;
+  /** The package id of the APK the source gives, or null when the catalog leaves it in doubt. */
+  pkg: string | null;
+}
+
+/**
+ * The id a repository's releases go by: the app's one verified id, or the bare
+ * one beside its variants. A fork's may be the id of the app it came from.
+ */
+function releasedPackage(app: App): string | null {
+  const [first, ...rest] = app.packages;
+  return isValidPackage(first) && !app.github?.forkOf && !STORE_BUILD.test(first) && rest.every((pkg) => pkg.startsWith(`${first}.`)) ? first : null;
+}
+
 /**
  * The source Obtainium should track: GitHub releases when the latest release
  * is known to carry an APK, otherwise a live F-Droid listing, otherwise a live
@@ -244,18 +265,18 @@ function repoSlug(app: App): string | null {
  * latest release whichever app it is of, and holds one app per address, so a
  * listing, which is of one app, comes first.
  */
-function importSource(app: App, shared: boolean): { url: string; via: string } | null {
-  const listing = (): { url: string; via: string } | null => {
+export function importSource(app: App, shared: boolean): ImportSource | null {
+  const listing = (): ImportSource | null => {
     for (const type of ["fdroid", "izzy"] as const) {
       const channel = app.channels.find((c) => c.type === type && c.variant === null && c.listed === true && isValidPackage(c.pkg));
       const { name, href } = LINK_FORMS[type];
-      if (channel) return { url: href(channel.pkg).replace(/\/$/, ""), via: name };
+      if (channel) return { url: href(channel.pkg).replace(/\/$/, ""), via: name, author: name, pkg: channel.pkg };
     }
     return null;
   };
   const slug = repoSlug(app);
   if (app.repo?.host !== "github" || !slug || !app.github?.release?.hasApk) return listing();
-  const releases = { url: LINK_FORMS.github.href(slug), via: "GitHub releases" };
+  const releases = { url: LINK_FORMS.github.href(slug), via: "GitHub releases", author: slug.replace(/\/.*/, ""), pkg: shared ? null : releasedPackage(app) };
   return (shared && listing()) || releases;
 }
 

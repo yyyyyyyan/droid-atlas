@@ -663,6 +663,12 @@ are checked by hand on a phone: no automated test can prove them.
 - `navigator.storage.persist()` is requested after the first save; Settings
   shows whether storage is persistent and offers export. Export and import use
   one versioned JSON file; import merges.
+- Saved also exports to Obtainium: a file in the format of Obtainium's own
+  export, with each app's package id, source address, author and name and
+  nothing the person wrote or chose. An app with no known source, or an id
+  in doubt, is left out with the reason. It is a file and not an
+  `obtainium://apps/` link, because a link's length grows with the list and
+  nothing tells the page when one was too long to arrive.
 
 ### External links
 
@@ -674,8 +680,8 @@ with `target="_blank" rel="noopener"`. Always real `<a href>` elements followed
 by a direct tap. Actions are not rendered when the app is framed
 (`top !== self`).
 
-One rule, `importSource`, picks what Obtainium tracks:
-GitHub releases when the latest carries an APK, else a live
+One rule, `importSource`, picks what Obtainium tracks, for the link and for
+the exported file: GitHub releases when the latest carries an APK, else a live
 F-Droid listing, else a live IzzyOnDroid one. Where several apps of the
 catalog share a repository a listing comes first, because Obtainium takes the
 repository's latest release whichever app it is of.

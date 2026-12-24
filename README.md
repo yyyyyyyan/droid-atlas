@@ -79,8 +79,9 @@ names its source, and every app links to its own pages there.
 - **Get the app.** Buttons open the app's page on F-Droid or IzzyOnDroid, add
   it to Obtainium, or open its source code. Droid Atlas links to apps. It
   doesn't host, download or install them.
-- **Save apps for later.** Add notes, and export your list to a file. Saved
-  shows which apps had a release since you last opened it, and which are
+- **Save apps for later.** Add notes, and export your list to a file, or to
+  one that Obtainium, an app that updates apps from their source, can import.
+  Saved shows which apps had a release since you last opened it, and which are
   archived.
 - **Use it offline.** After your first visit, the catalog opens without a
   connection.

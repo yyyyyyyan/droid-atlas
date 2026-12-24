@@ -140,6 +140,7 @@ src/
     visit.ts          the date of the catalog Saved was last opened with, which its release marks are measured from
     pins.ts  settings.ts
     transfer.ts       export and import: file format, reading, merging, summary
+    obtainium.ts      the saved apps as a file Obtainium imports, and why an app is not in it
     persistence.ts    navigator.storage status;   install.ts  beforeinstallprompt
   lib/                format.ts, treemap.ts (the region map's rows: cut one at a time on a phone, all at once on the wide map,
                       where a tile also lists categories and so must not be a sliver)
@@ -344,6 +345,24 @@ the three portable settings. Import **merges** (`state/transfer.ts`):
   recent save or removal wins, and so does the most recently edited note;
 - pins: added when the device has neither that id nor that question;
 - settings: taken from the file only where the device still has the default.
+
+Saved → Export to Obtainium. A second file, for Obtainium's own import
+(`state/obtainium.ts`), written on the device and downloaded:
+
+- An entry holds the package id, the address to track, an author, the name, and
+  `additionalSettings` and `overrideSource`, both empty. Obtainium fills in its
+  own defaults for the rest. Notes, dates, removed apps, pins and settings are
+  not in the file.
+- The address is `importSource` in `links.ts`, the same as in "Add to
+  Obtainium".
+- The panel names each app left out, with the reason: no release or listing
+  the catalog knows, a package id the released APK may not have (none verified,
+  several, a store's own build, a fork, a repository apps share), or an id
+  another saved app has. Those gone from the catalogs are counted, and named
+  in the page's own section. Obtainium refuses to install an APK whose id is
+  not the one it holds, so a doubtful id is not written.
+- An import replaces what Obtainium holds under the same id, settings
+  included, and the panel says so.
 
 A file that is not JSON, not an export, from a newer version, or over 4 MB is
 refused and nothing changes; a section in a shape this version does not read
@@ -692,6 +711,7 @@ followed by ", remove filter" with the long description as its title.
 | `state/state.test.ts` | stores, corrupt and newer-version storage, saved-app resolution across id changes, when each entry was saved |
 | `state/visit.test.ts` | the date of the catalog Saved was last opened with: the first visit, the same session, the next session, another window, a date that never moves back, blocked and damaged storage; which releases are marked: after a save, on the day of the visit, an index that states only the day |
 | `state/transfer.test.ts` | notes, merging saved apps, pins and settings, the export file, reading damaged and foreign files, a migration chain, importing, two windows |
+| `state/obtainium.test.ts` | the file for Obtainium, read by a checker written from Obtainium's own rules: ids, addresses, authors, names of every kind; the same source as the app's own link; nothing private in it; why an app stays behind |
 | `offline/offline.test.ts` | every decision function; download, verify, store, make current; each way a download can be wrong; newer schema; the install requirement; pointers; a launch reading its stored build without the worker |
 | `ui/layout.test.ts` | the list window at rest and in motion, the room it keeps ahead of a scroll, scroll speed, the quick window, region map layout, the wide map's rows (this catalog's counts, the one before, one region far smaller, two equal small ones, thirteen equal: no sliver, names on whole words, categories listed, areas at their share), result stepping, row memo |
 | `ui/sheet-drag.test.ts` | where a dragged sheet comes to rest (spring back, next height, close), release speed, the keyboard test, map tile labels, names and labels |

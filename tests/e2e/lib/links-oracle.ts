@@ -115,6 +115,17 @@ export function obtainiumSource(app: App): string | null {
   return releases;
 }
 
+/** The id Obtainium would hold the app under, or why the app cannot be exported: "source" with nothing to track, "id" where the APK's own is in doubt. */
+export function obtainiumId(app: App): { id: string } | "source" | "id" {
+  const source = isResource(app) ? null : obtainiumSource(app);
+  if (!source) return "source";
+  if (!source.startsWith("https://github.com/")) return { id: source.split("/").at(-1) ?? "" };
+  const [first, ...others] = app.atlas.packages;
+  if (!first || !PACKAGE.test(first) || sharesRepository(app) || app.github?.forkOf) return "id";
+  const named = ["fdroid", "foss", "floss", "oss", "libre", "play", "gplay", "playstore", "gplaystore"].includes(first.split(".").at(-1)?.toLowerCase() ?? "");
+  return named || others.some((pkg) => !pkg.startsWith(`${first}.`)) ? "id" : { id: first };
+}
+
 export function expectedActions(app: App, android = true): ExpectedAction[] {
   const out: ExpectedAction[] = [];
   const push = (action: ExpectedAction): void => {

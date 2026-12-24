@@ -1,0 +1,175 @@
+import { describe, expect, test } from "vitest";
+import { app, catalog, listing } from "../catalog/fixtures.ts";
+import { buildModel } from "../catalog/model.ts";
+import type { App, Channel } from "../catalog/schema.ts";
+import { actionsFor } from "../links.ts";
+import { obtainiumExport } from "./obtainium.ts";
+import { createSaved, createSavedStore, type SavedItem } from "./saved.ts";
+
+type Imported = { id: string; url: string; author: string; name: string; source: string };
+
+/**
+ * What Obtainium makes of a file, by its own rules: `import` and
+ * `ExportSchema.fromJson` (lib/providers/apps_provider_import_export.dart),
+ * `App.fromJson` (lib/models/app.dart), `_migrateFdroidOverrides`
+ * (lib/providers/app_json_migration.dart), `isValidAppId`
+ * (lib/utils/app_id_utils.dart) and each source's address pattern
+ * (lib/app_sources/). It throws where Obtainium refuses the whole file.
+ */
+function importAsObtainium(text: string): Imported[] {
+  const file = JSON.parse(text) as Record<string, unknown>;
+  if (!Number.isInteger(file.schemaVersion) || (file.schemaVersion as number) > 2) throw new Error("schemaVersion");
+  if (!Array.isArray(file.apps)) throw new Error("apps");
+  return (file.apps as Record<string, unknown>[]).map((entry) => {
+    for (const key of ["id", "url", "author", "name", "additionalSettings"]) if (typeof entry[key] !== "string") throw new Error(`${key} is not a string`);
+    const { id, url, author, name, additionalSettings } = entry as Record<string, string>;
+    if (!id || id.length > 255 || /[/\\\0]/.test(id) || id === "." || id === "..") throw new Error(`id ${id}`);
+    const settings = JSON.parse(additionalSettings ?? "") as unknown;
+    if (typeof settings !== "object" || settings === null || Array.isArray(settings)) throw new Error("additionalSettings is not a map");
+    const repository = !("overrideSource" in entry) && /^https?:\/\/.+\/fdroid\/([^/]+(\/|\?)|[^/]+$)/.test(url ?? "") ? "FDroidRepo" : entry.overrideSource;
+    const patterns: [string, RegExp][] = [
+      ["GitHub", /^https?:\/\/(www\.)?github\.com\/[^/]+\/[^/]+$/i],
+      ["FDroid", /^https?:\/\/(www\.)?f-droid\.org\/+packages\/+[^/?#]+$/i],
+      ["IzzyOnDroid", /^https?:\/\/apt\.izzysoft\.de\/fdroid\/index\/apk\/[^/]+$/i],
+    ];
+    const source = repository ?? patterns.find(([, pattern]) => pattern.test(url ?? ""))?.[0];
+    if (typeof source !== "string") throw new Error(`no source takes ${url}`);
+    return { id: id ?? "", url: url ?? "", author: author ?? "", name: name ?? "", source };
+  });
+}
+
+const channel = (type: Channel["type"], pkg: string, more: Partial<Channel> = {}): Channel => ({ type, pkg, variant: null, listed: true, ...more });
+
+/** An app with releases on GitHub that carry an APK. */
+function onGithub(slug: string, packages: string[], more: Partial<App> = {}): App {
+  return app({ id: slug.replace("/", "-"), name: slug, packages, repo: { host: "github", url: `https://github.com/${slug}`, slug }, ...more } as Parameters<typeof app>[0]);
+}
+
+/** An app only a store has. */
+function inStore(type: "fdroid" | "izzy", pkg: string, more: Partial<App> = {}): App {
+  return app({ id: pkg, name: pkg, packages: [pkg], repo: null, github: null, channels: [channel(type, pkg)], ...more } as Parameters<typeof app>[0]);
+}
+
+/** Saves every app in turn, the last first in the list, and exports. */
+function exported(apps: App[], extra: SavedItem[] = [], redirects: Record<string, string> = {}) {
+  const model = buildModel(catalog({ apps, redirects }), 0);
+  const store = createSavedStore(null);
+  const items = apps.map((one, at): SavedItem => ({ id: one.id, packages: one.packages, repo: null, savedAt: 1000 - at }));
+  store.update(() => ({ v: 1, items: [...items.filter((item) => !extra.some((other) => other.id === item.id)), ...extra] }));
+  const saved = createSaved(model, store);
+  const result = obtainiumExport(saved.view.value);
+  return { ...result, model, apps: importAsObtainium(result.text), left: result.left.map(({ why, name }) => [why, name]) };
+}
+
+describe("the file for Obtainium, read by the rules of Obtainium v1.7.6 (9f0bb2c8), the same in v1.7.5 (fe2479d7)", () => {
+  test("each source is taken for what it is, with its own id, address and author", () => {
+    const { apps, count, left } = exported([onGithub("owner/one", ["org.example.one"]), inStore("fdroid", "org.example.two"), inStore("izzy", "org.example.three")]);
+    expect(apps).toEqual([
+      { id: "org.example.one", url: "https://github.com/owner/one", author: "owner", name: "owner/one", source: "GitHub" },
+      { id: "org.example.two", url: "https://f-droid.org/packages/org.example.two", author: "F-Droid", name: "org.example.two", source: "FDroid" },
+      { id: "org.example.three", url: "https://apt.izzysoft.de/fdroid/index/apk/org.example.three", author: "IzzyOnDroid", name: "org.example.three", source: "IzzyOnDroid" },
+    ]);
+    expect([count, left]).toEqual([3, []]);
+  });
+
+  test("the checker refuses what Obtainium refuses, and sees the wrong source where overrideSource is left out", () => {
+    const entry = { id: "org.example.a", url: "https://apt.izzysoft.de/fdroid/index/apk/org.example.a", author: "a", name: "a", additionalSettings: "{}", overrideSource: null };
+    const file = (apps: object[], schemaVersion = 2): string => JSON.stringify({ schemaVersion, apps });
+    expect(importAsObtainium(file([entry]))[0]?.source).toBe("IzzyOnDroid");
+    const { overrideSource: _, ...without } = entry;
+    expect(importAsObtainium(file([without]))[0]?.source).toBe("FDroidRepo");
+    expect(() => importAsObtainium(file([entry], 3))).toThrow("schemaVersion");
+    for (const key of ["id", "url", "author", "name"]) expect(() => importAsObtainium(file([{ ...entry, [key]: undefined }]))).toThrow(key);
+  });
+
+  test("the address is the one the app's own Add to Obtainium link gives, for every shape of source", () => {
+    const moved = onGithub("old/name", ["org.example.moved"]);
+    const shapes = [
+      { ...moved, github: moved.github && { ...moved.github, movedTo: "new/name" } },
+      onGithub("owner/both", ["org.example.both"], { channels: [channel("fdroid", "org.example.both")] }),
+      onGithub("suite/apps", ["org.suite.mail"], { id: "mail", channels: [channel("fdroid", "org.suite.mail")] }),
+      onGithub("suite/apps", ["org.suite.calendar"], { id: "calendar", channels: [channel("izzy", "org.suite.calendar")] }),
+      inStore("izzy", "org.example.izzy"),
+    ];
+    const { apps, model } = exported(shapes);
+    const links = model.catalog.apps.map((one) => actionsFor(one, "android", false, model.byId.get(one.id)?.sharesRepo).find((action) => action.id === "obtainium")?.copyText);
+    expect(apps.map((one) => one.url)).toEqual(links);
+    expect(links).toEqual([
+      "https://github.com/new/name", "https://github.com/owner/both", "https://f-droid.org/packages/org.suite.mail",
+      "https://apt.izzysoft.de/fdroid/index/apk/org.suite.calendar", "https://apt.izzysoft.de/fdroid/index/apk/org.example.izzy",
+    ]);
+  });
+
+  test("nothing the reader wrote or chose is in the file, whatever is on the device", () => {
+    const [kept, removed] = [onGithub("owner/kept", ["org.example.kept"]), onGithub("owner/removed", ["org.example.removed"])];
+    const { text } = exported([kept, removed], [
+      { id: kept.id, packages: [], repo: null, savedAt: 1_712_345_678_901, note: "a private note", noteAt: 1_712_345_678_902 },
+      { id: removed.id, packages: [], repo: null, savedAt: 5, removedAt: 6, note: "another" },
+    ]);
+    expect(Object.keys(JSON.parse(text) as object)).toEqual(["schemaVersion", "apps"]);
+    expect((JSON.parse(text) as { apps: object[] }).apps.map((entry) => Object.keys(entry))).toEqual([["id", "url", "author", "name", "additionalSettings", "overrideSource"]]);
+    expect(text).not.toMatch(/private|another|removed|17123456789|settings"/);
+  });
+});
+
+describe("what stays behind, and why", () => {
+  test("no release on GitHub with an APK and no listing: nothing to track, a guide and another forge included", () => {
+    const guide = app({ id: "guide", name: "Guide", packages: ["org.example.guide"], listings: [listing({ kind: "resource" })] });
+    const forge = app({ id: "forge", name: "Forge", packages: ["org.example.forge"], github: null, repo: { host: "codeberg", url: "https://codeberg.org/a/b", slug: "a/b" } });
+    const play = app({ id: "play", name: "Play", packages: ["org.example.play"], github: null, repo: null, channels: [channel("play", "org.example.play", { listed: null })] });
+    const delisted = inStore("fdroid", "org.example.old", { channels: [channel("fdroid", "org.example.old", { listed: false })] });
+    const { count, left } = exported([guide, forge, play, delisted]);
+    expect([count, left]).toEqual([0, [["source", "Guide"], ["source", "Forge"], ["source", "Play"], ["source", "org.example.old"]]]);
+  });
+
+  test("an id is not written where the released APK may carry another: none, a store build, two apps, a fork, a shared repository", () => {
+    const fork = onGithub("a/fork", []);
+    const { apps, left } = exported([
+      onGithub("a/none", []),
+      onGithub("a/store-build", ["org.example.app.fdroid"]),
+      onGithub("a/two-apps", ["org.example.first", "org.example.second"]),
+      onGithub("a/variant", ["org.example.bare", "org.example.bare.fdroid"]),
+      onGithub("a/fork", ["org.upstream.app"], { github: fork.github && { ...fork.github, forkOf: "upstream/app" } }),
+      onGithub("a/bad-id", ["../../etc"]),
+      onGithub("b/suite", ["org.suite.a"], { id: "suite-a", name: "suite a" }),
+      onGithub("b/suite", ["org.suite.b"], { id: "suite-b", name: "suite b" }),
+    ]);
+    expect(apps.map((one) => one.id)).toEqual(["org.example.bare"]);
+    expect(left).toEqual([["id", "a/none"], ["id", "a/store-build"], ["id", "a/two-apps"], ["id", "a/fork"], ["id", "a/bad-id"], ["id", "suite a"], ["id", "suite b"]]);
+  });
+
+  test("every suffix that names a store or a flavor puts the id in doubt, and a name that only ends like one does not", () => {
+    const doubtful = ["fdroid", "foss", "floss", "oss", "libre", "play", "gplay", "playstore", "FDroid"];
+    const { apps, left } = exported([...doubtful, "loss", "boss", "display", "fdroidtools"].map((end) => onGithub(`a/${end}`, [`org.example.${end}`])));
+    expect(left).toEqual(doubtful.map((end) => ["id", `a/${end}`]));
+    expect(apps.map((one) => one.id)).toEqual(["org.example.loss", "org.example.boss", "org.example.display", "org.example.fdroidtools"]);
+  });
+
+  test("of two saved apps with one package id the last saved goes, since Obtainium holds one per id", () => {
+    const { apps, left } = exported([onGithub("a/fork", ["org.example.app"]), onGithub("b/original", ["org.example.app"])]);
+    expect(apps.map((one) => one.url)).toEqual(["https://github.com/a/fork"]);
+    expect(left).toEqual([["twin", "b/original"]]);
+  });
+
+  test("an app that left every catalog is named by its package, and one saved under a retired id goes under today's", () => {
+    const { apps, left } = exported([onGithub("a/now", ["org.example.now"])], [
+      { id: "retired", packages: [], repo: null, savedAt: 1 },
+      { id: "gone", packages: ["org.example.gone"], repo: "https://github.com/a/gone", savedAt: 2 },
+    ], { retired: "a-now" });
+    expect(apps.map((one) => one.id)).toEqual(["org.example.now"]);
+    expect(left).toEqual([["gone", "org.example.gone"]]);
+  });
+});
+
+test("an empty list is an empty file, and three hundred apps are three hundred entries", () => {
+  expect(exported([])).toMatchObject({ count: 0, apps: [], left: [] });
+  const many = exported(Array.from({ length: 300 }, (_, at) => onGithub(`owner/app${at}`, [`org.example.app${at}`])));
+  expect(many.count).toBe(300);
+  expect(new Set(many.apps.map((one) => one.id)).size).toBe(300);
+});
+
+test("a name arrives as it is written: quotes, emoji, right-to-left text, markup and control characters", () => {
+  const names = ['He said "hi" \\ {}', "👩‍👩‍👧 🚀", "\u202Eمرحبا\u202C", "</script><script>alert(1)</script>", "a\u0000b\nc", "100% #Intent;end"];
+  const { apps } = exported(names.map((name, at) => onGithub(`owner/app${at}`, [`org.example.app${at}`], { name })));
+  expect(apps.map((one) => one.name)).toEqual(names);
+});

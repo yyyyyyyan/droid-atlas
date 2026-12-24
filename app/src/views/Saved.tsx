@@ -2,10 +2,10 @@
  * Saved: the apps kept on this device, most recently saved first, with the
  * same list tools as everywhere else. A row names an app that is archived,
  * and the day of a release that the catalogs since Saved was last opened
- * brought (`savedMarks`).
+ * brought (`savedMarks`). The list can be handed to Obtainium as a file.
  */
 
-import { useMemo } from "preact/hooks";
+import { useMemo, useState } from "preact/hooks";
 import { savedMarks, type Chip } from "../catalog/facts.ts";
 import { plural } from "../lib/format.ts";
 import { EXPLORE } from "../router/route.ts";
@@ -13,6 +13,7 @@ import { useServices } from "../services.ts";
 import { AppList, nounsFor } from "../ui/AppList.tsx";
 import { Icon } from "../ui/Icon.tsx";
 import { RouteLink } from "../ui/Link.tsx";
+import { ObtainiumExport } from "../ui/ObtainiumExport.tsx";
 import { StoreNotice } from "../ui/StoreNotice.tsx";
 import { offerUndo } from "../ui/UndoBar.tsx";
 
@@ -21,6 +22,7 @@ export function Saved() {
   const { entries, missing, notes, savedAt } = saved.view.value;
   const since = visit.since.value;
   const nouns = nounsFor(entries);
+  const [exporting, setExporting] = useState(false);
   const marks = useMemo(() => {
     const byId = new Map<string, Chip[]>();
     for (const entry of entries) {
@@ -37,9 +39,16 @@ export function Saved() {
           <h1>Saved</h1>
           {entries.length + missing.length > 0 && <p class="head-sub">{plural(entries.length + missing.length, nouns.noun, nouns.nounPlural)}</p>}
         </div>
+        {entries.length > 0 && (
+          <button type="button" class="btn" aria-expanded={exporting} onClick={() => setExporting(!exporting)}>
+            Export to Obtainium<Icon name={exporting ? "up" : "down"} size={18} />
+          </button>
+        )}
       </header>
 
       <StoreNotice store={saved.store} what="saved apps" fresh="an empty list" />
+
+      {exporting && entries.length > 0 && <ObtainiumExport nouns={nouns} />}
 
       {missing.length > 0 && (
         <section class="gone" aria-labelledby="gone-title">
