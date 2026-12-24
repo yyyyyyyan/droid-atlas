@@ -1,0 +1,54 @@
+/**
+ * The address in front of the hash. The route is in the hash
+ * (`router/route.ts`); this module only decides the path a server, a crawler
+ * or a chat app sees, and which hash a path without one stands for.
+ *
+ * Paths here are relative to the site's root, without a leading slash and
+ * percent-encoded as `URL.pathname` gives them.
+ */
+
+import { levelKey, parseHash, placeOf, sheetOf, type Route } from "./route.ts";
+
+/**
+ * The addresses that have a page of their own. A name ending in `/*` stands
+ * for one page per id. The page writer (`app/build/entry-pages.ts`) has one
+ * row for each, and the service worker and `_headers` follow this list.
+ */
+export const ENTRY_PATHS = ["app/*", "cat/*", "region/*"] as const;
+
+export type EntryPath = (typeof ENTRY_PATHS)[number];
+
+/** Whether a path is one an entry page can stand at, whatever its id. A trailing slash changes nothing. */
+export function isEntryPath(path: string): boolean {
+  return ENTRY_PATHS.some((entry) => new RegExp(`^${entry.replace("*", "[^/]+")}/?$`).test(path));
+}
+
+/** The hash a page load asks for: its own, or for an entry address without one, the route of the same name. */
+export function hashAt(path: string, hash: string): string {
+  return hash.length < 2 && isEntryPath(path) ? `#/${path.replace(/\/$/, "")}` : hash;
+}
+
+/** The address handed out for an app. */
+export function appPath(id: string): string {
+  return `app/${encodeURIComponent(id)}`;
+}
+
+/** The path shown in front of a hash: the app's own while its details are open, the site's root otherwise. */
+export function pathFor(hash: string, exists: (route: Route) => boolean): string {
+  const route = parseHash(hash);
+  const app = sheetOf(route);
+  return app !== null && exists(route) ? appPath(app) : "";
+}
+
+/** The page that stands for a route when the address is given to someone else: the app's, else the category's or region's, else the map. */
+export function canonicalPath(route: Route): string {
+  const app = sheetOf(route);
+  if (app !== null) return appPath(app);
+  return /^(category|region)$/.test(placeOf(route).kind) ? levelKey(route) : "";
+}
+
+/** The built page's links lead from the site's root; a page `path` deep needs them to climb first. */
+export function climb(html: string, path: string): string {
+  const up = "../".repeat(path.split("/").length - 1);
+  return up ? html.replaceAll('="./', `="${up}`) : html;
+}

@@ -29,6 +29,7 @@ import { actionsFor, hostOf, platformOf, readableUrl, safeWebUrl, shareUrl, type
 import { PRODUCT_NAME } from "../product.ts";
 import { categoryRoute, filterRoute, HOW_COUNTED, regionRoute } from "../router/route.ts";
 import { announce, useServices } from "../services.ts";
+import { SITE_ROOT } from "../site.ts";
 import { AppIcon } from "./AppIcon.tsx";
 import { CopyButton, copyText } from "./Copy.tsx";
 import { Icon, type IconName } from "./Icon.tsx";
@@ -375,7 +376,7 @@ function IconCredit({ entry }: { entry: Entry }) {
 }
 
 function ShareRow({ entry }: { entry: Entry }) {
-  const url = shareUrl(entry.app.id, window.location.href);
+  const url = shareUrl(entry.app.id, SITE_ROOT);
   const [label, setLabel] = useState("Copy link to this page");
   const copy = async (): Promise<void> => {
     const ok = await copyText(url);

@@ -9,11 +9,12 @@ import { useEffect, useState } from "preact/hooks";
 import { licenseTextPath } from "../catalog/credits.ts";
 import { licenseName } from "../lib/format.ts";
 import { useServices } from "../services.ts";
+import { SITE_ROOT } from "../site.ts";
 import { PageHead } from "../ui/LevelHead.tsx";
 
 /** The site's third-party notices, beside the page itself. */
 export function noticesUrl(): string {
-  return new URL("./third-party-licenses.txt", document.baseURI).href;
+  return `${SITE_ROOT}third-party-licenses.txt`;
 }
 
 type Loaded = { state: "loading" } | { state: "failed" } | { state: "ready"; text: string };

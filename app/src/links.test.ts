@@ -299,11 +299,9 @@ describe("what the schema adds", () => {
     expect(primaryAction(gallery, "android", true)).toBeNull();
   });
 
-  test("the share link is the share form of the route on the page's own origin and path", () => {
-    expect(shareUrl("org.fossify.gallery", "https://atlas.example/sub/?x=1#/region/media?app=org.fossify.gallery")).toBe(
-      "https://atlas.example/sub/#/app/org.fossify.gallery",
-    );
-    expect(shareUrl("a b/c", "http://127.0.0.1:4320/")).toBe("http://127.0.0.1:4320/#/app/a%20b%2Fc");
+  test("the share link is the app's own page under the site's origin and path, with nothing behind a #", () => {
+    expect(shareUrl("org.fossify.gallery", "https://atlas.example/sub/")).toBe("https://atlas.example/sub/app/org.fossify.gallery");
+    expect(shareUrl("a b/c", "http://127.0.0.1:4320/")).toBe("http://127.0.0.1:4320/app/a%20b%2Fc");
   });
 });
 

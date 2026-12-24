@@ -265,9 +265,14 @@ describe("how a request is answered", () => {
   const kind = (url: string, mode = "cors", method = "GET") => classifyRequest({ url, mode, method }, SCOPE, SHELL);
 
   test("a page load of the app's own address is the shell, whatever the query or fragment", () => {
-    expect(kind(SCOPE, "navigate")).toEqual({ kind: "navigate" });
-    expect(kind(`${SCOPE}?source=pwa&utm=x`, "navigate")).toEqual({ kind: "navigate" });
-    expect(kind(`${SCOPE}index.html?catalog=fixture#/region/media`, "navigate")).toEqual({ kind: "navigate" });
+    expect(kind(SCOPE, "navigate")).toEqual({ kind: "navigate", path: "" });
+    expect(kind(`${SCOPE}?source=pwa&utm=x`, "navigate")).toEqual({ kind: "navigate", path: "" });
+    expect(kind(`${SCOPE}index.html?catalog=fixture#/region/media`, "navigate")).toEqual({ kind: "navigate", path: "index.html" });
+    for (const path of ["app/org.fdroid.fdroid", "app/org.fdroid.fdroid/", "cat/browsers", "region/media"]) {
+      expect(kind(`${SCOPE}${path}?utm=x`, "navigate")).toEqual({ kind: "navigate", path });
+      expect(kind(`${SCOPE}${path}`, "cors")).toEqual({ kind: "pass" });
+      expect(isAppAddress(`${SCOPE}${path}#/`, SCOPE)).toBe(true);
+    }
   });
 
   test("a page load of any other path in scope is never answered with the shell", () => {

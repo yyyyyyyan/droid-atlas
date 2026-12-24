@@ -13,7 +13,7 @@
  *   an older shell is not disturbed: its shell's and its catalog's files stay
  *   stored until a page launches with no other window open, and are purged
  *   then.
- * - Fetch: page loads get the shell whatever the query (rule 8); a build's
+ * - Fetch: page loads, entry addresses included, get the shell whatever the query (rule 8); a build's
  *   files and icons are immutable and answered from the cache once seen,
  *   and kept only when their bytes verify (rule 5); `version.json` is never answered from a cache (rule 1).
  *
@@ -37,6 +37,7 @@ import {
   TAKEOVER_QUESTION,
   VIEWED_CACHE,
 } from "../offline/decide.ts";
+import { climb } from "../router/address.ts";
 import { ensureCatalog, noteWindow, openWindows, purge, readPointers, SUPPORTED_SCHEMA, type OfflineEnv } from "../offline/store.ts";
 
 declare const self: ServiceWorkerGlobalScope;
@@ -183,6 +184,12 @@ async function shellFile(request: Request, file: string): Promise<Response> {
   return cached ?? fetch(request);
 }
 
+/** The stored page, for whatever address of the app is loaded: its links are written for the root, and an entry address is deeper. */
+async function shellDocument(request: Request, path: string): Promise<Response> {
+  const response = await shellFile(request, DOCUMENT);
+  return path.includes("/") && response.url === "" ? new Response(climb(await response.text(), path), { headers: response.headers }) : response;
+}
+
 /** A file of another version's shell, for a window still open on it: from wherever it is stored, else the network. Built assets are named by their content, so a stored one is always right. */
 async function otherShellFile(request: Request): Promise<Response> {
   return (await caches.match(request.url.split(/[?#]/)[0] ?? request.url)) ?? fetch(request);
@@ -249,7 +256,7 @@ self.addEventListener("fetch", (event) => {
   const kind = classifyRequest({ method: request.method, mode: request.mode, url: request.url }, scope, SHELL_FILES);
   switch (kind.kind) {
     case "navigate":
-      event.respondWith(shellFile(request, DOCUMENT));
+      event.respondWith(shellDocument(request, kind.path));
       /* Which shell this document gets is known here and nowhere else: the page cannot tell one shell from another that has the same script. */
       if (event.resultingClientId) event.waitUntil(noteWindow(env, event.resultingClientId, { shell: __SHELL_VERSION__ }, Date.now()).catch(() => undefined));
       break;

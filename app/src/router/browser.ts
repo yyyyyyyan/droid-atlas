@@ -3,7 +3,9 @@
 import type { Vocabulary } from "../catalog/filters.ts";
 import { formerCategory } from "../catalog/former.ts";
 import type { Model } from "../catalog/model.ts";
-import type { LoadType, PlaceResolver, RouterEnv, ScrollMemo } from "./router.ts";
+import { SITE_ROOT } from "../site.ts";
+import { hashAt, pathFor } from "./address.ts";
+import type { HistoryLike, LoadType, PlaceResolver, RouterEnv, ScrollMemo } from "./router.ts";
 import { categoryRoute, placeOf, regionRoute, sheetOf, withParams, type Route } from "./route.ts";
 
 /** How the router's questions about places are answered from the catalog. */
@@ -96,10 +98,29 @@ function safeStorage(read: () => Storage): Pick<Storage, "getItem" | "setItem"> 
   }
 }
 
+/** The hash of the page's address; an entry address without one stands for its own route. */
+export function currentHash(): string {
+  return hashAt(window.location.href.slice(SITE_ROOT.length).split(/[?#]/)[0] ?? "", window.location.hash);
+}
+
+/** The browser's history, with the path in front of each hash the router writes. */
+function addressedHistory(places: PlaceResolver): HistoryLike {
+  const { history, location } = window;
+  const at = (hash: string): string => SITE_ROOT + pathFor(hash, places.exists) + location.search + hash;
+  return {
+    get state() { return history.state as unknown; },
+    get scrollRestoration() { return history.scrollRestoration; },
+    set scrollRestoration(mode) { history.scrollRestoration = mode; },
+    pushState: (state, unused, hash) => history.pushState(state, unused, at(hash)),
+    replaceState: (state, unused, hash) => history.replaceState(state, unused, at(hash)),
+    go: (delta) => history.go(delta),
+  };
+}
+
 export function browserEnv(places: PlaceResolver, capture: () => ScrollMemo | null, resume: boolean): RouterEnv {
   return {
-    history: window.history,
-    getHash: () => window.location.hash,
+    history: addressedHistory(places),
+    getHash: currentHash,
     session: safeStorage(() => window.sessionStorage),
     local: safeStorage(() => window.localStorage),
     now: () => Date.now(),

@@ -11,6 +11,7 @@
  */
 
 import type { CatalogVersion } from "../catalog/schema.ts";
+import { isEntryPath } from "../router/address.ts";
 
 export const CACHE_PREFIX = "droid-atlas:";
 /** Holds two entries: the build to render at the next launch, and the one before it. */
@@ -148,9 +149,9 @@ export function mayPurge(facts: PurgeFacts): boolean {
   return facts.windowsHoldingFiles === 0 && !facts.newerWorkerPending && facts.runsThisShell && facts.showsCurrentBuild;
 }
 
-/** The paths, relative to the scope, at which the app itself is served. */
+/** The paths, relative to the scope, at which the app itself is served: the root and every entry address. */
 function isAppPath(path: string): boolean {
-  return path === "" || path === "index.html";
+  return path === "" || path === "index.html" || isEntryPath(path);
 }
 
 /**
@@ -169,8 +170,8 @@ export function isAppAddress(address: string, scope: string): boolean {
 }
 
 export type RequestKind =
-  /** A page load inside the scope: answered with the shell's `index.html`, whatever the query. */
-  | { kind: "navigate" }
+  /** A page load of the app, at the root or at an entry address (`path`): answered with the shell's `index.html`, whatever the query. */
+  | { kind: "navigate"; path: string }
   /** A file of the shell this worker was built with. */
   | { kind: "shell"; file: string }
   /** A built asset this worker's shell does not have: a window still open on another version's shell is asking for one of its own files. */
@@ -203,12 +204,12 @@ export function classifyRequest(request: RequestFacts, scope: string, shellFiles
   if (url.origin !== base.origin || !url.pathname.startsWith(base.pathname)) return { kind: "pass" };
   const path = url.pathname.slice(base.pathname.length);
   /*
-   * Only the app's own address is answered with the app. Every other path in
+   * Only the app's own addresses are answered with the app. Every other path in
    * scope is a file (a license text, a data file) or nothing at all, and a
    * navigation to it gets that file or the host's own answer, never the app
    * under the file's address.
    */
-  if (request.mode === "navigate" && isAppPath(path)) return { kind: "navigate" };
+  if (request.mode === "navigate" && isAppPath(path)) return { kind: "navigate", path };
   if (shellFiles.includes(path)) return { kind: "shell", file: path };
   if (/^assets\/[A-Za-z0-9._-]+$/.test(path)) return { kind: "other-shell" };
   const build = /^data\/c\/([0-9a-f]{8,128})\/./.exec(path);

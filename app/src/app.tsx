@@ -9,6 +9,8 @@ import { useEffect, useLayoutEffect, useRef } from "preact/hooks";
 import { buildHash, destinationOf, destinationRoot, levelKey, placeOf, sheetOf, type Destination, type Route } from "./router/route.ts";
 import { nameInId } from "./lib/format.ts";
 import { PRODUCT_NAME } from "./product.ts";
+import { canonicalPath } from "./router/address.ts";
+import { SITE_ROOT } from "./site.ts";
 import { announce, announcement, isWide, prefersReducedMotion, useServices, type Services } from "./services.ts";
 import { Icon, Mark, type IconName } from "./ui/Icon.tsx";
 import { asksForKeyboardHelp, KeyboardHelp, openKeyboardHelp } from "./ui/KeyboardHelp.tsx";
@@ -158,6 +160,8 @@ export function App() {
     const app = sheetOf(nav.route);
     const appName = app ? model.resolve(app)?.app.name ?? null : null;
     document.title = [appName, resolved.title, PRODUCT_NAME].filter(Boolean).join(" · ");
+    /* A browser's own Share hands out the canonical address, so it follows the place on screen. */
+    document.querySelector("link[rel=canonical]")?.setAttribute("href", SITE_ROOT + canonicalPath(nav.route));
   }, [nav.seq]);
 
   /* "/" goes to the search field from anywhere and "?" shows the keyboard shortcuts, unless something is being typed or a dialog is open. */

@@ -17,10 +17,11 @@ import { QUIET_MS, quietLimited } from "./lib/quiet.ts";
 import { afterLaunch, launchedFromNetwork, prepareLaunch, storedFetch, takeOverIfWaiting } from "./offline/client.ts";
 import { watchInstall } from "./state/install.ts";
 import { PRODUCT_NAME } from "./product.ts";
-import { browserEnv, catalogPlaces } from "./router/browser.ts";
+import { browserEnv, catalogPlaces, currentHash } from "./router/browser.ts";
 import { Router, type Navigation } from "./router/router.ts";
 import { destinationOf, parseHash, placeOf, type Place } from "./router/route.ts";
 import { ServicesContext, type Services } from "./services.ts";
+import { SITE_ROOT } from "./site.ts";
 import { createPinsStore } from "./state/pins.ts";
 import { createSaved, createSavedStore } from "./state/saved.ts";
 import { applySettings, createSettingsStore } from "./state/settings.ts";
@@ -30,6 +31,8 @@ import { Mark } from "./ui/Icon.tsx";
 import { whenIdle } from "./ui/idle.ts";
 import { captureScroll } from "./ui/scroll.ts";
 import "./styles/index.css";
+
+const DATA_ROOT = `${SITE_ROOT}data/`;
 
 const settings = createSettingsStore();
 const pins = createPinsStore();
@@ -41,6 +44,13 @@ applySettings(settings);
 listenForStorageChanges();
 watchInstall();
 
+/**
+ * The readable text an entry page is served with (`build/entry-pages.ts`).
+ * It stays on screen until the app has something to draw in its place. There is
+ * none when the hash asks for another place than the text is about (`theme.js`).
+ */
+const entry = document.getElementById("entry");
+
 function versionFile(): string {
   if (!import.meta.env.DEV) return "version.json";
   const requested = new URLSearchParams(window.location.search).get("catalog") ?? "";
@@ -48,7 +58,7 @@ function versionFile(): string {
 }
 
 async function start(): Promise<Services> {
-  const dataRoot = new URL("./data/", document.baseURI).href;
+  const dataRoot = DATA_ROOT;
   const fetcher = quietLimited((url, init) => fetch(url, init), QUIET_MS);
   const stored = await prepareLaunch(dataRoot);
   let build = stored ? await loadCatalog(dataRoot, versionFile(), storedFetch(dataRoot, stored) ?? fetcher, sha256, stored).catch(() => null) : null;
@@ -154,7 +164,7 @@ function Boot() {
     if (shown === null) return;
     /* The frame after the first commit is the first one that can show the list; the mark is what the paint budget is measured against. */
     requestAnimationFrame(() => requestAnimationFrame(() => performance.mark("atlas:first-view")));
-    afterLaunch(new URL("./data/", document.baseURI).href, shown);
+    afterLaunch(DATA_ROOT, shown);
   }, [shown]);
   /* The owner and license index is built while the page is idle after the first view, so neither that view nor the first app opened waits for it; whatever needs it sooner builds it then. */
   useEffect(() => {
@@ -173,6 +183,13 @@ function Boot() {
     };
   }, [model]);
 
+  if (state.phase !== "loading" && entry?.isConnected) {
+    entry.remove();
+    /* The sheet takes the text's place where it stands, instead of rising into it. */
+    const { classList } = document.documentElement;
+    classList.add("from-entry");
+    setTimeout(() => classList.remove("from-entry"), 400);
+  }
   if (state.phase === "ready") {
     return <ServicesContext.Provider value={state.services}><App /></ServicesContext.Provider>;
   }
@@ -183,8 +200,16 @@ function Boot() {
      * name where Explore draws it, over the map in outline; for any other page,
      * "Loading…" after a moment where its title will stand.
      */
-    const route = parseHash(window.location.hash);
+    const route = parseHash(currentHash());
     const column = frameColumn(placeOf(route));
+    if (entry) {
+      return (
+        <>
+          <NavBar current={destinationOf(route)} />
+          <div role="status" aria-label="Loading" />
+        </>
+      );
+    }
     return (
       <>
         <NavBar current={destinationOf(route)} />
