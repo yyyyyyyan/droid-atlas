@@ -543,7 +543,7 @@ Hash routes, so the app runs from any static host and any sub-path.
 | `#/region/<id>` | A region: its categories and apps |
 | `#/cat/<id>` | One category |
 | `#/lens/<id>` | Apps sharing one verified fact |
-| `#/all` | Every app, by name, reached from the count on Explore; the guides and sites are links and are not in it |
+| `#/all` | Every app, by name, reached from the count on Explore and from "Find by what it does", which opens its choices on arrival; the guides and sites are links and are not in it |
 | `#/search?q=&f=&sort=` | Combinable filters, pins |
 | `#/saved` | Saved apps |
 | `#/about`, `#/about/<page>` | About; sources and licenses, icon credits, data health, third-party notices |
@@ -573,6 +573,32 @@ in full first, then the larger; none for fewer than three letters, for a
 category that holds nothing, or for a word that only occurs in apps' names
 and summaries (`categoriesNamed` in `catalog/filters.ts`). The rows are a
 `nav` of their own, not part of the list, and are not counted with the apps.
+
+#### What an app should do
+
+Every ability (§ Abilities) is a filter token like any other: `f=photo`
+combines with every filter, the search and the sort, and is pinned, shared and
+restored with them. A build without the packages part has none of them, and
+`no-internet` is then the filter it was before.
+
+An app list opens with the question that leads to the choices, "What should
+the app do?", or, once one is in force, with the sentence they make
+(`sentenceFor` in `catalog/abilities.ts`): the count, a region or category and
+a search text where they are in force, and a phrase for each ability. Each
+phrase is the control that takes its choice away. Other filters stay chips,
+and so do more than three places. While a query is typed on a phone the
+sentence gives way to chips, so that the results stay under the field.
+
+The choices are the first groups of the filter panel, by place on the phone,
+with the panel's own counts. The sentence stands over them. On a wide screen
+the panel stands at the side of the window over a page left bright, so the
+list is seen to change beside it.
+
+One line above the rows says whose word the answers are and how many apps have
+none (`abilityNote`; `COPY.md`). A row says on its last line what the package
+declares behind each ability in force, and of which version. An app's details
+list what the version read can do, with the version, the source and the day
+once, and each line leads to its list.
 
 #### Facts that lead to lists
 
