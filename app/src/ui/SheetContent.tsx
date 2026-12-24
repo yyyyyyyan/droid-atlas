@@ -18,7 +18,7 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { iconOwner, iconSourceWords } from "../catalog/credits.ts";
-import { detailsSource, factLinkName, factsFor, hasStatistics, licenseLinks, ownerOthers, pricingLabel, privilegeWarning, statisticsFor, termChips, valueLink, type Fact, type FactLink, type Statistics } from "../catalog/facts.ts";
+import { abilitiesFor, detailsSource, factLinkName, factsFor, hasStatistics, licenseLinks, ownerOthers, pricingLabel, privilegeWarning, statisticsFor, termChips, valueLink, type Fact, type FactLink, type Statistics } from "../catalog/facts.ts";
 import type { DetailsRead, IconRecord } from "../catalog/load.ts";
 import { originName, type Entry } from "../catalog/model.ts";
 import type { Listing, ListingTag } from "../catalog/schema.ts";
@@ -176,11 +176,31 @@ function StatisticsBlock({ statistics, now }: { statistics: Statistics; now: num
   );
 }
 
+/** What the version of the package that was read can do, each with the list of the apps that can too. */
+function AbilitiesBlock({ entry }: { entry: Entry }) {
+  const { model } = useServices();
+  const abilities = abilitiesFor(model, entry);
+  const read = entry.can?.read;
+  const day = parseTime(read?.on);
+  if (!read || abilities.length === 0) return null;
+  return (
+    <section class="sheet-section" aria-labelledby="sheet-can">
+      <h3 class="overline" id="sheet-can">What it can do</h3>
+      <ul class="can">
+        {abilities.map(({ link, detail }) => (
+          <li key={link.key}><ListLink link={link} />{detail && <span class="fact-detail">{detail}</span>}</li>
+        ))}
+      </ul>
+      <p class="credit">{["Read from its package", read.version, read.from === "fdroid" ? "F-Droid" : "GitHub", day !== null && formatDate(day)].filter(Boolean).join(" · ")}</p>
+    </section>
+  );
+}
+
 /** A link to a list of entries, named by its words and the size of the list. */
 function ListLink({ link, words = link.label }: { link: FactLink; words?: string }) {
   return (
     <RouteLink route={filterRoute(link.key)} class="fact-link" aria-label={factLinkName(link, words)}>
-      {words}<span class="fact-n">{link.count.toLocaleString("en")}</span>
+      {words}{" "}<span class="fact-n">{link.count.toLocaleString("en")}</span>
     </RouteLink>
   );
 }
@@ -565,6 +585,8 @@ export function SheetContent({ entry }: { entry: Entry }) {
       <NoteEditor entry={entry} />
 
       <ActionGroups entry={entry} actions={actions} />
+
+      <AbilitiesBlock entry={entry} />
 
       {hasStatistics(statistics) && <StatisticsBlock statistics={statistics} now={model.now} />}
 

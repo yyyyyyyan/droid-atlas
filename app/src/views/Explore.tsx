@@ -22,6 +22,7 @@ import { Icon, Mark } from "../ui/Icon.tsx";
 import { LensGlyph } from "../ui/LevelHead.tsx";
 import { RouteLink } from "../ui/Link.tsx";
 import { Mosaic } from "../ui/Mosaic.tsx";
+import { openFiltersOnArrival } from "../ui/AppList.tsx";
 import { resultSet } from "../ui/results.ts";
 import { Row } from "../ui/Row.tsx";
 
@@ -87,6 +88,12 @@ export function Explore() {
         {lenses.length > 0 && (
           <section class="home-section home-lenses" aria-labelledby="lenses-title">
             <h2 class="overline" id="lenses-title">Quick filters</h2>
+            {model.abilities && (
+              <RouteLink route={ALL_APPS} class="guides-line find-line" onFollow={openFiltersOnArrival}>
+                <span class="guides-name">Find by what it does</span>
+                <Icon name="next" size={18} />
+              </RouteLink>
+            )}
             <div class="lenses fade-x">
               {[lenses.slice(0, split), lenses.slice(split)].map((group, row) => (
                 <ul class="lens-row" key={row}>

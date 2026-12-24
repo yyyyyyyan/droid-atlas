@@ -100,6 +100,8 @@ interface RowProps {
   sort?: SortId;
   /** Replaces the category name on a mixed row's last line. */
   meta?: string;
+  /** What the app's package declares, while a filter asks for it: said on the last line, in either density. */
+  proof?: string;
   /** Chips the page names on this row before any other, whatever room they take (Saved's marks). */
   marks?: readonly Chip[];
   /** Follows the category on the last line, after a separator, when there is room for all of it (Explore says when each new entry arrived). */
@@ -179,12 +181,12 @@ function MatchLine({ match, words }: { match: MatchReason; words: readonly strin
   );
 }
 
-function AppRow({ entry, index, total, density, mixed, hidden, selected, sort, meta, marks, when, search, words }: RowProps) {
+function AppRow({ entry, index, total, density, mixed, hidden, selected, sort, meta, proof, marks, when, search, words }: RowProps) {
   const { model } = useServices();
   const { app } = entry;
   const compact = density === "compact";
   const summary = app.summary?.value ?? rowFallback(entry);
-  const place = meta ?? (mixed && entry.category ? entry.category.name : null);
+  const place = proof ?? meta ?? (mixed && entry.category ? entry.category.name : null);
   const line = rowLine(listWidth.value, isWide.value);
   const chips = compact
     ? compactTags(model, entry, hidden, 3, line + COMPACT_EXTRA, marks)
@@ -195,12 +197,12 @@ function AppRow({ entry, index, total, density, mixed, hidden, selected, sort, m
   const between = longName ? 1 : 2;
   const matchLine = useMemo(
     () => (search && !compact
-      ? matchReason(entry, search, model, summaryShown(app.summary?.value ?? "", line, between), mixed && !meta)
+      ? matchReason(entry, search, model, summaryShown(app.summary?.value ?? "", line, between), mixed && !meta && !proof)
       : null),
-    [model, entry, search, compact, line, between, mixed, meta],
+    [model, entry, search, compact, line, between, mixed, meta, proof],
   );
   const summaryLines = compact ? 1 : between - (matchLine ? 1 : 0);
-  const summaryText = summary && summaryLines > 0
+  const summaryText = compact && proof ? <span class="row-sum">{proof}</span> : summary && summaryLines > 0
     ? <span class={app.summary ? "row-sum" : "row-sum is-address"} dir="auto"><Marked text={summary} words={app.summary ? words : undefined} /></span>
     : null;
   return (
@@ -234,7 +236,7 @@ function AppRow({ entry, index, total, density, mixed, hidden, selected, sort, m
                   <span class="dot" />
                   {when
                     ? <span class="row-meta-text has-when"><span class="row-meta-name">{place}</span><span class="row-meta-when"> · {when}</span></span>
-                    : <span class="row-meta-text"><Marked text={place} words={meta ? undefined : words} /></span>}
+                    : <span class="row-meta-text"><Marked text={place} words={proof || meta ? undefined : words} /></span>}
                 </span>
               )}
               {chips.length > 0 && <span class="row-chips">{chips.map((chip) => <FactChip key={chip.key} chip={chip} />)}</span>}

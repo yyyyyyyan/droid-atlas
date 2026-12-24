@@ -30,6 +30,53 @@
 .bar-div { flex: none; width: 1px; height: 20px; margin: 0 3px; background: var(--surface-3); }
 .bar-row .tchip { --pill-h: 34px; padding: 0 12px; font-size: 13px; }
 
+/*
+ * What a list opens with: the question that leads to the choices, or the
+ * sentence they make. Each choice in it is a box 44 px tall, so the lines
+ * stand that far apart; a phrase longer than its line wraps inside its box.
+ */
+.say {
+  margin: 0;
+  padding: 2px var(--gutter) 0;
+  font: 700 21px/44px var(--font-display);
+  font-stretch: 92%;
+  text-wrap: pretty;
+}
+.say-ask {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  min-height: 48px;
+  border: 0;
+  background: none;
+  line-height: 1.15;
+  text-align: left;
+  cursor: pointer;
+}
+.say-ask .icon { flex: none; color: var(--text-3); }
+.say-part {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--p-text);
+  font: inherit;
+  line-height: 1.15;
+  text-align: left;
+  vertical-align: baseline;
+  cursor: pointer;
+}
+.say-part > span:first-child { text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 4px; }
+.say-part .icon { flex: none; margin-left: 4px; color: var(--text-3); }
+.say-more { position: relative; display: inline-grid; place-items: center; width: 44px; height: 44px; margin-left: -6px; padding: 0; border: 0; background: none; color: var(--text-2); vertical-align: middle; cursor: pointer; }
+.say-ask:focus-visible, .say-part:focus-visible, .say-more:focus-visible { outline-offset: -3px; border-radius: 12px; }
+.say.is-text { flex: none; max-height: 30%; padding-block: 10px; border-bottom: 1px solid var(--line); overflow-y: auto; font-size: 18px; line-height: 23px; }
+.say.is-text b { font-weight: inherit; color: var(--p-text, inherit); }
+
 /* On a phone the level's header already states the total, so the tools row starts with the tools. */
 @media (max-width: 1023.98px) {
   .bar-count.is-total {
@@ -465,7 +512,12 @@
   .row-save { width: 52px; padding: 0; border-radius: 0 16px 16px 0; }
   .pins-list { padding-right: var(--gutter); overflow: visible; }
 
-  .panel { width: min(720px, calc(100vw - 96px)); height: min(680px, calc(100dvh - 96px)); }
+  /* The choices stand at the side, over a page left bright, so the list is seen to change as they are made. */
+  .bsheet.panel:not(.is-short) { inset: 0 0 0 auto; width: var(--panel-w); height: 100dvh; max-height: none; margin: 0; border-radius: 28px 0 0 28px; }
+  .panel:not(.is-short)::backdrop { background: rgb(0 0 0 / 0.2); }
+  .say { font-size: 26px; }
+  .say-ask { min-height: 44px; padding-top: 0; font-size: 22px; }
+  .say-ask + .bar .bar-row { min-height: 0; padding-block: 0 3px; }
   .panel.is-short { width: min(520px, calc(100vw - 96px)); height: fit-content; }
 }
 

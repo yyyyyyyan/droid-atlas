@@ -26,13 +26,16 @@ interface RouteLinkProps extends LinkAttributes {
   route: Route;
   /** "replace" for a sibling of the current view, which takes its place instead of stacking on it. */
   mode?: "push" | "replace";
+  /** Runs just before the router follows the link in this window. */
+  onFollow?(): void;
 }
 
-export function RouteLink({ route, mode = "push", children, ...attributes }: RouteLinkProps) {
+export function RouteLink({ route, mode = "push", onFollow, children, ...attributes }: RouteLinkProps) {
   const { router } = useServices();
   const onClick = (event: MouseEvent): void => {
     if (!isPlainClick(event)) return;
     event.preventDefault();
+    onFollow?.();
     if (mode === "replace") router.replace(route);
     else router.push(route);
   };
