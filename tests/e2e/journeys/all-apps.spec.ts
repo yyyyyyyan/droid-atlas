@@ -1,19 +1,23 @@
 /**
  * The full list: Explore's count of apps leads to every app the catalog
  * holds, by name, with nothing narrowing it. The page is a level like any
- * other: Back returns to Explore, and its address opens it again. Any number
- * of regions can be chosen on it, and each stays in reach.
+ * other: Back returns to Explore, and its address opens it again, a reload at
+ * the same place in the list. Any number of regions can be chosen on it, and
+ * each stays in reach.
  */
 
 import { expect, test } from "../lib/fixtures.ts";
 import { isLink } from "../lib/catalog.ts";
 import { build } from "../lib/pick.ts";
-import { appRows, back, countStatus, currentSort, hashOf, launch, parseCount, ready, resultList, sheet, snapshot, sortButton } from "../lib/app.ts";
+import { appRows, back, countStatus, currentSort, firstVisibleRowId, hashOf, launch, parseCount, ready, renderedRowIds, resultList, sheet, snapshot, sortButton } from "../lib/app.ts";
 
 const APPS = build.apps.filter((app) => !isLink(app));
 const TOTAL = `${APPS.length.toLocaleString("en")} ${APPS.length === 1 ? "app" : "apps"}`;
+const names = new Intl.Collator("en", { sensitivity: "base", numeric: true });
+/** The ids of every app in the order of their names, sorted here from the catalog's own order. */
+const BY_NAME = [...APPS].sort((a, b) => names.compare(a.name, b.name) || names.compare(a.id, b.id)).map((app) => app.id);
 
-test("from Explore, by keyboard: every app is listed with nothing narrowing it, a reload keeps it, and Back returns", async ({ page }) => {
+test("from Explore, by keyboard: every app is listed by name with nothing narrowing it, a reload returns to the same place, and Back to Explore", async ({ page }) => {
   await launch(page, "#/");
   const root = await snapshot(page);
   const door = page.getByRole("main").getByRole("link", { name: `All ${TOTAL}`, exact: true });
@@ -33,14 +37,23 @@ test("from Explore, by keyboard: every app is listed with nothing narrowing it, 
   /* End reaches the last app, and the set size a screen reader is given is the catalog's. */
   const rows = resultList(page).getByRole("listitem");
   await expect(rows.first()).toHaveAttribute("aria-setsize", String(APPS.length));
+  const top = await renderedRowIds(page);
+  expect(top, "the rows from the first on are in the order of the names").toEqual(BY_NAME.slice(0, top.length));
   await rows.first().getByRole("link").first().focus();
   await page.keyboard.press("End");
-  await expect(resultList(page).locator(`[aria-posinset="${APPS.length}"] .row-link`)).toBeFocused();
+  const last = resultList(page).locator(`[aria-posinset="${APPS.length}"]`);
+  await expect(last).toHaveAttribute("data-row", BY_NAME.at(-1) ?? "");
+  await expect(last.locator(".row-link")).toBeFocused();
 
+  await page.waitForTimeout(1300);
+  const place = { row: await firstVisibleRowId(page), y: (await snapshot(page)).scrollY };
+  expect(place.row, "End left the top of the list").not.toBe(BY_NAME[0]);
   await page.reload();
   await ready(page);
   await expect(heading).toBeVisible();
   await expect(countStatus(page)).toHaveText(TOTAL);
+  await expect.poll(() => firstVisibleRowId(page), "the first row in view after the reload").toBe(place.row);
+  expect(Math.abs((await snapshot(page)).scrollY - place.y), "px between the two places").toBeLessThanOrEqual(2);
 
   await back(page);
   expect(hashOf(page)).toBe("#/");
