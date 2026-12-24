@@ -34,6 +34,7 @@
  *   repository slug, diacritics folded.
  * `Catalog.sources`, `sourceCategories` and `enrichment` are gathered from the parts.
  */
+import type { AbilityId, AbilityProof } from "./abilities.ts";
 import type {
   App,
   Category,
@@ -194,7 +195,39 @@ export interface AndroidPermissionsPart {
   permissions: Record<string, AndroidPermission>;
 }
 
-export type PartRole = "atlas" | "source" | "index" | "github" | "android" | "icons" | "details" | "upstream";
+/** The reading an app's answers follow from: the version, whose file it was, and the day it was read. */
+export interface PackageRead extends AbilityProof {
+  /** The version name the package states; null when it states none that can be read. */
+  version: string | null;
+  from: "fdroid" | "github";
+  /** ISO date of the reading. */
+  on: string;
+  /** Distinct permission names the package asks for, for an app no index lists; absent when they were not read. */
+  permissions?: number;
+}
+
+/** What is known of one app's abilities. Every ability in neither list is answered "no". */
+export interface AppAbilities {
+  yes: AbilityId[];
+  unknown: AbilityId[];
+  /** Absent when no package of the app has been read; `yes` then holds only what an index's permission list answers. */
+  read?: PackageRead;
+}
+
+/**
+ * What the apps' packages declare (`abilities.ts`), read by Droid Atlas from
+ * the packages themselves. The permission abilities of an app F-Droid or
+ * IzzyOnDroid lists follow the permissions those indexes state instead. An app
+ * with neither a reading nor an index entry is absent: nothing is known.
+ */
+export interface PackagesPart {
+  header: PartHeader;
+  /** The Android release "never asks for" is answered for. */
+  apiLevel: number;
+  apps: Record<string, AppAbilities>;
+}
+
+export type PartRole = "atlas" | "source" | "index" | "github" | "android" | "packages" | "icons" | "details" | "upstream";
 
 export interface ManifestFile {
   /** Path relative to the directory holding the manifest. */
@@ -209,7 +242,7 @@ export interface ManifestFile {
   attribution: string;
 }
 
-/** Lists every file of one build. The app loads the atlas, source, index, github and android parts at start; the rest on demand. */
+/** Lists every file of one build. The app loads the atlas, source, index, github, android and packages parts at start; the rest on demand. */
 export interface Manifest {
   schema: typeof CATALOG_SCHEMA_VERSION;
   generatedAt: string;
