@@ -91,7 +91,7 @@ function Keys() {
 
 /** A keyboard's last row, around its space bar. */
 function LastKeys({ children }: { children: ComponentChildren }) {
-  return <span class="ph-bottom"><i aria-hidden="true">?123</i>{children}<i aria-hidden="true"><Icon name="enter" size={18} /></i></span>;
+  return <span class="ph-bottom"><i aria-hidden="true">?123</i><i class="ph-dot" aria-hidden="true">,</i>{children}<i class="ph-dot" aria-hidden="true">.</i><i aria-hidden="true"><Icon name="enter" size={18} /></i></span>;
 }
 
 /** The phone's own clock and signs, at its top edge. */
@@ -128,7 +128,7 @@ const CLOSED: Readonly<Record<PlaceId, (drawn: Drawn) => ComponentChildren>> = {
       <span class={`ph-widget${place.on.length > 0 ? " is-on" : ""}`}>
         {place.on.length > 0
           ? <Chosen ids={place.on} />
-          : <svg viewBox="0 0 100 100"><path d="M50 14v9M50 77v9M14 50h9M77 50h9" /><path class="ph-hands" d="M50 50L31 45M50 50v18" /></svg>}
+          : <svg viewBox="0 0 100 100"><path d="M50 14v9M50 77v9M14 50h9M77 50h9" /><path class="ph-hands" d="M50 50L35 46M50 50v21" /></svg>}
       </span>
       <span class="ph-four"><Icons apps={place.apps} count={4} /></span>
     </>
@@ -161,7 +161,7 @@ const CLOSED: Readonly<Record<PlaceId, (drawn: Drawn) => ComponentChildren>> = {
       <span class="ph-tv"><span class="ph-glass">{drawn.place.on.includes("tv") ? <Chosen ids={["tv"]} /> : <Icons apps={drawn.with("tv")} count={3} size={32} />}</span></span>
       <span class="ph-car">
         <span class="ph-glass">{drawn.place.on.includes("car") ? <Chosen ids={["car"]} /> : <Icons apps={drawn.with("car")} count={3} size={32} />}</span>
-        <svg viewBox="0 0 200 106"><path d="M0 32h200" /><path d="M6 53a50 50 0 1 0 100 0a50 50 0 1 0 -100 0zM8 46h25l9-10h28l9 10h25M42 36v22l14 9 14-9V36M56 67v36" /></svg>
+        <svg viewBox="0 0 200 106"><path d="M0 32h200" /><path d="M6 53a50 50 0 1 0 100 0a50 50 0 1 0 -100 0zM41 53a15 15 0 1 0 30 0a15 15 0 1 0 -30 0zM7 50h34M71 50h34M56 68v35" /></svg>
       </span>
     </>
   ),
@@ -310,7 +310,7 @@ const OPEN: Readonly<Record<PlaceId, (props: OpenProps) => ComponentChildren>> =
       {drawn.head}
       <div class="ph-tv"><div class="ph-glass"><Fill apps={drawn.with("tv")} columns={3} row={58} size={30} kind="banners" /></div></div>
       <Choice choice={choiceOf(drawn.place, "tv")} choose={drawn.choose} kind="row" />
-      <div class="ph-car"><div class="ph-glass"><Fill apps={drawn.with("car")} columns={4} row={78} size={44} kind="grid" /></div></div>
+      <div class="ph-car"><div class="ph-glass"><Fill apps={drawn.with("car")} columns={4} row={82} size={44} kind="grid is-round" /></div></div>
       <Choice choice={choiceOf(drawn.place, "car")} choose={drawn.choose} kind="row" />
     </>
   ),

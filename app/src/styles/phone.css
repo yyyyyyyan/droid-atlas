@@ -9,7 +9,7 @@
 .place-head:has(.head-switch) { position: relative; padding-right: 52px; }
 
 .stage {
-  --ph-h: min(calc(100svh - var(--nav-h) - var(--safe-b) - 106px), calc((100vw - 100px) * 2.12));
+  --ph-h: min(calc(100svh - var(--nav-h) - var(--safe-b) - 106px), calc((100vw - 116px) * 2.12));
   position: relative;
   display: flex;
   gap: 14px;
@@ -37,6 +37,8 @@
   --ph-edge: oklch(0.3 0.012 85);
   --ph-key: var(--bg);
 }
+/* Its volume and power buttons. */
+.stage::before { content: ""; position: absolute; top: 24%; left: calc(var(--ph-h) / 2.12); width: 3px; height: 10%; border-radius: 0 2px 2px 0; background: var(--ph-edge); box-shadow: 0 calc(var(--ph-h) * 0.13) 0 var(--ph-edge); }
 .ph-screen, .ph-beside { --dp: calc(100cqw / 412); }
 .ph-screen { display: grid; grid-template-rows: 186fr 78fr 168fr 150fr 114fr 190fr; height: 100%; }
 .ph-at { position: relative; min-width: 0; min-height: 0; }
@@ -64,7 +66,7 @@
 .ph-open .ph-status svg { width: 36px; }
 .ph-open .ph-lens { width: 14px; height: 14px; }
 /* Where a place can be pressed and holds nothing yet. */
-.ph-plus { position: absolute; right: calc(10 * var(--dp)); bottom: calc(10 * var(--dp)); display: grid; place-items: center; width: calc(28 * var(--dp)); height: calc(28 * var(--dp)); border-radius: 50%; background: var(--p-on); color: var(--p-container); pointer-events: none; }
+.ph-plus { position: absolute; right: calc(10 * var(--dp)); bottom: calc(10 * var(--dp)); display: grid; place-items: center; width: calc(25 * var(--dp)); height: calc(25 * var(--dp)); border-radius: 50%; background: var(--p-accent); color: var(--p-on-accent); pointer-events: none; }
 .ph-plus .icon { width: 70%; height: 70%; stroke-width: 3; }
 .is-permissions > .ph-plus { right: calc(40 * var(--dp)); }
 .is-share-sheet > .ph-plus { top: calc(9 * var(--dp)); right: calc(18 * var(--dp)); }
@@ -123,7 +125,9 @@
 .ph-bottom { display: flex; justify-content: center; gap: calc(6 * var(--dp)); margin-top: calc(6 * var(--dp)); }
 .ph-bottom i { border-radius: calc(18 * var(--dp)); }
 .ph-board .ph-bottom i { flex: none; height: 44px; width: 38px; border-radius: 19px; font-size: 11px; }
-.ph-space { display: grid; place-items: center; width: calc(260 * var(--dp)); height: calc(36 * var(--dp)); border-radius: calc(18 * var(--dp)); background: var(--ph-key); }
+.ph-bottom i.ph-dot { width: calc(32 * var(--dp)); background: var(--ph-key); font-size: calc(18 * var(--dp)); }
+.ph-board .ph-bottom i.ph-dot { display: none; }
+.ph-space { display: grid; place-items: center; width: calc(196 * var(--dp)); height: calc(36 * var(--dp)); border-radius: calc(18 * var(--dp)); background: var(--ph-key); }
 
 /* What stands beside the phone, cut by the edge of a narrow page. */
 .ph-beside { flex: 1; align-self: center; min-width: 0; container-type: normal; --dp: calc(var(--ph-h) / 874); }
@@ -262,6 +266,7 @@
 .ph-open .ph-car .ph-glass { border: 3px solid var(--ph-edge); border-radius: 22px; }
 .ph-open .ph-fill { align-self: stretch; }
 .is-tv-and-car .ph-fill, .is-permissions .ph-fill, .is-typing .ph-fill { align-content: center; }
+.ph-car .ico { border-radius: 50%; }
 .ph-open .ph-tv .ph-glass { border-radius: 10px; }
 .is-banners .ph-app { flex-direction: column; justify-content: center; gap: 3px; padding: 0 4px; border-radius: 6px; background: var(--p-dim); font-size: 11.5px; text-align: center; }
 
