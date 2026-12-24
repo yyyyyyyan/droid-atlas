@@ -627,3 +627,77 @@ test("a reading over 256 KB as JSON is refused as a manifest failure", async () 
     return error instanceof PackageReadError && error.stage === "manifest" && /over 262144 bytes/.test(error.message);
   });
 });
+
+const MAIN = "android.intent.action.MAIN";
+const FILE = { ref: 0x7f150001 };
+
+/** An application's facts, read from a manifest with these elements in it. */
+function declaring(inApplication: FakeElement[], inManifest: FakeElement[] = []): ReturnType<typeof readManifest> {
+  return readManifest(parseAxml(encodeAxml(el("manifest", { "@package": PKG }, [...inManifest, el("application", {}, inApplication)]))));
+}
+
+const named = (list: { name: unknown }[]): unknown[] => list.map((component) => String(component.name).replace(`${PKG}.`, ""));
+
+test("the places an app shows on a phone are read where Android looks for them", () => {
+  const { surfaces } = declaring([
+    el("meta-data", { name: "com.google.android.gms.car.application", resource: FILE }),
+    el("receiver", { name: ".Widget", exported: false }, [filter(["android.appwidget.action.APPWIDGET_UPDATE"]), el("meta-data", { name: "android.appwidget.provider", resource: FILE })]),
+    el("activity", { name: ".Main" }, [filter([MAIN], ["android.intent.category.LAUNCHER"]), el("meta-data", { name: "android.app.shortcuts", resource: FILE })]),
+    el("activity-alias", { name: ".Home" }, [filter([MAIN], ["android.intent.category.HOME", "android.intent.category.DEFAULT"])]),
+    el("activity", { name: ".Tv" }, [filter([MAIN], ["android.intent.category.LEANBACK_LAUNCHER"])]),
+    el("activity", { name: ".Look" }, [filter(["android.intent.action.PROCESS_TEXT"], [], [{ mimeType: "text/plain" }])]),
+    el("service", { name: ".Sky" }, [filter(["android.service.wallpaper.WallpaperService"])]),
+    el("service", { name: ".Ime", enabled: { ref: 0x7f050001 } }, [filter(["android.view.InputMethod"])]),
+    el("service", { name: ".Fill" }, [filter(["android.service.autofill.AutofillService"])]),
+  ]);
+  assert.deepEqual(
+    Object.fromEntries(Object.entries(surfaces).map(([name, list]) => [name, Array.isArray(list) ? named(list) : list])),
+    { widgets: ["Widget"], shortcuts: ["Main"], home: ["Home"], wallpapers: ["Sky"], keyboards: ["Ime"], autofill: ["Fill"], textActions: ["Look"], television: ["Tv"], car: true },
+  );
+  assert.equal(surfaces.widgets[0]?.exported, false);
+  assert.deepEqual(surfaces.keyboards[0]?.enabled, { unread: "resource-reference", ref: "0x7f050001" });
+});
+
+test("a declaration in the wrong place, of the wrong kind or without its file is not read as a place", () => {
+  const { surfaces } = declaring(
+    [
+      el("receiver", { name: ".NoFile" }, [filter(["android.appwidget.action.APPWIDGET_UPDATE"]), el("meta-data", { name: "android.appwidget.provider", value: "x" })]),
+      el("receiver", { name: ".NoAction" }, [el("meta-data", { name: "android.appwidget.provider", resource: FILE })]),
+      el("receiver", { name: ".Unmapped" }, [filter(["android.appwidget.action.APPWIDGET_UPDATE"]), el("meta-data", { "!name": "android.appwidget.provider", resource: FILE })]),
+      el("activity", { name: ".WidgetActivity" }, [filter(["android.appwidget.action.APPWIDGET_UPDATE"]), el("meta-data", { name: "android.appwidget.provider", resource: FILE })]),
+      el("activity", { name: ".NotLauncher" }, [el("meta-data", { name: "android.app.shortcuts", resource: FILE })]),
+      el("activity", { name: ".Split" }, [filter([MAIN]), filter(["android.intent.action.VIEW"], ["android.intent.category.HOME", "android.intent.category.LEANBACK_LAUNCHER"])]),
+      el("activity", { name: ".Ime" }, [filter(["android.view.InputMethod"])]),
+      el("service", { name: ".Text" }, [filter(["android.intent.action.PROCESS_TEXT"])]),
+      el("activity", { name: ".Car" }, [el("meta-data", { name: "com.google.android.gms.car.application", resource: FILE })]),
+    ],
+    [el("service", { name: ".Outside" }, [filter(["android.view.InputMethod"])]), el("meta-data", { name: "com.google.android.gms.car.application", resource: FILE })],
+  );
+  assert.deepEqual(surfaces, { widgets: [], shortcuts: [], home: [], wallpapers: [], keyboards: [], autofill: [], textActions: [], television: [], car: false });
+});
+
+test("permissions are read from both elements with their last API level, once each, and never guessed", () => {
+  const { permissions } = declaring(
+    [el("uses-permission", { name: "android.permission.INSIDE_APPLICATION" })],
+    [
+      el("uses-permission", { name: "android.permission.INTERNET" }),
+      el("uses-permission", { name: "android.permission.INTERNET" }),
+      el("uses-permission", { name: "android.permission.CAMERA", maxSdkVersion: 28 }),
+      el("uses-permission-sdk-23", { name: "android.permission.CAMERA" }),
+      el("uses-permission", { name: { ref: 0x7f140001 } }),
+      el("uses-permission", { name: "android.permission.VIBRATE", maxSdkVersion: "18" }),
+      el("uses-permission", { "!name": "android.permission.UNMAPPED" }),
+      el("uses-permission", {}),
+      el("permission", { name: "org.example.tiles.OWN" }),
+    ],
+  );
+  assert.deepEqual(permissions, [
+    { name: "android.permission.INTERNET", maxSdkVersion: null },
+    { name: "android.permission.CAMERA", maxSdkVersion: 28 },
+    { name: { unread: "resource-reference", ref: "0x7f140001" }, maxSdkVersion: null },
+    { name: "android.permission.VIBRATE", maxSdkVersion: { unread: "unexpected-value" } },
+    { name: "android.permission.CAMERA", maxSdkVersion: null },
+  ]);
+  const many = Array.from({ length: 1025 }, (_, i) => el("uses-permission", { name: `org.other.P${i}` }));
+  assert.throws(() => declaring([], many), /more than 1024 permissions/);
+});
