@@ -234,7 +234,7 @@ export interface ManifestFile {
   path: string;
   role: PartRole;
   /** The origin the file's content comes from. */
-  origin: SourceId | "fdroid" | "izzy" | "github" | "android" | "droid-atlas";
+  origin: SourceId | "fdroid" | "izzy" | "github" | "android" | "packages" | "droid-atlas";
   sha256: string;
   bytes: number;
   /** SPDX identifier, or `LicenseRef-per-record`. */

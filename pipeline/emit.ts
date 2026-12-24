@@ -222,7 +222,7 @@ export function emit(outDir: string, build: BuildFiles): EmitResult {
   }
   put("sources/github.json", json(parts.github), { role: "github", origin: "github", ...header(parts.github.header) });
   if (build.android) put("sources/android-permissions.json", json(build.android), { role: "android", origin: "android", ...header(build.android.header) });
-  if (build.packages) put("sources/packages.json", json(build.packages), { role: "packages", origin: "droid-atlas", ...header(build.packages.header) });
+  if (build.packages) put("sources/packages.json", json(build.packages), { role: "packages", origin: "packages", ...header(build.packages.header) });
   put("icons.json", json(build.icons), { role: "icons", origin: "droid-atlas", ...header(build.icons.header) });
 
   const count = shardCount(build.details);

@@ -15,6 +15,7 @@
  */
 
 import { androidVersion, compactNumber, fileSize, formatDate, formatDateRange, parseTime, plural, shortDate, timeAgo } from "../lib/format.ts";
+import { ABILITIES, abilityLabel, answerOf, choiceLabel, declaredWords, type AbilityId } from "./abilities.ts";
 import { isBareLicense, licenseTerms, ownerLabel, repositoryOwner } from "./fact-tokens.ts";
 import { antiFeatureMeaning, antiFeatureName, downloadSortOrigin, type SortId } from "./filters.ts";
 import { originName, type Entry, type Model } from "./model.ts";
@@ -163,7 +164,7 @@ function optionalChips(model: Model, entry: Entry): Chip[] {
     });
   }
   if (facets.staleLink) chips.push({ key: "stale", text: "Stale link", tone: "caution", title: "A catalog links a listing that no longer exists" });
-  if (facets.noInternet === true) chips.push({ key: "no-internet", text: "No internet", tone: "good" });
+  if (answerOf(entry, "no-internet") === "yes") chips.push({ key: "no-internet", text: "No internet", tone: "good" });
   if (facets.fork) chips.push({ key: "fork", text: "Fork", tone: "neutral" });
   return chips;
 }
@@ -723,6 +724,39 @@ export function ownerOthers(model: Model, entry: Entry): OthersPart[] {
   return parts;
 }
 
+/** Who states what only the package says. */
+const PACKAGE_SOURCE = "Its package";
+
+/** The list an ability leads to. */
+function abilityLink(model: Model, id: AbilityId, label: string): FactLink {
+  return { key: id, label, count: model.entries.filter((entry) => answerOf(entry, id) === "yes").length, apps: true };
+}
+
+/** One thing the version read can do: the list it leads to, and the number or type behind it where the words do not hold it. */
+export interface AbilityFact {
+  link: FactLink;
+  detail: string | null;
+}
+
+/** What the sheet says the package read can do, in the order of the places. What it never asks for is in the details, beside its permissions. */
+export function abilitiesFor(model: Model, entry: Entry): AbilityFact[] {
+  const { can } = entry;
+  if (!can?.read) return [];
+  return ABILITIES.filter(({ id, place }) => place !== "permissions" && can.yes.includes(id)).map(({ id, place }) => ({
+    link: abilityLink(model, id, abilityLabel(id)),
+    detail: place === "share-sheet" || id === "tasker" || (can.read?.[id === "tile" ? "tiles" : "widgets"] ?? 0) > 1 && (id === "tile" || id === "widget") ? declaredWords(entry, id) : null,
+  }));
+}
+
+/** "Never asks for" and each permission by name, said by the indexes where one lists the app, else by its package. */
+function neverAsked(model: Model, entry: Entry, facts: Fact[]): void {
+  const none = answerOf(entry, "no-permissions") === "yes";
+  const links = ABILITIES.filter(({ id, place }) => place === "permissions" && answerOf(entry, id) === "yes" && (!none || id === "no-permissions")).map(({ id }) => abilityLink(model, id, choiceLabel(id)));
+  if (links.length === 0) return;
+  const origins = entry.app.index.map((index) => index.origin);
+  facts.push({ key: "never", label: "Never asks for", lines: [{ value: "", tone: "neutral", detail: null, quote: null, sources: origins.length > 0 ? names(model, origins) : [PACKAGE_SOURCE], links }] });
+}
+
 /** The sheet's details. Every line that states something names who states it. Versions, dates and counts are in `statisticsFor`. */
 export function factsFor(model: Model, entry: Entry): Fact[] {
   const { app } = entry;
@@ -743,7 +777,8 @@ export function factsFor(model: Model, entry: Entry): Fact[] {
   if (declared.length) state(facts, "shizuku", "Shizuku", "place", "Requests the permission", names(model, declared));
   if (listed.length) state(facts, "shizuku", "Shizuku", "place", "Listed", names(model, listed));
   if (app.evidence.root.length) state(facts, "root", "Root", "caution", "Uses root access", names(model, app.evidence.root));
-  if (app.facets.noInternet === true && app.evidence.noInternet.length) {
+  if (model.abilities) neverAsked(model, entry, facts);
+  else if (app.facets.noInternet === true && app.evidence.noInternet.length) {
     state(facts, "no-internet", "Network", "good", "No internet permission", names(model, app.evidence.noInternet));
   }
 
@@ -768,7 +803,8 @@ export function factsFor(model: Model, entry: Entry): Fact[] {
   }
   /* No index carries the app, so nobody states these two. "Unknown" is said where a reader would otherwise take silence for "none". */
   if (!entry.resource && app.index.length === 0) {
-    state(facts, "permissions", "Permissions", "neutral", "Unknown", []);
+    const counted = entry.can?.read?.permissions;
+    state(facts, "permissions", "Permissions", "neutral", counted === undefined ? "Unknown" : String(counted), counted === undefined ? [] : [PACKAGE_SOURCE]);
     state(facts, "anti-unknown", "Anti-features", "neutral", "Unknown", []);
   }
   return facts;

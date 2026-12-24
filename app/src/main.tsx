@@ -59,7 +59,7 @@ async function start(): Promise<Services> {
   /* Parsing, joining and indexing are each kept to a task of their own, so none of them blocks input for long. */
   await new Promise((resolve) => setTimeout(resolve, 0));
   performance.mark("atlas:catalog-loaded");
-  const model = buildModel(build.catalog, Date.now());
+  const model = buildModel(build.catalog, Date.now(), build.packages);
   const vocabulary = buildVocabulary(model);
   performance.measure("atlas:model-build", "atlas:catalog-loaded");
   const router = new Router(browserEnv(catalogPlaces(model, vocabulary), captureScroll, settings.value.peek().resume));
