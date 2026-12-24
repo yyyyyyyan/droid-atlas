@@ -50,6 +50,7 @@ icons.ts                     find, fetch and credit icons; 192 and 384 px WebP (
 validate.ts                  schema, invariants, comparison with the previous good catalog
 emit.ts                      content-addressed data directory and version.json
 apk/                         package readings by byte range, and their job, outside the build (§ Package readings)
+packages-part.ts             the kept readings → what each app's package declares, as a part (§ Abilities)
 ```
 
 ### Identity
@@ -198,7 +199,7 @@ not yet carry the level; the mapping is by kind of fact.
 | Repository archived, latest release and whether it carries an APK | GitHub (the project's own act) | Documented |
 | Stars, last push, fork parent, new address | GitHub | Reported |
 | Download figures | F-Droid, IzzyOnDroid, GitHub | Reported |
-| A package reading's interfaces (§ Package readings) | The package | Statically discovered |
+| A package reading's interfaces, places and permissions, and the abilities that follow from them (§ Abilities) | The package | Statically discovered |
 | A permission's protection level and label | Android, at the platform release the build names (§ Output) | Documented |
 
 No fact in the catalog is experimentally verified. A facet that combines
@@ -215,13 +216,24 @@ always statically discovered. It names the package's address, file name,
 size and the hash its index or release states, the version, the date, and the
 hash of the manifest bytes that were read.
 
-- **What it reads.** Quick Settings tiles, Tasker (Locale) plug-in
+- **What it reads, for other apps.** Quick Settings tiles, Tasker (Locale) plug-in
   components, share targets and the content types they name, link schemes and
   hosts, the app's own actions other apps may call, and Shizuku's permission
   and provider (every provider name and permission element the Shizuku API
   has used). Each comes with its component's `exported`, `enabled` and
   guarding permission exactly as written. Nothing is inferred from defaults,
   and nothing counts or lists components by whether a permission guards them.
+- **What it reads, for the person holding the phone.** Home screen widgets (a
+  receiver of widget updates that names an `android.appwidget.provider` file),
+  icon shortcuts (a launcher activity that names an `android.app.shortcuts`
+  file), an activity that can be the home screen, live wallpapers, input
+  methods, autofill services, actions for selected text (`PROCESS_TEXT`),
+  television launcher entries, and the application's Android Auto entry. And
+  every permission `uses-permission` and `uses-permission-sdk-23` declare,
+  with `maxSdkVersion` where one is written.
+- **Formats.** A reading states its format. Format 2 added the second list. A
+  reading of format 1 stays in use for what it holds and says nothing about
+  the rest, which is unknown, never "none".
 - **As Android reads it.** Elements count only where Android looks for them,
   and framework attributes are found by resource id alone: an attribute the
   file's resource map does not cover is invisible to Android and is not read.
@@ -265,8 +277,9 @@ hash of the manifest bytes that were read.
 
 `.github/workflows/package-readings.yml` runs `pipeline/scripts/package-readings.ts`
 (`pipeline/apk/cli.ts`, `pipeline/apk/job.ts`). It is not part of the daily
-refresh and the catalog build reads nothing it writes, so it can neither fail
-nor delay a catalog.
+refresh. The refresh restores the newest store the job saved, read only, and the
+build makes a part of it when it is there (§ Abilities), so the job can
+neither fail nor delay a catalog.
 
 - **What it reads.** For each app of the live catalog: the latest version the
   F-Droid index lists, from the upstream cache the refresh keeps; else the APK
@@ -306,12 +319,70 @@ nor delay a catalog.
   reading that would fail the check is not kept and is counted as
   "not-stored". An app keeps its last reading until a newer file of it is
   read, and loses it when it is no longer an app the job reads.
+- **Reading again.** A file read in an earlier format is read again, after
+  every file no run has read, under the same cap and pace. It keeps its
+  earlier reading until then. About 1,110 packages qualify, so at 200 a run a
+  change of format takes six scheduled runs, six days, to reach them all; new
+  releases in those days come first and can add a run.
 - **What it reports.** The run's summary states counts only: read, skipped
   (one count per rule), failed (one count per kind), carried over and
   dropped. A run that stops prints the stage it stopped at and the class of
   the error, nothing taken from its input. It opens no issue.
-- **What it publishes.** Nothing. The readings are not on the site, in an
-  artifact or in a log, and nothing in the app shows them.
+- **What it publishes.** Nothing. The readings themselves are not on the
+  site, in an artifact or in a log. The site carries the answers the build
+  draws from them.
+
+### Abilities
+
+An ability is something a person notices on their phone: an app adds a switch
+to the quick settings, takes a photo they share, or never asks for the
+internet. `schema/abilities.ts` is the one table of them, shared by the
+pipeline and the app: each ability's id, the place on the phone where it
+shows, and how yes, no or unknown follows from a package reading.
+
+| Place | Abilities | Yes when the manifest declares |
+|---|---|---|
+| Quick settings | `tile` | a Quick Settings tile |
+| Home screen | `widget`, `shortcuts`, `home`, `wallpaper` | a widget, icon shortcuts, a home activity, a live wallpaper |
+| Share sheet | `photo`, `text`, `video`, `sound`, `document` | a share target for `image/*`, `text/plain`, `video/*`, `audio/*`, `application/pdf` |
+| Typing | `keyboard`, `selection`, `passwords` | an input method, an action for selected text, an autofill service |
+| Automation | `tasker` | a Tasker (Locale) plug-in component |
+| TV and car | `tv`, `car` | a television launcher entry, an Android Auto entry |
+| Permissions | `no-internet`, `no-location`, `no-camera`, `no-microphone`, `no-contacts`, `no-permissions` | none of the permissions behind it; for `no-permissions`, no permission at all |
+
+- **Unknown is never no.** A package nobody read is unknown. So is a component
+  the manifest disables, because the app may enable it while it runs, and one
+  whose flag is a resource reference.
+- **What another app starts** (a share target, a text action, a Tasker
+  plug-in) does not count when it is declared `exported="false"`. The system
+  starts the rest itself.
+- **Content types** match with a wildcard on either side, as Android matches
+  them: `image/png` and `*/*` both take a photo.
+- **Permissions.** A permission declared only up to an Android version before
+  the release `pipeline/android/permissions.json` is pinned to is not asked for
+  there, so it does not count, except against `no-permissions`. The app's own
+  permissions, named under its package id, never count. Contacts includes
+  `GET_ACCOUNTS`, which Android puts in the same prompt.
+- **Who answers for permissions.** Where F-Droid or IzzyOnDroid lists the app,
+  the permissions the index states; where both do, one that asks decides.
+  Where neither does, the package. `no-internet` is one filter with one
+  count: `Facets.noInternet` where an index lists the app, which counts a
+  capped declaration as asking, and the package's answer for every other app.
+- **Whose reading.** An app takes the reading of the package F-Droid lists for
+  it, else of its repository's latest release (`ownerOf`, `readingOwner`). A
+  repository can ship several apps, so a release's file is an app's only when
+  its package id is one of the app's, or when the app has no known package id
+  and no other app has the repository.
+
+The build publishes the answers as `sources/packages.json` when it is given
+the job's store (`--readings`). Each app has its yes and unknown answers (the
+rest are no), the version read, F-Droid or GitHub as where the file came from,
+the day, and the few facts a sentence about it needs: how many tiles and
+widgets, the Tasker roles, the narrowest content type that matched. A missing
+or unreadable store leaves the part out, an invalid entry leaves itself out,
+and the build report says which. The catalog's shape does not change, so an
+installed app from before the part does not ask for it, and an app that meets
+a build without it offers no abilities.
 
 ### Validation gates
 
@@ -353,6 +424,7 @@ data/c/<hash>/sources/awesome-shizuku.json      CC-BY-SA-3.0
 data/c/<hash>/sources/fdroid.json, izzy.json    facts and summaries; license per record
 data/c/<hash>/sources/github.json               facts
 data/c/<hash>/sources/android-permissions.json  Apache-2.0: Android's statements about the permissions apps declare
+data/c/<hash>/sources/packages.json             ours (CC0-1.0): what the apps' packages declare; absent from a build without readings
 data/c/<hash>/details/<origin>/<n>.json         shards of long text and permission names, one origin per shard
 data/c/<hash>/icons.json                        an attribution record per self-hosted icon
 data/icons/<content-hash>.webp                  icons that pass the policy in LICENSING.md §1.3
