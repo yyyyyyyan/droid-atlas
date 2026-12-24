@@ -239,17 +239,24 @@ function repoSlug(app: App): string | null {
  * The source Obtainium should track: GitHub releases when the latest release
  * is known to carry an APK, otherwise a live F-Droid listing, otherwise a live
  * IzzyOnDroid listing. Returns null when none of those is verified.
+ *
+ * @param shared other apps come from the same repository. Obtainium takes the
+ * latest release whichever app it is of, and holds one app per address, so a
+ * listing, which is of one app, comes first.
  */
-function importSource(app: App): { url: string; via: string } | null {
+function importSource(app: App, shared: boolean): { url: string; via: string } | null {
+  const listing = (): { url: string; via: string } | null => {
+    for (const type of ["fdroid", "izzy"] as const) {
+      const channel = app.channels.find((c) => c.type === type && c.variant === null && c.listed === true && isValidPackage(c.pkg));
+      const { name, href } = LINK_FORMS[type];
+      if (channel) return { url: href(channel.pkg).replace(/\/$/, ""), via: name };
+    }
+    return null;
+  };
   const slug = repoSlug(app);
-  if (app.repo?.host === "github" && slug && app.github?.release?.hasApk) {
-    return { url: LINK_FORMS.github.href(slug), via: "GitHub releases" };
-  }
-  for (const type of ["fdroid", "izzy"] as const) {
-    const channel = app.channels.find((c) => c.type === type && c.variant === null && c.listed === true && isValidPackage(c.pkg));
-    if (channel) return { url: LINK_FORMS[type].href(channel.pkg).replace(/\/$/, ""), via: LINK_FORMS[type].name };
-  }
-  return null;
+  if (app.repo?.host !== "github" || !slug || !app.github?.release?.hasApk) return listing();
+  const releases = { url: LINK_FORMS.github.href(slug), via: "GitHub releases" };
+  return (shared && listing()) || releases;
 }
 
 /**
@@ -259,8 +266,8 @@ function importSource(app: App): { url: string; via: string } | null {
  * the releases on GitHub, where the APK is, named for what it is. A source
  * that is a store listing is already its own row there, and is not repeated.
  */
-function importAction(app: App, platform: Platform): Action | null {
-  const source = importSource(app);
+function importAction(app: App, platform: Platform, shared: boolean): Action | null {
+  const source = importSource(app, shared);
   if (!source) return null;
   if (platform !== "android") {
     if (!source.url.startsWith("https://github.com/")) return null;
@@ -338,8 +345,10 @@ export function resourceLink(app: App): Action | null {
  * Obtainium, the source repository, then plain links. For a resource: the page
  * it is a link to, then whatever else its catalog attaches. Empty when the
  * page is framed, and for entries that carry nothing usable.
+ *
+ * @param shared other apps come from the same repository (`Entry.sharesRepo`)
  */
-export function actionsFor(app: App, platform: Platform = platformOf(), framed: boolean = isFramed()): Action[] {
+export function actionsFor(app: App, platform: Platform = platformOf(), framed: boolean = isFramed(), shared = false): Action[] {
   if (framed) return [];
   const actions: Action[] = [];
   const add = (action: Action | null): void => {
@@ -347,7 +356,7 @@ export function actionsFor(app: App, platform: Platform = platformOf(), framed: 
   };
   add(resourceLink(app));
   for (const channel of app.channels) add(storeAction(channel));
-  add(importAction(app, platform));
+  add(importAction(app, platform, shared));
   add(sourceAction(app));
   if (app.website) add(webAction("website", "Project site", app.website));
   app.listings.flatMap((listing) => listing.extraLinks).forEach((link, index) => add(webAction(`extra-${index}`, link.name, link.url)));
@@ -360,8 +369,8 @@ export function actionsFor(app: App, platform: Platform = platformOf(), framed: 
  * (on Android) or the GitHub releases that stand for it elsewhere, else the
  * first live link that is an ordinary page.
  */
-export function primaryAction(app: App, platform: Platform = platformOf(), framed: boolean = isFramed()): Action | null {
-  const actions = actionsFor(app, platform, framed);
+export function primaryAction(app: App, platform: Platform = platformOf(), framed: boolean = isFramed(), shared = false): Action | null {
+  const actions = actionsFor(app, platform, framed, shared);
   return actions.find((a) => a.id === "link")
     ?? actions.find((a) => a.kind === "store" && !a.stale)
     ?? actions.find((a) => a.kind === "import" && (platform === "android" || a.id === "releases"))

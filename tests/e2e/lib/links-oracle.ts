@@ -21,11 +21,14 @@
  *   the GitHub releases page in a new tab when the source is GitHub, and is
  *   left out when the source is a store listing, which is already a row.
  *
+ * - Obtainium takes a repository's latest release whichever app it is of, so
+ *   where several apps share one, a live store listing is its source instead.
+ *
  * The forms are the same in every Android browser, so the oracle asks only
  * whether the page runs on Android.
  */
 
-import type { App } from "./catalog.ts";
+import { loadBuild, type App } from "./catalog.ts";
 
 export type Section = "Get it" | "Links" | "Where it leads";
 
@@ -93,15 +96,23 @@ export function isResource(app: App): boolean {
   return app.listings.length > 0 && app.listings.every((listing) => listing.kind === "resource");
 }
 
-/** The source Obtainium would track: GitHub releases with an APK, else a live F-Droid listing, else a live IzzyOnDroid one. */
+const everyApp = loadBuild().apps.filter((app) => !isResource(app));
+
+export function sharesRepository(app: App): boolean {
+  const url = app.atlas.repo?.url;
+  return url !== undefined && everyApp.filter((other) => other.atlas.repo?.url === url).length > 1;
+}
+
+/** The source Obtainium would track: GitHub releases with an APK, else a live F-Droid listing, else a live IzzyOnDroid one; a listing first where the repository is shared. */
 export function obtainiumSource(app: App): string | null {
   const slug = githubSlug(app);
-  if (slug && app.github?.release?.hasApk) return `https://github.com/${slug}`;
+  const releases = slug && app.github?.release?.hasApk ? `https://github.com/${slug}` : null;
+  if (releases && !sharesRepository(app)) return releases;
   for (const type of ["fdroid", "izzy"] as const) {
     const channel = app.atlas.channels.find((c) => c.type === type && c.variant === null && c.listed === true && PACKAGE.test(c.pkg));
     if (channel) return storePage(type, channel.pkg).replace(/\/$/, "");
   }
-  return null;
+  return releases;
 }
 
 export function expectedActions(app: App, android = true): ExpectedAction[] {

@@ -95,6 +95,13 @@ const APPS: App[] = [
   }),
 ];
 
+test("an app shares its repository when another app, not a guide, has the same one", () => {
+  const repo = { host: "github" as const, url: "https://github.com/suite/apps", slug: "suite/apps" };
+  const guide = { listings: [listing({ kind: "resource" })] };
+  const model = modelOf([app({ id: "mail", repo }), app({ id: "calendar", repo }), app({ id: "alone" }), app({ id: "guide", ...guide }), app({ id: "none-a", repo: null }), app({ id: "none-b", repo: null })]);
+  expect(model.entries.filter((entry) => entry.sharesRepo).map((entry) => entry.app.id)).toEqual(["calendar", "mail"]);
+});
+
 describe("model", () => {
   const model = modelOf(APPS, { "old-freezer": "freezer", "older-freezer": "old-freezer", gone: null, loop: "loop" });
 

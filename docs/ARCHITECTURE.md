@@ -674,6 +674,12 @@ with `target="_blank" rel="noopener"`. Always real `<a href>` elements followed
 by a direct tap. Actions are not rendered when the app is framed
 (`top !== self`).
 
+One rule, `importSource`, picks what Obtainium tracks:
+GitHub releases when the latest carries an APK, else a live
+F-Droid listing, else a live IzzyOnDroid one. Where several apps of the
+catalog share a repository a listing comes first, because Obtainium takes the
+repository's latest release whichever app it is of.
+
 ### Offline and updates
 
 1. `version.json` is fetched with `cache: "no-cache"` on every launch. It

@@ -27,6 +27,8 @@ export interface Entry {
   sources: Set<SourceId>;
   /** A guide, site or further-reading link rather than an installable app. */
   resource: boolean;
+  /** Another app comes from the same repository, so a release there may be of either. */
+  sharesRepo: boolean;
   /** When the app most recently entered one of the catalogs. */
   addedAt: number | null;
   releasedAt: number | null;
@@ -104,6 +106,11 @@ export function buildModel(catalog: Catalog, now: number): Model {
   const categoryText = new Map([...answers].map(([id, names]) => [id, fold(names.join(" "))]));
   const sourceById = new Map(catalog.sources.map((source) => [source.id, source]));
 
+  const repos = new Map<string, number>();
+  for (const { repo, listings } of catalog.apps) {
+    if (repo && listings.some((listing) => listing.kind === "app")) repos.set(repo.url, (repos.get(repo.url) ?? 0) + 1);
+  }
+
   const entries = catalog.apps.map((app): Entry => {
     const listings = sortListings([...app.listings]);
     const sources = new Set<SourceId>();
@@ -124,6 +131,7 @@ export function buildModel(catalog: Catalog, now: number): Model {
       categoryText: categoryText.get(app.category) ?? "",
       sources,
       resource: listings.length > 0 && listings.every((listing) => listing.kind === "resource"),
+      sharesRepo: (repos.get(app.repo?.url ?? "") ?? 0) > 1,
       addedAt,
       releasedAt: release?.at ?? null,
       releaseOrigin: release?.origin ?? null,

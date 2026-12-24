@@ -74,7 +74,7 @@ function Stepper({ appId }: { appId: string }) {
 
 function Foot({ entry }: { entry: Entry }) {
   const { platform, framed } = useServices();
-  const primary = primaryAction(entry.app, platform, framed);
+  const primary = primaryAction(entry.app, platform, framed, entry.sharesRepo);
   const label = primary ? primaryParts(primary) : null;
   return (
     <footer class="sheet-foot">

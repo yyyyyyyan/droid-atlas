@@ -164,6 +164,16 @@ describe("link forms", () => {
     expect(add.detail).toBe("via F-Droid");
   });
 
+  test("where several apps share a repository, Obtainium tracks the listing, which is of one app; with no listing it still gets the repository", () => {
+    const release = { stars: 1, pushedAt: "2026-10-01T00:00:00Z", archived: false, movedTo: null, forkOf: null, release: { tag: "1", publishedAt: "2026-10-01T00:00:00Z", hasApk: true } };
+    const of = (subject: App, platform: Platform, shared: boolean) => actionsFor(subject, platform, false, shared).find((action) => action.kind === "import")?.href;
+    const listed = { ...gallery, github: release };
+    expect(of(listed, "android", false)).toBe(obtainium("https://github.com/FossifyOrg/Gallery"));
+    expect(of(listed, "android", true)).toBe(obtainium("https://f-droid.org/packages/org.fossify.gallery"));
+    expect(of(listed, "desktop", true)).toBeUndefined();
+    expect(of({ ...listed, channels: [] }, "android", true)).toBe(obtainium("https://github.com/FossifyOrg/Gallery"));
+  });
+
   test("offers no Obtainium action when no source is verified", () => {
     const bare = app({ github: { stars: 1, pushedAt: "2026-10-01T00:00:00Z", archived: false, movedTo: null, forkOf: null, release: null } });
     expect(actions(bare, "android").find((a) => a.id === "obtainium")).toBeUndefined();
