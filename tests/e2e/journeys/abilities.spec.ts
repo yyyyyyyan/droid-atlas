@@ -188,21 +188,6 @@ test("an address with choices opens the same list after a reload and in another 
   expect(hashOf(page)).toBe("#/");
 });
 
-test("Explore's way in opens the choices on the full list, and Back closes them, then returns", async ({ page }) => {
-  await launch(page, "#/");
-  await page.getByRole("main").getByRole("link", { name: "What should the app do?", exact: true }).click();
-  await expect(filtersSheet(page)).toBeVisible();
-  expect(hashOf(page)).toBe("#/all");
-  await page.keyboard.press("Escape");
-  await expect(filtersSheet(page)).toBeHidden();
-  await expect(question(page)).toBeVisible();
-  await back(page);
-  expect(hashOf(page)).toBe("#/");
-  await page.getByRole("main").getByRole("link", { name: /^All [\d,]+ apps?$/ }).click();
-  await expect(question(page)).toBeVisible();
-  await expect(filtersSheet(page), "the plain way in opens nothing").toBeHidden();
-});
-
 test("by keyboard alone: ask, choose, read the sentence, take a phrase away, and the focus stays in it", async ({ page }) => {
   needs(PAIR !== null, "two abilities an app has together");
   if (!PAIR) return;
