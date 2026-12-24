@@ -177,10 +177,10 @@ test("the deny-list matches whole words in any case and supports regular express
   assert.deepEqual(scanTree(root, { deny }).findings.map((f) => f.match), ["HOSTBOX", "wp-12"]);
 });
 
-test("an entry page is scanned as a report is: a source's own words pass, a token does not", (t) => {
+test("an entry page is scanned for credentials: a source's own words pass whatever they name, a token does not", (t) => {
   const root = tempDir(t);
   const model = ["SM", "G991B"].join("-");
-  writeTree(root, { "app/org.a.html": `For the ${model}`, "cat/x.html": "fine", "sitemap.xml": "fine", "index.html": "fine" });
+  writeTree(root, { "app/org.a.html": `For the ${model}; backs up ${"/ro"}ot/ and ${"/ho"}me/user, id ${["0f0e0d0c", "1111", "4222", "8333", "444455556666"].join("-")}`, "cat/x.html": "fine", "sitemap.xml": "fine", "index.html": "fine" });
   assert.deepEqual(scanTree(root, { site: true }).findings, []);
   writeTree(root, { "app/org.a.html": `gh${"p"}_${"a".repeat(36)}`, "index.html": model });
   assert.deepEqual(scanTree(root, { site: true }).findings.map((finding) => [finding.path, finding.cls]), [["app/org.a.html", "token"], ["index.html", "device"]]);

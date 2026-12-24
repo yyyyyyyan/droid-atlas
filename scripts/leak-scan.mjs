@@ -26,7 +26,10 @@
  * upstream web addresses (an icon it could not download), so in those two
  * files a UUID that is part of an `http(s)` address is not a finding; the
  * address is still held to every other rule. The entry pages and the sitemap
- * carry the catalogs' names and texts too, and are scanned as a report is.
+ * carry the catalogs' names and texts too, which may name a home directory or
+ * an account and must not stop a publication for it, so they are scanned for
+ * credentials only; everything on them that is not a catalog's stands on the
+ * index page as well, which is held to every rule.
  *
  * A finding the config's `allowFindings` names exactly (path or list of
  * paths, class and matched text, with a reason) is a reviewed exception and is
@@ -194,12 +197,13 @@ export function scanTree(root, { config = null, deny = null, site = false } = {}
   for (const path of files) {
     let classes = site ? SITE_CLASSES : SOURCE_CLASSES;
     let quotesAddresses = false;
-    const quotes = /^data\/report\.(json|md)$/.test(path) || isEntryFile(path);
+    const quotes = /^data\/report\.(json|md)$/.test(path);
     if (site && path.startsWith("data/") && !quotes) continue;
     if (site && quotes) {
       classes = SITE_REPORT_CLASSES;
       quotesAddresses = true;
     }
+    if (site && isEntryFile(path)) classes = ["token"];
     if (config && !site && !allowed(path, config)) findings.push({ path, cls: "not-allowed", line: 0, match: path });
     for (const finding of scanText(site ? withoutCardNames(path) : path, { classes, deny, contacts })) findings.push({ ...finding, path, line: 0 });
     const buffer = readFileSync(join(root, path));
