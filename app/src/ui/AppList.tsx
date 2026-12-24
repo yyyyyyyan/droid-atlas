@@ -5,9 +5,9 @@
  * row holds the result count and the active filters; in the wide layout they
  * share the one line, the active filters first, then as many quick filters
  * as fit, and the count at its end; active filters that do not all fit there
- * stand below it, on as many lines as they need. A list narrowed by an
- * anti-feature filter opens with one line saying whose statement that is and
- * how many apps are left out for want of one.
+ * stand below it, on lines that scroll once there are more than five. A list
+ * narrowed by an anti-feature filter opens with one line saying whose
+ * statement that is and how many apps are left out for want of one.
  *
  * The query lives in the URL (`q`, `f`, `sort`) and is changed by replacing
  * the current history entry, so it never adds a Back step and comes back with

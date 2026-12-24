@@ -2,8 +2,8 @@
  * The full list: Explore's count of apps leads to every app the catalog
  * holds, by name, with nothing narrowing it. The page is a level like any
  * other: Back returns to Explore, and its address opens it again, a reload at
- * the same place in the list. Any number of regions can be chosen on it, and
- * each stays in reach.
+ * the same place in the list. Any number of regions and categories can be
+ * chosen on it, and each stays in reach.
  */
 
 import { expect, test } from "../lib/fixtures.ts";
@@ -77,19 +77,24 @@ test("a region chosen on the full list narrows it to that region's apps, and All
   expect(hashOf(page)).toBe("#/all");
 });
 
-test("with every region chosen beside an app's details, Tab reaches each active filter, whole on the screen and clear of the count", async ({ page }, testInfo) => {
+test("with every region and category chosen beside an app's details, Tab reaches each active filter, whole on the screen and clear of the count, and half the window is left to the list", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop", "wide layout");
-  await page.setViewportSize({ width: 1024, height: 768 });
-  const regions = build.atlas.regions.filter(({ id }) => APPS.some((app) => app.regions.has(id)));
-  await launch(page, `#/all?f=${regions.map(({ id }) => `r:${id}`).join(",")}`);
+  await page.setViewportSize({ width: 1024, height: 600 });
+  const places = [
+    ...build.atlas.regions.filter(({ id }) => APPS.some((app) => app.regions.has(id))).map(({ id }) => `r:${id}`),
+    ...build.atlas.categories.filter(({ id }) => APPS.some((app) => app.categories.has(id))).map(({ id }) => `c:${id}`),
+  ];
+  await launch(page, `#/all?f=${places.join(",")}`);
   await appRows(page).first().click();
   await expect(sheet(page)).toBeVisible();
   await page.waitForTimeout(300);
 
   const filters = page.getByRole("group", { name: "Active filters" }).getByRole("button");
-  await expect(filters).toHaveCount(regions.length);
+  await expect(filters).toHaveCount(places.length);
+  const bar = await page.getByRole("group", { name: "Filters and sorting" }).boundingBox();
   const count = await countStatus(page).boundingBox();
-  if (!count) throw new Error("no count in the bar");
+  if (!bar || !count) throw new Error("no bar, or no count in it");
+  expect(bar.height, "px of the window the bar takes").toBeLessThanOrEqual(300);
   await sortButton(page).focus();
   for (const filter of await filters.all()) {
     await page.keyboard.press("Tab");
