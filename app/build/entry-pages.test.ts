@@ -42,7 +42,7 @@ const render = (from: EntrySource, path: string, site: string | null = SITE): st
 describe("the table of entry pages", () => {
   test("has a writer for every entry address, and each writes only under its own", () => {
     expect(Object.keys(ENTRY_PAGES).sort()).toEqual([...ENTRY_PATHS].sort());
-    const paths = entryPages(source([make({ id: "org.a", name: "A" })])).map((page) => page.path);
+    const paths = entryPages(source([make({ id: "org.a", name: "A" })])).filter((page) => page.canonical === undefined).map((page) => page.path);
     expect(paths).toEqual(["app/org.a", `cat/${place.category}`, `region/${place.region}`]);
   });
 
@@ -53,8 +53,23 @@ describe("the table of entry pages", () => {
   test("a retired id has its successor's page under the successor's address, and none without a successor", () => {
     const from = source([make({ id: "org.new", name: "New" })], { redirects: { "org.old": "org.new", "org.gone": null } });
     expect(entryPages(from).filter((page) => page.path.startsWith("app/")).map((page) => [page.path, page.canonical])).toEqual([["app/org.new", undefined], ["app/org.old", "app/org.new"]]);
-    expect(render(from, "app/org.old")).toContain('<link rel="canonical" href="https://atlas.example/app/org.new">');
+    expect(render(from, "app/org.old")).toContain('<link rel="canonical" href="https://atlas.example/app/org.new"');
     expect(sitemap(entryPages(from), SITE)).not.toContain("org.old");
+  });
+
+  test("a renamed category's address has the page of the one that replaced it, or of its region while that holds nothing", () => {
+    const categories = [{ id: "movie-tv-trackers", name: "Movie & TV Trackers", region: "personal", remainder: false }, { id: "music-making", name: "Music Making", region: "personal", remainder: false }];
+    const from = source([make({ id: "org.a", name: "A", category: "movie-tv-trackers", region: "personal" })], { categories });
+    const renamed = entryPages(from).filter((page) => page.canonical !== undefined).map((page) => [page.path, page.canonical]);
+    expect(renamed).toEqual([["cat/music-tools", "region/personal"], ["cat/movies-tv", "cat/movie-tv-trackers"]]);
+    expect(sitemap(entryPages(from), SITE)).not.toContain("movies-tv");
+  });
+
+  test("a category's card does not change with the number of its apps", () => {
+    const one = pageOf(source([make({ id: "org.a", name: "A" })]), `cat/${place.category}`);
+    const two = pageOf(source([make({ id: "org.a", name: "A" }), make({ id: "org.b", name: "B" })]), `cat/${place.category}`);
+    expect(two.card).toEqual(one.card);
+    expect(two.description).not.toBe(one.description);
   });
 
   test("ids that differ only in case are two pages; an id the host reads as another address has none", () => {
@@ -159,7 +174,7 @@ describe("addresses", () => {
     const local = [...html.matchAll(/(?:href|src)="(\.\.\/[^"]*)"/g)].map((match) => new URL(match[1] ?? "", "https://atlas.example/some/path/app/org.a").href);
     expect(local.length).toBeGreaterThan(6);
     for (const href of local) expect(href.startsWith("https://atlas.example/some/path/")).toBe(true);
-    expect(html).toContain('<link rel="canonical" href="https://atlas.example/some/path/app/org.a">');
+    expect(html).toContain('<link rel="canonical" href="https://atlas.example/some/path/app/org.a"');
     expect(html).toContain(`content="https://atlas.example/some/path/${CARD}"`);
   });
 

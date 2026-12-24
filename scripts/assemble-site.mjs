@@ -127,7 +127,7 @@ export function appJavaScriptKb(site) {
 /** The address the entry pages were written with, read from the index page; null when they were given none. */
 function writtenAddress(site) {
   const index = readFileSync(join(site, "index.html"), "utf8");
-  return /<link rel="canonical" href="([^"]+)">/.exec(index)?.[1] ?? null;
+  return /<link rel="canonical" href="([^"]+)"/.exec(index)?.[1] ?? null;
 }
 
 function checkEntryPages(site, files, problems) {
@@ -143,7 +143,7 @@ function checkEntryPages(site, files, problems) {
     }
     if (!address) continue;
     const html = readFileSync(join(site, file), "utf8");
-    if (!html.includes(`<link rel="canonical" href="${address}${page.canonical ?? page.path}">`)) problems.push(`${file}: does not name its canonical address`);
+    if (!html.includes(`<link rel="canonical" href="${address}${page.canonical ?? page.path}"`)) problems.push(`${file}: does not name its canonical address`);
     const card = /<meta property="og:image" content="([^"]+)">/.exec(html)?.[1]?.slice(address.length);
     const named = card ? /^cards\/([0-9a-f]{16})\.png$/.exec(card)?.[1] : undefined;
     if (!card || !named || !present.has(card)) problems.push(`${file}: names no card the site has`);

@@ -22,6 +22,7 @@ import { dirname, join } from "node:path";
 import { joinCatalog, SOURCE_PRIORITY } from "../../schema/join.ts";
 import type { App, Catalog, Category, Region } from "../../schema/catalog.ts";
 import type { AtlasPart, GithubPart, IconRecord, IndexPart, Manifest, SourcePart } from "../../schema/parts.ts";
+import { RENAMED_CATEGORIES } from "../src/catalog/former.ts";
 import { iconOwner, iconSourceWords } from "../src/catalog/credits.ts";
 import { compareText, fold, licenseName, monogram, plural } from "../src/lib/format.ts";
 import { actionsFor, isResource, LINK_FORMS, safeWebUrl } from "../src/links.ts";
@@ -42,7 +43,7 @@ export interface EntrySource {
 export interface EntryPage {
   /** The address, relative to the site's root. */
   path: string;
-  /** The page this one stands in for, when it is not its own: a retired id's successor. */
+  /** The page this one stands in for, when it is not its own: the successor of a retired app id or a renamed category. */
   canonical?: string;
   title: string;
   description: string;
@@ -227,7 +228,7 @@ function categoryPages({ catalog }: EntrySource, places: Places): EntryPage[] {
       path: categoryPath(category.id),
       title: titled(category.name),
       description: [counted(apps), region?.name].filter(Boolean).join(" · "),
-      card: { over: region?.name ?? null, title: category.name, corner: counted(apps), region: category.region },
+      card: { over: region?.name ?? null, title: category.name, corner: null, region: category.region },
       trail: [...(region ? [{ name: region.name, path: regionPath(region.id) }] : []), { name: category.name, path: categoryPath(category.id) }],
       body: view(category.region, region ? link(`./${regionPath(region.id)}`, region.name) : null, `<h1>${escape(category.name)}</h1>`, listedBy(catalog, apps), `<ul class="entry-list">${rows}</ul>`),
     }];
@@ -245,7 +246,7 @@ function regionPages({ catalog }: EntrySource, places: Places): EntryPage[] {
       path: regionPath(region.id),
       title: titled(region.name),
       description: `${counted(apps)} · ${holds}`,
-      card: { over: null, title: region.name, corner: counted(apps), region: region.id },
+      card: { over: null, title: region.name, corner: null, region: region.id },
       trail: [{ name: region.name, path: regionPath(region.id) }],
       body: view(region.id, null, `<h1>${escape(region.name)}</h1>`, holds, `<ul class="entry-list">${rows}</ul>`),
     }];
@@ -259,9 +260,23 @@ export const ENTRY_PAGES: Readonly<Record<EntryPath, (source: EntrySource, place
   "region/*": regionPages,
 };
 
+/**
+ * A page at each address a renamed category had, standing in for where the app
+ * leads from it (`catalog/former.ts`): the category that replaced it while
+ * that holds an app, else its region.
+ */
+function renamedPages({ catalog }: EntrySource, written: ReadonlyMap<string, EntryPage>): EntryPage[] {
+  return Object.entries(RENAMED_CATEGORIES).flatMap(([old, now]) => {
+    const region = catalog.categories.find((category) => category.id === now)?.region;
+    const page = written.get(categoryPath(now)) ?? (region === undefined ? undefined : written.get(regionPath(region)));
+    return page && !written.has(categoryPath(old)) ? [{ ...page, path: categoryPath(old), canonical: page.path }] : [];
+  });
+}
+
 export function entryPages(source: EntrySource): EntryPage[] {
   const places = placesOf(source.catalog);
-  return Object.values(ENTRY_PAGES).flatMap((write) => write(source, places));
+  const pages = Object.values(ENTRY_PAGES).flatMap((write) => write(source, places));
+  return [...pages, ...renamedPages(source, new Map(pages.map((page) => [page.path, page])))];
 }
 
 /** The site's absolute address with one trailing slash, or null for a build that was given none. */
@@ -290,7 +305,7 @@ function headTags({ title, description, path, alt, trail, card }: HeadTags, site
     property("og:description", description),
   ];
   if (site) {
-    tags.unshift(`<link rel="canonical" href="${escape(site + path)}">`);
+    tags.unshift(`<link rel="canonical" href="${escape(site + path)}" data-site="${escape(site)}">`);
     tags.push(
       property("og:url", site + path),
       property("og:image", `${site}${card}`),
