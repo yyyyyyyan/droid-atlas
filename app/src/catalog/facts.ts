@@ -15,7 +15,7 @@
  */
 
 import { androidVersion, compactNumber, fileSize, formatDate, formatDateRange, parseTime, plural, shortDate, timeAgo } from "../lib/format.ts";
-import { ABILITIES, abilityLabel, answerOf, choiceLabel, declaredWords, type AbilityId } from "./abilities.ts";
+import { ABILITIES, abilityLabel, answerOf, choiceLabel, declaredWords, untilWords, type AbilityId } from "./abilities.ts";
 import { isBareLicense, licenseTerms, ownerLabel, repositoryOwner } from "./fact-tokens.ts";
 import { antiFeatureMeaning, antiFeatureName, downloadSortOrigin, type SortId } from "./filters.ts";
 import { originName, type Entry, type Model } from "./model.ts";
@@ -751,7 +751,11 @@ export function abilitiesFor(model: Model, entry: Entry): AbilityFact[] {
 /** "Never asks for" and each permission by name, said by the indexes where one lists the app, else by its package. */
 function neverAsked(model: Model, entry: Entry, facts: Fact[]): void {
   const none = answerOf(entry, "no-permissions") === "yes";
-  const links = ABILITIES.filter(({ id, place }) => place === "permissions" && answerOf(entry, id) === "yes" && (!none || id === "no-permissions")).map(({ id }) => abilityLink(model, id, choiceLabel(id).replace(/^No (.)/, (_, first: string) => first.toUpperCase())));
+  const links = ABILITIES.filter(({ id, place }) => place === "permissions" && answerOf(entry, id) === "yes" && (!none || id === "no-permissions")).map(({ id }) => {
+    const name = choiceLabel(id).replace(/^No (.)/, (_, first: string) => first.toUpperCase());
+    const until = untilWords(entry, id);
+    return abilityLink(model, id, until ? `${name} (declared ${until})` : name);
+  });
   if (links.length === 0) return;
   const origins = entry.app.index.map((index) => index.origin);
   facts.push({ key: "never", label: "Never asks for", lines: [{ value: "", tone: "neutral", detail: null, quote: null, sources: origins.length > 0 ? names(model, origins) : [PACKAGE_SOURCE], links }] });

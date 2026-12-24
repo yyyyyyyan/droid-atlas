@@ -11,6 +11,7 @@
 
 import { ABILITIES, SHARED_TYPES, type AbilityId, type Answer, type PlaceId, type ShareAbility } from "../../../schema/abilities.ts";
 import type { AppAbilities, PackageRead, PackagesPart } from "../../../schema/parts.ts";
+import { androidName } from "../lib/format.ts";
 import type { Query, Vocabulary } from "./filters.ts";
 import type { Entry } from "./model.ts";
 
@@ -114,7 +115,8 @@ export function readPackages(value: unknown): PackagesPart["apps"] | null {
   for (const [id, entry] of Object.entries(value.apps)) {
     if (!isRecord(entry) || !Array.isArray(entry.yes) || !Array.isArray(entry.unknown)) continue;
     const read = readRead(entry.read);
-    apps[id] = { yes: ids(entry.yes), unknown: ids(entry.unknown), ...(read ? { read } : {}) };
+    const until = isRecord(entry.until) ? Object.fromEntries(Object.entries(entry.until).filter(([, level]) => typeof level === "number")) : null;
+    apps[id] = { yes: ids(entry.yes), unknown: ids(entry.unknown), ...(until ? { until } : {}), ...(read ? { read } : {}) };
   }
   return apps;
 }
@@ -164,9 +166,17 @@ export function sentenceFor(vocabulary: Vocabulary, query: Query, count: number,
 
 const TASKER_WORDS = { action: "actions", condition: "conditions", event: "events" };
 
+/** "up to Android 11", for a permission the package still asks for on earlier versions; null for any other. */
+export function untilWords(entry: Entry, id: AbilityId): string | null {
+  const level = entry.can?.until?.[id];
+  return level === undefined ? null : `up to ${androidName(level)}`;
+}
+
 /** What the package declares behind one ability, with the numbers and types the reading kept. */
 export function declaredWords(entry: Entry, id: AbilityId): string {
   const words = WORDS[id].declares;
+  const until = untilWords(entry, id);
+  if (until) return `${words.slice(3)} ${until}`;
   const read = entry.can?.read;
   if (id === "tile" || id === "widget") {
     const count = (id === "tile" ? read?.tiles : read?.widgets) ?? 1;

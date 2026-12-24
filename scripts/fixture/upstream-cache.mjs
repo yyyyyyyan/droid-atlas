@@ -507,7 +507,8 @@ const component = (type, name, more = {}) => ({ type, name, exported: true, enab
 const service = (name, more) => component("service", name, more);
 const activity = (name, more) => component("activity", name, more);
 const receiver = (name, more) => component("receiver", name, more);
-const share = (mimeTypes, more) => ({ component: activity("org.fixture.Share", more), single: true, multiple: false, mimeTypes });
+const share = (mimeTypes, more) => ({ component: activity("org.fixture.Share", more), single: true, multiple: false, mimeTypes, schemes: [], byDefault: true });
+const textAction = (name) => ({ component: activity(name), mimeTypes: ["text/plain"], schemes: [] });
 const asks = (...names) => names.map((name) => ({ name: `android.permission.${name}`, maxSdkVersion: null }));
 
 /** An invented package reading (`schema/package-reading.ts`); without `surfaces` it is of format 1. */
@@ -548,7 +549,7 @@ const READINGS = [
   packageReading({
     pkg: "org.fixture.keys",
     version: "1.0.0",
-    surfaces: { keyboards: [service("org.fixture.keys.Ime")], textActions: [activity("org.fixture.keys.Translate")] },
+    surfaces: { keyboards: [service("org.fixture.keys.Ime")], textActions: [textAction("org.fixture.keys.Translate")] },
   }),
   packageReading({
     pkg: "org.fixture.browser",
@@ -558,7 +559,7 @@ const READINGS = [
       shareTargets: [share(["text/plain", "image/*"])],
       taskerPlugin: [{ role: "action-edit", component: activity("org.fixture.browser.Edit") }, { role: "action-fire", component: receiver("org.fixture.browser.Fire") }],
     },
-    surfaces: { textActions: [activity("org.fixture.browser.Look")] },
+    surfaces: { textActions: [textAction("org.fixture.browser.Look")] },
     permissions: asks("INTERNET"),
   }),
   packageReading({

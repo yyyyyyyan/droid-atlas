@@ -230,7 +230,8 @@ hash of the manifest bytes that were read.
   methods, autofill services, actions for selected text (`PROCESS_TEXT`),
   television launcher entries, and the application's Android Auto entry. And
   every permission `uses-permission` and `uses-permission-sdk-23` declare,
-  with `maxSdkVersion` where one is written.
+  with `maxSdkVersion` where one is written. Share targets gain the schemes
+  their filter names and whether it has the `DEFAULT` category.
 - **Formats.** A reading states its format. Format 2 added the second list. A
   reading of format 1 stays in use for what it holds and says nothing about
   the rest, which is unknown, never "none".
@@ -356,11 +357,18 @@ shows, and how yes, no or unknown follows from a package reading.
 - **What another app starts** (a share target, a text action, a Tasker
   plug-in) does not count when it is declared `exported="false"`. The system
   starts the rest itself.
+- **A share target** counts when Android would offer it for one shared item:
+  its filter names `SEND`, has the `DEFAULT` category, and names no scheme,
+  since shared content has no address to match. A reading of format 1 does not
+  say the last two, so its share targets count without them. An action for
+  selected text has to take `text/plain`.
 - **Content types** match with a wildcard on either side, as Android matches
   them: `image/png` and `*/*` both take a photo.
 - **Permissions.** A permission declared only up to an Android version before
   the release `pipeline/android/permissions.json` is pinned to is not asked for
-  there, so it does not count, except against `no-permissions`. The app's own
+  there, so it does not count, except against `no-permissions`. The part keeps
+  the last API level it is declared for (`until`), and the app says it: "camera
+  permission up to Android 11", never "no camera permission". The app's own
   permissions, named under its package id, never count. Contacts includes
   `GET_ACCOUNTS`, which Android puts in the same prompt.
 - **Who answers for permissions.** Where F-Droid or IzzyOnDroid lists the app,

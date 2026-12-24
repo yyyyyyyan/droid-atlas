@@ -53,7 +53,7 @@ const COMPONENT_TYPES = new Set(["activity", "activity-alias", "service", "recei
 const TASKER_ROLES = new Set(["action-edit", "action-fire", "condition-edit", "condition-query", "event-edit"]);
 const FAILURE_KINDS = new Set<string>(["address", "http", "zip", "manifest", "unexpected", "release-lookup", "not-stored", "no-apk"]);
 /** The lists of a reading's `surfaces`. */
-const SURFACES = ["widgets", "shortcuts", "home", "wallpapers", "keyboards", "autofill", "textActions", "television"];
+const SURFACES = ["widgets", "shortcuts", "home", "wallpapers", "keyboards", "autofill", "television"];
 const READING_KEY_RE = /^(sha256:[0-9a-f]{64}|asset:https:\/\/[\x21-\x7e]+)$/;
 const WORK_KEY_RE = /^(sha256:[0-9a-f]{64}|asset:https:\/\/[\x21-\x7e]+|github:[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+@[\x21-\x7e]+)$/;
 
@@ -161,9 +161,13 @@ export function checkReading(value: unknown): string[] {
   need(list(i["actions"], (a) => declaredText(a["action"]) && component(a["component"])), "interfaces.actions");
   const shizuku = i["shizuku"];
   need(isObject(shizuku) && typeof shizuku["permission"] === "boolean" && typeof shizuku["provider"] === "boolean", "interfaces.shizuku");
-  if (!current) return problems;
+  if (!current || !Array.isArray(i["shareTargets"])) return problems;
   const surfaces = value["surfaces"];
-  need(isObject(surfaces) && SURFACES.every((name) => components(surfaces[name])) && typeof surfaces["car"] === "boolean", "surfaces");
+  need(
+    (i["shareTargets"] as Json[]).every((s) => isObject(s) && texts(s["schemes"]) && typeof s["byDefault"] === "boolean"),
+    "interfaces.shareTargets",
+  );
+  need(isObject(surfaces) && SURFACES.every((name) => components(surfaces[name])) && typeof surfaces["car"] === "boolean" && list(surfaces["textActions"], (t) => component(t["component"]) && texts(t["mimeTypes"]) && texts(t["schemes"])), "surfaces");
   need(
     list(
       value["permissions"],

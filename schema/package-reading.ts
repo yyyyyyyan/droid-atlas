@@ -67,6 +67,10 @@ export interface PackageInterfaces {
     /** The filter names `SEND_MULTIPLE`: several items at once. */
     multiple: boolean;
     mimeTypes: Declared<string>[];
+    /** The schemes the same filter names. Shared content has no address, so a filter that names one takes none. Absent in format 1. */
+    schemes?: Declared<string>[];
+    /** The filter carries the `DEFAULT` category, without which Android does not offer it. Absent in format 1. */
+    byDefault?: boolean;
   }[];
   /** Activities that open links, with the schemes and hosts their filters name. */
   links: {
@@ -101,7 +105,7 @@ export interface PackageSurfaces {
   /** Autofill services. */
   autofill: DeclaredComponent[];
   /** Activities offered for text selected in another app (`PROCESS_TEXT`). */
-  textActions: DeclaredComponent[];
+  textActions: { component: DeclaredComponent; mimeTypes: Declared<string>[]; schemes: Declared<string>[] }[];
   /** Activities a television's launcher shows (`MAIN` with `LEANBACK_LAUNCHER`). */
   television: DeclaredComponent[];
   /** The application names an Android Auto description (`com.google.android.gms.car.application`). */

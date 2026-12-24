@@ -61,6 +61,7 @@ const VIEW = "android.intent.action.VIEW";
 const MAIN = "android.intent.action.MAIN";
 const PROCESS_TEXT = "android.intent.action.PROCESS_TEXT";
 const LAUNCHER = "android.intent.category.LAUNCHER";
+const DEFAULT = "android.intent.category.DEFAULT";
 const HOME = "android.intent.category.HOME";
 const LEANBACK_LAUNCHER = "android.intent.category.LEANBACK_LAUNCHER";
 const APPWIDGET_UPDATE = "android.appwidget.action.APPWIDGET_UPDATE";
@@ -279,11 +280,11 @@ export function readManifest(root: AxmlElement): ManifestFacts {
       if (startsFrom(LAUNCHER) && describes(element, SHORTCUTS_META)) surfaces.shortcuts.push(component);
       if (startsFrom(HOME)) surfaces.home.push(component);
       if (startsFrom(LEANBACK_LAUNCHER)) surfaces.television.push(component);
-      if (actions.includes(PROCESS_TEXT)) surfaces.textActions.push(component);
       for (const filter of filters) {
         const single = filter.actions.includes(SEND);
         const multiple = filter.actions.includes(SEND_MULTIPLE);
-        if (single || multiple) interfaces.shareTargets.push({ component, single, multiple, mimeTypes: filter.mimeTypes });
+        if (single || multiple) interfaces.shareTargets.push({ component, single, multiple, mimeTypes: filter.mimeTypes, schemes: filter.schemes, byDefault: filter.categories.includes(DEFAULT) });
+        if (filter.actions.includes(PROCESS_TEXT)) surfaces.textActions.push({ component, mimeTypes: filter.mimeTypes, schemes: filter.schemes });
         if (filter.actions.includes(VIEW) && filter.schemes.length) {
           interfaces.links.push({
             component,
@@ -304,6 +305,8 @@ export function readManifest(root: AxmlElement): ManifestFacts {
     ["actions", interfaces.actions],
     ...Object.entries(surfaces).flatMap(([name, list]): [string, unknown[]][] => (Array.isArray(list) ? [[name, list]] : [])),
     ...interfaces.shareTargets.map((s): [string, unknown[]] => ["content types", s.mimeTypes]),
+    ...interfaces.shareTargets.map((s): [string, unknown[]] => ["schemes", s.schemes ?? []]),
+    ...surfaces.textActions.map((s): [string, unknown[]] => ["content types", s.mimeTypes]),
     ...interfaces.links.flatMap((l): [string, unknown[]][] => [
       ["schemes", l.schemes],
       ["hosts", l.hosts],

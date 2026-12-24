@@ -6,11 +6,21 @@
 
 import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "../lib/fixtures.ts";
-import { ABILITY_TOKENS, detailsOf, hasAbility, isLink, matchingApps, packagesOf, type App } from "../lib/catalog.ts";
+import { ABILITY_TOKENS, androidPartOf, detailsOf, hasAbility, isLink, matchingApps, packagesOf, type App } from "../lib/catalog.ts";
 import { appRows, back, countStatus, entryOf, filtersSheet, hashOf, isWide, launch, openFilters, ready, renderedRowIds, resultList, rowOf, setRows, sheet, snapshot } from "../lib/app.ts";
-import { build, requireShape } from "../lib/pick.ts";
+import { build, SYNTHETIC } from "../lib/pick.ts";
 
 const PACKAGES = packagesOf(build);
+
+/**
+ * A shape the day's catalog may lack without being wrong: the readings are
+ * optional and grow over days, so their absence must not stop a refresh. The
+ * synthetic catalog is made to have every shape, so there it is a failure.
+ */
+function needs(present: boolean, shape: string): void {
+  if (SYNTHETIC) expect(present, `the synthetic catalog has no ${shape}`).toBe(true);
+  else test.skip(!present, `the catalog has no ${shape}`);
+}
 const APPS = build.apps.filter((app) => !isLink(app));
 
 /** The words of each choice, written out: the group in the sheet, the choice in it, and the phrase in the sentence for several apps and for one. */
@@ -74,11 +84,11 @@ const option = (panel: Locator, token: Token): Locator =>
   panel.getByRole("region", { name: WORDS[token][0] }).getByRole("button", { name: new RegExp(`^${WORDS[token][1]} [\\d,]+$`) });
 
 test.beforeEach(() => {
-  requireShape(PACKAGES !== null, "packages part");
+  needs(PACKAGES !== null, "packages part");
 });
 
 test("from the full list: nothing is chosen, a choice changes the sentence and the count, and each phrase takes its choice back", async ({ page }) => {
-  requireShape(PAIR !== null, "two abilities an app has together");
+  needs(PAIR !== null, "two abilities an app has together");
   if (!PAIR) return;
   const [first, second] = PAIR;
   await launch(page, "#/");
@@ -114,7 +124,7 @@ test("from the full list: nothing is chosen, a choice changes the sentence and t
 
 test("the first row stays in view on a phone under two choices, and nothing scrolls sideways at 320 px", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "phone", "phone layout");
-  requireShape(PAIR !== null, "two abilities an app has together");
+  needs(PAIR !== null, "two abilities an app has together");
   if (!PAIR) return;
   for (const [width, height] of [[390, 844], [320, 640]] as const) {
     await page.setViewportSize({ width, height });
@@ -142,7 +152,7 @@ test("every choice in the sheet has the count of the catalog's files", async ({ 
 });
 
 test("an address with choices opens the same list after a reload and in another window, and Back leaves it whole", async ({ page, context }) => {
-  requireShape(PAIR !== null, "two abilities an app has together");
+  needs(PAIR !== null, "two abilities an app has together");
   if (!PAIR) return;
   const text = said(...PAIR);
   await launch(page, "#/");
@@ -189,7 +199,7 @@ test("Explore's way in opens the choices on the full list, and Back closes them,
 });
 
 test("by keyboard alone: ask, choose, read the sentence, take a phrase away, and the focus stays in it", async ({ page }) => {
-  requireShape(PAIR !== null, "two abilities an app has together");
+  needs(PAIR !== null, "two abilities an app has together");
   if (!PAIR) return;
   const [first, second] = PAIR;
   await launch(page, "#/all");
@@ -216,9 +226,19 @@ test("by keyboard alone: ask, choose, read the sentence, take a phrase away, and
   await expect(question(page)).toBeFocused();
 });
 
+test("on a phone, a panel opened by the question gives its focus to the sentence that replaced it", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "phone", "the panel leaves the screen in its own time only here");
+  await launch(page, "#/all");
+  await question(page).click();
+  await option(filtersSheet(page), "no-camera").click();
+  await filtersSheet(page).getByRole("button", { name: "Show them", exact: true }).click();
+  await expect(filtersSheet(page)).toBeHidden();
+  await expect(page.getByRole("main").getByRole("button", { name: "Add to what the app should do" })).toBeFocused();
+});
+
 test("one line says whose word it is and how many apps have no answer", async ({ page }) => {
   const token = ABILITY_TOKENS.slice(0, 16).find((candidate) => holding(candidate).length > 0 && APPS.some((app) => PACKAGES?.[app.id]?.unknown.includes(candidate) ?? true));
-  requireShape(token !== undefined, "ability with a yes and an unknown");
+  needs(token !== undefined, "ability with a yes and an unknown");
   if (!token) return;
   const unknown = APPS.filter((app) => PACKAGES?.[app.id]?.unknown.includes(token) ?? true).length;
   await launch(page, `#/all?f=${token}`);
@@ -231,7 +251,7 @@ test("one line says whose word it is and how many apps have no answer", async ({
 
 test("a row says what the package declares, in either density, at the height it had", async ({ page }) => {
   const [app] = holding("tile").filter((candidate) => (PACKAGES?.[candidate.id]?.read?.tiles ?? 0) > 1);
-  requireShape(app !== undefined, "app with several switches");
+  needs(app !== undefined, "app with several switches");
   if (!app) return;
   const read = PACKAGES?.[app.id]?.read;
   const proof = new RegExp(`declares ${read?.tiles} switches \\(tiles\\)`);
@@ -250,7 +270,7 @@ test("a row says what the package declares, in either density, at the height it 
 test("an app's details say what the version read can do, with its source and day once, and each fact leads to its list", async ({ page }) => {
   const app = holding("tile").find((candidate) => PACKAGES?.[candidate.id]?.read);
   const read = app && PACKAGES?.[app.id]?.read;
-  requireShape(read !== undefined, "app read with a switch");
+  needs(read !== undefined, "app read with a switch");
   if (!app || !read) return;
   await launch(page, `#/all?app=${app.id}`);
   const block = sheet(page).getByRole("region", { name: "What it can do", exact: true });
@@ -267,11 +287,11 @@ test("an app's details say what the version read can do, with its source and day
 
 test("a region joins the sentence and leaves it; a filter that is not a place stays a chip", async ({ page }) => {
   const region = build.atlas.regions.find(({ id }) => holding("no-camera").some((app) => app.regions.has(id)));
-  requireShape(region !== undefined, "region with an app that never asks for the camera");
+  needs(region !== undefined, "region with an app that never asks for the camera");
   if (!region) return;
   const tokens = ["no-camera", "open", `r:${region.id}`];
   const count = matchingApps(build, "", tokens).length;
-  requireShape(count > 0, "open-source app there");
+  needs(count > 0, "open-source app there");
   await launch(page, `#/search?f=${tokens.join(",")}`);
   await expect.poll(() => sentenceText(page)).toBe(`${count} ${count === 1 ? "app" : "apps"} in ${region.name} that ${WORDS["no-camera"][count === 1 ? 3 : 2]}`);
   await expect(page.getByRole("group", { name: "Active filters" }).getByRole("button", { name: /, remove filter$/ })).toHaveCount(1);
@@ -280,7 +300,7 @@ test("a region joins the sentence and leaves it; a filter that is not a place st
 });
 
 test("choices are kept in a pin and named by what they say", async ({ page }) => {
-  requireShape(holding("no-camera").length > 0, "app that never asks for the camera");
+  needs(holding("no-camera").length > 0, "app that never asks for the camera");
   await launch(page, "#/search?f=no-camera");
   await page.getByRole("button", { name: "Pin", exact: true }).click();
   await phrase(page, "no-camera").click();
@@ -317,9 +337,10 @@ test("on a wide screen the choices stand beside the list, which changes as they 
 
 test("the permission answers of an app an index lists are the ones its permission list gives", async ({ page: _page }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop", "reads files only; run once");
+  const level = androidPartOf(build)?.android.apiLevel ?? Infinity;
   const asks = (app: App, names: string[]): boolean => (["fdroid", "izzy"] as const).some((origin) => {
     const { permissions = [], permissionCaps = {} } = detailsOf(build, app.id, origin);
-    return permissions.some((name) => names.includes(name) && (permissionCaps[name] ?? Infinity) >= 37);
+    return permissions.some((name) => names.includes(name) && (permissionCaps[name] ?? Infinity) >= level);
   });
   const wrong = APPS.filter((app) => app.fdroid || app.izzy).flatMap((app) => [
     ...(hasAbility(app, "no-camera") === asks(app, ["android.permission.CAMERA"]) ? [`${app.id}: camera`] : []),

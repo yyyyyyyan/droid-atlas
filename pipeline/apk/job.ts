@@ -172,7 +172,8 @@ export function readingOwner(app: App, izzy = false): string | null {
   return slug && app.github?.release?.hasApk ? `github:${slug}` : null;
 }
 
-function githubSlug(app: App): string | null {
+/** The GitHub repository an app's releases are looked up in, under its current name, in lower case. */
+export function githubSlug(app: App): string | null {
   const slug = app.repo?.host === "github" ? (app.github?.movedTo ?? app.repo.slug) : null;
   return slug && SLUG_RE.test(slug) && slug.split("/").every((part) => part !== "." && part !== "..") ? slug.toLowerCase() : null;
 }

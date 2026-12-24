@@ -186,7 +186,7 @@ function AppRow({ entry, index, total, density, mixed, hidden, selected, sort, m
   const { app } = entry;
   const compact = density === "compact";
   const summary = app.summary?.value ?? rowFallback(entry);
-  const place = proof ?? meta ?? (mixed && entry.category ? entry.category.name : null);
+  const place = (meta && proof ? `${meta} · ${proof}` : proof) ?? meta ?? (mixed && entry.category ? entry.category.name : null);
   const line = rowLine(listWidth.value, isWide.value);
   const chips = compact
     ? compactTags(model, entry, hidden, 3, line + COMPACT_EXTRA, marks)

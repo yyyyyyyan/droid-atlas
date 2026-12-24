@@ -174,11 +174,12 @@ export function AppList({
   }, [panelRequest]);
 
   /* The control that opened a sheet may be gone when it closes (the search field's own Filters button exists only while typing); focus then goes to the bar's. */
-  const focusBar = (selector: string): void => {
+  const focusBar = (...selectors: string[]): void => {
     requestAnimationFrame(() => {
       const active = document.activeElement;
       const stranded = !active || active === document.body || active.closest("dialog:not([open])") !== null;
-      if (stranded) sectionRef.current?.querySelector<HTMLElement>(selector)?.focus({ preventScroll: true });
+      const found = selectors.map((selector) => sectionRef.current?.querySelector<HTMLElement>(selector)).find(Boolean);
+      if (stranded) found?.focus({ preventScroll: true });
     });
   };
 
@@ -435,7 +436,8 @@ export function AppList({
       )}
       <FilterPanel
         open={panelOpen}
-        onClose={() => { setPanelOpen(false); focusBar(".bar-filter"); }}
+        onClose={() => setPanelOpen(false)}
+        onClosed={() => focusBar(".say-more", ".bar-filter")}
         scope={scope}
         query={query}
         offered={offered}
@@ -518,6 +520,8 @@ function SortSheet({ open, onClose, choices, sort, onSort, density, onDensity }:
 interface PanelProps {
   open: boolean;
   onClose(): void;
+  /** Runs once the panel has left the screen. The question that opened it may have become a sentence by then. */
+  onClosed(): void;
   scope: readonly Entry[];
   query: Query;
   /** The tokens this list offers: everything the vocabulary has except what the page itself stands for. */
@@ -603,7 +607,7 @@ function AntiFeatureOptions({ defs, vocabulary, query, counts, onChange }: {
   );
 }
 
-function FilterPanel({ open, onClose, scope, query, offered, sentence, resultCount, noun, nounPlural, onChange }: PanelProps) {
+function FilterPanel({ open, onClose, onClosed, scope, query, offered, sentence, resultCount, noun, nounPlural, onChange }: PanelProps) {
   const { vocabulary, model } = useServices();
   const [expanded, setExpanded] = useState<ReadonlySet<GroupId>>(new Set());
   const counts = useMemo(
@@ -612,7 +616,7 @@ function FilterPanel({ open, onClose, scope, query, offered, sentence, resultCou
   );
 
   return (
-    <BottomSheet open={open} onClose={onClose} class="panel" labelledBy="filter-title" onShown={(dialog) => dialog.querySelector<HTMLElement>("#filter-title")?.focus()}>
+    <BottomSheet open={open} onClose={onClose} onClosed={onClosed} class="panel" labelledBy="filter-title" onShown={(dialog) => dialog.querySelector<HTMLElement>("#filter-title")?.focus()}>
       <header class="bsheet-head">
         <SheetHandle />
         <h2 id="filter-title" class="bsheet-title" tabIndex={-1}>Filters</h2>

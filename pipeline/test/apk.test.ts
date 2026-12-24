@@ -651,11 +651,22 @@ test("the places an app shows on a phone are read where Android looks for them",
     el("service", { name: ".Fill" }, [filter(["android.service.autofill.AutofillService"])]),
   ]);
   assert.deepEqual(
-    Object.fromEntries(Object.entries(surfaces).map(([name, list]) => [name, Array.isArray(list) ? named(list) : list])),
+    Object.fromEntries(Object.entries(surfaces).map(([name, list]) => [name, Array.isArray(list) ? named(list.map((one) => ("component" in one ? one.component : one))) : list])),
     { widgets: ["Widget"], shortcuts: ["Main"], home: ["Home"], wallpapers: ["Sky"], keyboards: ["Ime"], autofill: ["Fill"], textActions: ["Look"], television: ["Tv"], car: true },
   );
+  assert.deepEqual([surfaces.textActions[0]?.mimeTypes, surfaces.textActions[0]?.schemes], [["text/plain"], []]);
   assert.equal(surfaces.widgets[0]?.exported, false);
   assert.deepEqual(surfaces.keyboards[0]?.enabled, { unread: "resource-reference", ref: "0x7f050001" });
+});
+
+test("a share target keeps the schemes and the DEFAULT category of its own filter", () => {
+  const { interfaces } = declaring([
+    el("activity", { name: ".Share" }, [
+      filter(["android.intent.action.SEND"], ["android.intent.category.DEFAULT"], [{ mimeType: "image/*" }]),
+      filter(["android.intent.action.SEND", "android.intent.action.VIEW"], [], [{ scheme: "content", mimeType: "image/*" }]),
+    ]),
+  ]);
+  assert.deepEqual(interfaces.shareTargets.map((target) => [target.schemes, target.byDefault]), [[[], true], [["content"], false]]);
 });
 
 test("a declaration in the wrong place, of the wrong kind or without its file is not read as a place", () => {

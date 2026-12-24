@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ABILITIES, permissionAnswers, permissionsFrom, PLACES, proofOf, surfaceAnswers, typesMeet, type AbilityId, type Answer } from "../../schema/abilities.ts";
+import { ABILITIES, askedUntil, permissionAnswers, permissionsFrom, PLACES, proofOf, surfaceAnswers, typesMeet, type AbilityId, type Answer } from "../../schema/abilities.ts";
 import type { CurrentReading, DeclaredComponent, PackageInterfaces, PackageSurfaces, RequestedPermission } from "../../schema/package-reading.ts";
 import { earlierReading, reading } from "./readings.ts";
 
@@ -28,7 +28,7 @@ const CARRIERS: Record<string, { started: "by the system" | "by another app"; ma
   keyboard: { started: "by the system", make: (c) => ({ surfaces: { ...EMPTY.surfaces, keyboards: [c] } }) },
   passwords: { started: "by the system", make: (c) => ({ surfaces: { ...EMPTY.surfaces, autofill: [c] } }) },
   tv: { started: "by the system", make: (c) => ({ surfaces: { ...EMPTY.surfaces, television: [c] } }) },
-  selection: { started: "by another app", make: (c) => ({ surfaces: { ...EMPTY.surfaces, textActions: [c] } }) },
+  selection: { started: "by another app", make: (c) => ({ surfaces: { ...EMPTY.surfaces, textActions: [{ component: c, mimeTypes: ["text/plain"], schemes: [] }] } }) },
   tasker: { started: "by another app", make: (c) => ({ interfaces: { ...EMPTY.interfaces, taskerPlugin: [{ role: "action-edit", component: c }] } }) },
   photo: { started: "by another app", make: (c) => ({ interfaces: { ...EMPTY.interfaces, shareTargets: [{ component: c, single: true, multiple: false, mimeTypes: ["image/*"] }] } }) },
 };
@@ -67,13 +67,27 @@ test("a content type matches with a wildcard on either side and nowhere else", (
 });
 
 test("a share target answers by the types it names: none is no, one that was not read unknown", () => {
-  const share = (mimeTypes: CurrentReading["interfaces"]["shareTargets"][number]["mimeTypes"], more: Partial<DeclaredComponent> = {}) => ({ component: part(more), single: false, multiple: true, mimeTypes });
+  const share = (mimeTypes: CurrentReading["interfaces"]["shareTargets"][number]["mimeTypes"], more: Partial<DeclaredComponent> = {}) => ({ component: part(more), single: true, multiple: true, mimeTypes, schemes: [], byDefault: true });
   assert.equal(answer("photo", { shareTargets: [share([])] }), "no");
   assert.equal(answer("photo", { shareTargets: [share(["text/plain"])] }), "no");
   assert.equal(answer("photo", { shareTargets: [share([REF])] }), "unknown");
   assert.equal(answer("photo", { shareTargets: [share([REF, "image/jpeg"])] }), "yes");
   assert.equal(answer("photo", { shareTargets: [share(["image/jpeg"], { exported: false }), share(["text/plain"])] }), "no");
   assert.equal(answer("document", { shareTargets: [share(["*/*"], { enabled: false })] }), "unknown");
+});
+
+test("a filter Android would not offer for one shared item is no", () => {
+  const target = { component: part(), single: true, multiple: false, mimeTypes: ["image/*"], schemes: [], byDefault: true };
+  assert.equal(answer("photo", { shareTargets: [target] }), "yes");
+  assert.equal(answer("photo", { shareTargets: [{ ...target, schemes: ["content"] }] }), "no", "shared content has no address, so a scheme never matches");
+  assert.equal(answer("photo", { shareTargets: [{ ...target, byDefault: false }] }), "no");
+  assert.equal(answer("photo", { shareTargets: [{ ...target, single: false, multiple: true }] }), "no", "several at once only");
+  const { schemes: _schemes, byDefault: _byDefault, ...before } = target;
+  assert.equal(surfaceAnswers(earlierReading({ interfaces: { shareTargets: [before] } })).photo, "yes", "the earlier format does not say");
+  const action = { component: part(), mimeTypes: ["text/plain"], schemes: [] };
+  assert.equal(answer("selection", {}, { textActions: [action] }), "yes");
+  assert.equal(answer("selection", {}, { textActions: [{ ...action, mimeTypes: ["image/*"] }] }), "no");
+  assert.equal(answer("selection", {}, { textActions: [{ ...action, mimeTypes: [] }] }), "no");
 });
 
 test("nothing read is unknown, and the earlier format answers only what it holds", () => {
@@ -119,6 +133,11 @@ test("a permission asked for only up to an earlier Android does not count, excep
   assert.equal(permissionAnswers(list(["android.permission.CAMERA", { unread: "unexpected-value" }]), LEVEL)["no-camera"], "unknown");
 });
 
+test("a permission still asked for on earlier versions is named with the last of them", () => {
+  const lists = [list(["android.permission.ACCESS_FINE_LOCATION", 30], ["android.permission.ACCESS_COARSE_LOCATION", 28], "android.permission.CAMERA"), list(["android.permission.READ_CONTACTS", LEVEL])];
+  assert.deepEqual(askedUntil(lists, LEVEL), { "no-location": 30 });
+});
+
 test("the app's own permissions never count, and another app's whose name only starts alike does", () => {
   assert.equal(permissionAnswers(list("org.example.app.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"), LEVEL)["no-permissions"], "yes");
   assert.equal(permissionAnswers(list("org.example.application.READ"), LEVEL)["no-permissions"], "no");
@@ -139,7 +158,7 @@ test("of two lists for one app, one that asks decides", () => {
 });
 
 test("the proof counts what answers yes and names the narrowest type", () => {
-  const share = (mimeTypes: string[], more: Partial<DeclaredComponent> = {}) => ({ component: part(more), single: true, multiple: false, mimeTypes });
+  const share = (mimeTypes: string[], more: Partial<DeclaredComponent> = {}) => ({ component: part(more), single: true, multiple: false, mimeTypes, schemes: [], byDefault: true });
   assert.deepEqual(
     proofOf(reading({
       interfaces: {

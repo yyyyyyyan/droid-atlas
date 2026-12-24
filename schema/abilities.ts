@@ -105,12 +105,21 @@ function meets(declared: Declared<string>, asked: string): Answer {
   return typeof declared !== "string" ? "unknown" : typesMeet(declared, asked) ? "yes" : "no";
 }
 
+/** Whether a component takes content of a type that comes without an address: its filter names the type and no scheme. */
+function takes(target: { component: DeclaredComponent; mimeTypes: readonly Declared<string>[]; schemes?: readonly Declared<string>[] }, asked: string): Answer {
+  const reach = reachable(target.component);
+  const type = either(target.mimeTypes.map((mime) => meets(mime, asked)));
+  if (reach === "no" || type === "no" || (target.schemes?.length ?? 0) > 0) return "no";
+  return reach === "yes" && type === "yes" ? "yes" : "unknown";
+}
+
+/** The share targets Android offers for one item. A reading of format 1 does not say which filters lack `DEFAULT`, so it counts them. */
+function offered(reading: PackageReading): PackageReading["interfaces"]["shareTargets"] {
+  return reading.interfaces.shareTargets.filter((target) => target.single && target.byDefault !== false);
+}
+
 function shared(reading: PackageReading, asked: string): Answer {
-  return either(reading.interfaces.shareTargets.map((target) => {
-    const reach = reachable(target.component);
-    const type = either(target.mimeTypes.map((mime) => meets(mime, asked)));
-    return reach === "no" || type === "no" ? "no" : reach === "yes" && type === "yes" ? "yes" : "unknown";
-  }));
+  return either(offered(reading).map((target) => takes(target, asked)));
 }
 
 /** How each ability that is not about permissions follows from a reading. A reading of format 1 has no surfaces. */
@@ -126,14 +135,14 @@ const RULES: Readonly<Record<SurfaceAbility, (reading: PackageReading) => Answer
   sound: (reading) => shared(reading, SHARED_TYPES.sound),
   document: (reading) => shared(reading, SHARED_TYPES.document),
   keyboard: (reading) => surface(reading, "keyboards", present),
-  selection: (reading) => surface(reading, "textActions", reachable),
+  selection: (reading) => (reading.format === 1 ? "unknown" : either(reading.surfaces.textActions.map((action) => takes(action, "text/plain")))),
   passwords: (reading) => surface(reading, "autofill", present),
   tasker: (reading) => either(reading.interfaces.taskerPlugin.map((plugin) => reachable(plugin.component))),
   tv: (reading) => surface(reading, "television", present),
   car: (reading) => (reading.format === 1 ? "unknown" : reading.surfaces.car ? "yes" : "no"),
 };
 
-type SurfaceList = "widgets" | "shortcuts" | "home" | "wallpapers" | "keyboards" | "autofill" | "textActions" | "television";
+type SurfaceList = "widgets" | "shortcuts" | "home" | "wallpapers" | "keyboards" | "autofill" | "television";
 
 function surface(reading: PackageReading, list: SurfaceList, counts: (component: DeclaredComponent) => Answer): Answer {
   return reading.format === 1 ? "unknown" : either(reading.surfaces[list].map(counts));
@@ -173,6 +182,20 @@ export function permissionAnswers(list: PermissionList, apiLevel: number): Recor
     "no-contacts": never(ASKED["no-contacts"]),
     "no-permissions": counted.some(({ name }) => typeof name === "string") ? "no" : unsure ? "unknown" : "yes",
   };
+}
+
+/**
+ * For each "never asks for" whose permission is asked for on earlier Android
+ * versions, the last API level it is asked for on, so that nothing says the
+ * package does not declare it.
+ */
+export function askedUntil(lists: readonly PermissionList[], apiLevel: number): Partial<Record<PermissionAbility, number>> {
+  const until: Partial<Record<PermissionAbility, number>> = {};
+  for (const [id, names] of Object.entries(ASKED) as [keyof typeof ASKED, readonly string[]][]) {
+    const caps = lists.flatMap((list) => list.permissions).flatMap(({ name, maxSdkVersion: cap }) => (typeof name === "string" && names.includes(name) && typeof cap === "number" && cap < apiLevel ? [cap] : []));
+    if (caps.length > 0) until[id] = Math.max(...caps);
+  }
+  return until;
 }
 
 const UNKNOWN_PERMISSIONS: Readonly<Record<PermissionAbility, Answer>> = {
@@ -229,12 +252,9 @@ export function proofOf(reading: PackageReading): AbilityProof {
   if (widgets > 0) proof.widgets = widgets;
   const roles = reading.interfaces.taskerPlugin.filter((plugin) => reachable(plugin.component) === "yes").map((plugin) => plugin.role);
   if (roles.length > 0) proof.tasker = [...new Set(roles)].sort();
-  const taken = reading.interfaces.shareTargets
-    .filter((target) => reachable(target.component) === "yes")
-    .flatMap((target) => target.mimeTypes)
-    .filter((type) => typeof type === "string");
   for (const [id, asked] of Object.entries(SHARED_TYPES) as [ShareAbility, string][]) {
-    const [narrowest] = taken.filter((type) => typesMeet(type, asked)).sort((a, b) => breadth(a) - breadth(b));
+    const taken = offered(reading).filter((target) => takes(target, asked) === "yes").flatMap((target) => target.mimeTypes);
+    const [narrowest] = taken.filter((type) => typeof type === "string").filter((type) => typesMeet(type, asked)).sort((a, b) => breadth(a) - breadth(b));
     if (narrowest !== undefined) proof.types = { ...proof.types, [id]: narrowest };
   }
   return proof;

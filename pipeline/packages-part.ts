@@ -11,6 +11,7 @@
 import { existsSync, statSync } from "node:fs";
 import {
   ABILITIES,
+  askedUntil,
   permissionListOf,
   permissionsFrom,
   proofOf,
@@ -22,7 +23,7 @@ import {
 import type { App, DetailsEntry } from "../schema/catalog.ts";
 import type { PackageReading } from "../schema/package-reading.ts";
 import type { AppAbilities, PackageRead, PackagesPart, PartHeader } from "../schema/parts.ts";
-import { ownerOf, readingOwner } from "./apk/job.ts";
+import { githubSlug, ownerOf, readingOwner } from "./apk/job.ts";
 import { isCurrent, loadStore } from "./apk/store.ts";
 
 /** Largest readings file opened. The job's store is a few megabytes; a larger file is not one. */
@@ -69,15 +70,14 @@ function byOwner(readings: readonly PackageReading[]): Map<string, PackageReadin
  */
 export function readingsByApp(apps: readonly App[], readings: readonly PackageReading[]): Map<string, PackageReading> {
   const newest = byOwner(readings);
-  const owners = new Map(apps.map((app) => [app.id, readingOwner(app)]));
-  const sharing = new Map<string, number>();
-  for (const owner of owners.values()) if (owner !== null) sharing.set(owner, (sharing.get(owner) ?? 0) + 1);
+  const sharing = new Map<string | null, number>();
+  for (const app of apps) sharing.set(githubSlug(app), (sharing.get(githubSlug(app)) ?? 0) + 1);
   const found = new Map<string, PackageReading>();
   for (const app of apps) {
-    const owner = owners.get(app.id) ?? null;
+    const owner = readingOwner(app);
     const reading = owner === null ? undefined : newest.get(owner);
     if (owner === null || !reading) continue;
-    const own = app.packages.length > 0 ? app.packages.includes(reading.package) : sharing.get(owner) === 1;
+    const own = app.packages.length > 0 ? app.packages.includes(reading.package) : sharing.get(githubSlug(app)) === 1;
     if (own) found.set(app.id, reading);
   }
   return found;
@@ -113,7 +113,9 @@ function answersFor(app: App, reading: PackageReading | null, details: Record<"f
   /* The facet is what the indexes state of the internet, and the filter has one count. */
   if (app.facets.noInternet !== null) answers["no-internet"] = app.facets.noInternet ? "yes" : "no";
   const having = (answer: Answer): AbilityId[] => ABILITIES.filter(({ id }) => answers[id] === answer).map(({ id }) => id);
-  return { yes: having("yes"), unknown: having("unknown"), ...(reading ? { read: readOf(app, reading) } : {}) };
+  const yes = having("yes");
+  const until = Object.fromEntries(Object.entries(askedUntil(lists, apiLevel)).filter(([id]) => yes.includes(id as AbilityId)));
+  return { yes, unknown: having("unknown"), ...(Object.keys(until).length > 0 ? { until } : {}), ...(reading ? { read: readOf(app, reading) } : {}) };
 }
 
 const isApp = (app: App): boolean => app.listings.some((listing) => listing.kind === "app");

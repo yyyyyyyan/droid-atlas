@@ -825,4 +825,10 @@ test("a stored reading of the current format needs its surfaces and permissions 
   assert.deepEqual(checkReading({ ...current, permissions: [{ name: "two words", maxSdkVersion: null }] }), ["permissions"]);
   assert.deepEqual(checkReading({ ...current, permissions: [{ name: "a.B", maxSdkVersion: -1 }] }), ["permissions"]);
   assert.deepEqual(checkReading({ ...current, format: 3 }), ["format"]);
+  const target = { component: { type: "activity", name: "a.B", exported: null, enabled: null, permission: null }, single: true, multiple: false, mimeTypes: [] };
+  const sharing = (shareTargets: unknown[]) => ({ ...current, interfaces: { ...current.interfaces, shareTargets } });
+  assert.deepEqual(checkReading(sharing([target])), ["interfaces.shareTargets"]);
+  assert.deepEqual(checkReading(sharing([{ ...target, schemes: [], byDefault: true }])), []);
+  assert.deepEqual(checkReading(sharing([null])), ["interfaces.shareTargets", "interfaces.shareTargets"]);
+  assert.deepEqual(checkReading({ ...current, surfaces: { ...surfaces, textActions: [target.component] } }), ["surfaces"]);
 });

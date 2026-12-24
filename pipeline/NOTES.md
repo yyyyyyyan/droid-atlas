@@ -709,6 +709,8 @@ the documents leave open:
 - **A widget needs both of what Android asks for**: a receiver of
   `APPWIDGET_UPDATE` and the file its `meta-data` names. Shortcuts likewise
   need a launcher activity. A half declaration shows nothing on a phone.
+- **One answer keeps the index's rule.** The internet facet of an app an index
+  lists counts a declaration capped at an old Android version as asking.
 - **Not read:** whether `<application>` itself is disabled, and the
   `requiredFeature` attributes of a permission.
 

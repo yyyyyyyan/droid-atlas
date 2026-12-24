@@ -52,6 +52,11 @@ test("a file of a repository that ships several apps goes to the app with its pa
   assert.deepEqual(taken([app("photos", { slug: "o/suite" })], [photos]), { photos: "github:org.example.photos@1.0" });
 });
 
+test("an app on F-Droid counts among those that have the repository", () => {
+  const auth = reading({ pkg: "org.example.auth", slug: "o/suite" });
+  assert.deepEqual(taken([app("auth", { index: [facts("fdroid", "org.example.auth")], slug: "o/suite" }), app("photos", { slug: "o/suite" })], [auth]), {});
+});
+
 test("of two readings of one app the newest is used", () => {
   const readings = [reading({ version: "new", readAt: "2026-11-21T08:00:00Z" }), reading({ version: "old", file: "z.apk", readAt: "2026-11-20T08:00:00.000Z" })];
   for (const order of [readings, [...readings].reverse()]) assert.deepEqual(taken([app("a", { index: [facts("fdroid", "org.example.app")] })], order), { a: "fdroid:org.example.app@new" });
@@ -66,6 +71,8 @@ test("permissions of an app an index lists follow the index, of any other its pa
   const never = (id: string): string[] => apps[id]?.yes.filter((one) => one.startsWith("no-")) ?? [];
   assert.deepEqual(never("listed"), ["no-internet", "no-location", "no-camera", "no-contacts"]);
   assert.deepEqual(never("own"), ["no-location", "no-microphone", "no-contacts"]);
+  assert.deepEqual(apps["listed"]?.until, { "no-contacts": 22 });
+  assert.equal(apps["own"]?.until, undefined);
   assert.equal(apps["listed"]?.read?.permissions, undefined, "an index counts them already");
   assert.equal(apps["own"]?.read?.permissions, 2);
 });

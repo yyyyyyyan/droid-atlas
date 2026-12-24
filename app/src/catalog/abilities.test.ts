@@ -153,6 +153,12 @@ describe("what a row and the details say", () => {
     expect(proofFor(entry("a"), ["tile", "no-camera"])).toBe("1.0 declares 9 switches (tiles) · 2.0 declares no camera permission");
   });
 
+  test("a permission still declared for earlier versions is said to be, on the row and in the details", () => {
+    const older = { ...entry("d"), can: { ...can(["no-camera"]), until: { "no-camera": 30 } } };
+    expect(proofFor(older, ["no-camera"])).toBe("1.0 declares camera permission up to Android 11");
+    expect(factsFor(model, older).find((fact) => fact.key === "never")?.lines[0]?.links?.map((link) => link.label)).toEqual(["Camera (declared up to Android 11)"]);
+  });
+
   test("Tasker roles, any file, and a version that is missing or long", () => {
     const of = (read: Parameters<typeof can>[2]) => ({ ...entry("b"), can: can(["tasker", "photo", "text"], [], read) });
     expect(declaredWords(of({ tasker: ["action-edit", "action-fire", "event-edit"] }), "tasker")).toBe("Tasker actions and events");
@@ -202,14 +208,14 @@ describe("reading the part", () => {
     const read = readPackages({
       apiLevel: 37,
       apps: {
-        good: { yes: ["tile", "teleport", 4], unknown: ["photo"], read: { version: 7, from: "github", on: "2026-11-10", tiles: "many", types: { photo: 3, text: "text/*" }, tasker: "x" } },
+        good: { yes: ["tile", "teleport", 4], unknown: ["photo"], until: { "no-camera": 30, "no-location": "x" }, read: { version: 7, from: "github", on: "2026-11-10", tiles: "many", types: { photo: 3, text: "text/*" }, tasker: "x" } },
         elsewhere: { yes: ["tile"], unknown: [], read: { version: "1", from: "elsewhere", on: "2026-11-10" } },
         bad: { yes: "tile" },
         worse: null,
       },
     });
     expect(read).toEqual({
-      good: { yes: ["tile"], unknown: ["photo"], read: { version: null, from: "github", on: "2026-11-10", types: { text: "text/*" }, tasker: [] } },
+      good: { yes: ["tile"], unknown: ["photo"], until: { "no-camera": 30 }, read: { version: null, from: "github", on: "2026-11-10", types: { text: "text/*" }, tasker: [] } },
       elsewhere: { yes: ["tile"], unknown: [] },
     });
   });
