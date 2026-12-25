@@ -100,6 +100,17 @@ describe("what each place on the drawn phone holds", () => {
     expect(none).toMatchObject({ count: 0, on: ["widget"], apps: [] });
   });
 
+  test("where nobody is known to show, a place and a choice say so while some app of the list has no answer, and no otherwise", () => {
+    expect(place("tv-and-car")).toMatchObject({ count: 0, unknown: true });
+    expect(choice(place("share-sheet"), "sound")).toMatchObject({ count: 0, unknown: true });
+    expect(place("quick-settings")).toMatchObject({ count: 4, unknown: false });
+    const answered = "bare";
+    expect(place("tv-and-car", "", answered)).toMatchObject({ count: 0, unknown: false });
+    expect(choice(place("share-sheet", "", answered), "sound")).toMatchObject({ count: 0, unknown: false });
+    expect(place("share-sheet", "", "unstarred"), "one of its choices is open").toMatchObject({ count: 0, unknown: true });
+    expect(place("home-screen", "widget,photo"), "a list that holds nothing leaves nothing open").toMatchObject({ count: 0, unknown: false });
+  });
+
   test("without package readings nothing is in any place", () => {
     const bare = buildModel(catalog({ apps: APPS }), 0, null);
     const words = buildVocabulary(bare);
