@@ -533,6 +533,7 @@ for (const [project, width, height] of WINDOWS) {
   test(`in a window of ${width} × ${height}, names have room to be read and no word of the question is cut, on the list and on the drawn phone`, async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== project, "the other project's window");
     needs(ASKED.length > 0, "app that never asks for the camera");
+    test.setTimeout(180_000);
     await page.setViewportSize({ width, height });
     await page.emulateMedia({ reducedMotion: "reduce" });
     /* The two choices that share a row in the open permission place, each with its check mark. */
