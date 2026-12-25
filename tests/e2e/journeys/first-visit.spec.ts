@@ -75,6 +75,13 @@ test("the parts no first view needs follow by themselves, and a page whose part 
   await expect(page.getByRole("heading", { level: 1, name: "Data health" })).toBeVisible();
 });
 
+test("the drawn phone's address asks for its drawing beside the catalog, and is drawn whole", async ({ page }) => {
+  test.skip(!build.manifest.files.some((file) => file.role === "packages"), "the build says nothing of the packages");
+  const files = await beforeUse(page, "/#/phone");
+  expect(files.filter((file) => file.startsWith("assets/") && !file.endsWith(".woff2")).sort()).toEqual(["assets/Phone.css", "assets/Phone.js", "assets/index.css", "assets/index.js"]);
+  await expect(page.getByRole("list", { name: "Places on a phone" })).toBeVisible();
+});
+
 test("a press in the filter panel changes the counts before the rows behind it", async ({ page }) => {
   await launch(page, "#/all");
   const filters = await openFilters(page);
