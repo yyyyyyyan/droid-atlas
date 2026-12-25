@@ -383,6 +383,36 @@ test("the focus is never lost: a choice that now holds nothing keeps it, and a p
   await expect(page.locator(":focus")).toHaveCount(1);
 });
 
+test("what was asked on the drawn phone can be pinned beside its list, and the pin opens in Search with the same apps", async ({ page }) => {
+  await launch(page, "#/phone");
+  await expect(main(page).getByRole("button", { name: "Pin", exact: true })).toHaveCount(0);
+  await place(page, "When you share").click();
+  await choice(open(page, "When you share"), "Accepts photos").click();
+  await page.keyboard.press("Escape");
+  await main(page).getByRole("button", { name: "Pin", exact: true }).click();
+  await expect(main(page).getByRole("button", { name: "Pinned", exact: true })).toHaveAttribute("aria-pressed", "true");
+  expect(hashOf(page)).toBe("#/phone?f=photo");
+  await launch(page, "#/search");
+  await page.getByRole("region", { name: "Pins" }).getByRole("button", { name: new RegExp(`photo.*${holding("photo").length}$`, "i") }).click();
+  await expect.poll(() => hashOf(page)).toBe("#/search?f=photo");
+  await expect(countStatus(page)).toHaveText(apps(holding("photo").length));
+});
+
+test("a window too low for the drawing has the list and its own question instead, and turned back it has the phone with the same choices", async ({ page }) => {
+  await launch(page, "#/phone");
+  const upright = page.viewportSize() ?? { width: 384, height: 688 };
+  await page.setViewportSize({ width: isWide(page) ? 1280 : 844, height: 390 });
+  await expect(place(page, "Permissions")).toHaveCount(0);
+  await main(page).getByRole("button", { name: "What should the app do?", exact: true }).click();
+  const panel = page.getByRole("dialog", { name: "Filters" });
+  await panel.getByRole("button", { name: new RegExp(`^No camera [\\d,]+$`) }).click();
+  await page.keyboard.press("Escape");
+  await expect(countStatus(page)).toHaveText(apps(holding("no-camera").length));
+  expect(hashOf(page)).toBe("#/phone?f=no-camera");
+  await page.setViewportSize(upright);
+  await expect(place(page, "Permissions")).toHaveAccessibleName(`Permissions, ${apps(holding("no-camera").length)}`);
+});
+
 test("in a browser without close watchers, Back and the controls outside a place each do one thing", async ({ page }) => {
   await page.addInitScript(() => { delete (window as { CloseWatcher?: unknown }).CloseWatcher; });
   await launch(page, "#/");
@@ -461,20 +491,52 @@ test("a build without the part has no door, and the address says so and leads on
   expect(hashOf(page)).toBe("#/all");
 });
 
+/** The contrast of each place's name with what is drawn behind it, which axe leaves out where the button over it is disabled. */
+const nameContrast = (page: Page): Promise<{ name: string; contrast: number }[]> => page.locator(".ph-at .ph-label, .ph-at .ph-none, .ph-at .ph-space").evaluateAll((labels) => {
+  const context = Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d", { willReadFrequently: true });
+  const over = (colors: string[]): number => {
+    if (!context) return 0;
+    context.clearRect(0, 0, 1, 1);
+    for (const color of colors) {
+      context.fillStyle = color;
+      context.fillRect(0, 0, 1, 1);
+    }
+    const [r = 0, g = 0, b = 0] = [...context.getImageData(0, 0, 1, 1).data].map((part) => (part / 255 <= 0.04045 ? part / 255 / 12.92 : ((part / 255 + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  return labels.filter((label) => label.textContent?.trim()).map((label) => {
+    const behind: string[] = [];
+    for (let around: Element | null = label; around; around = around.parentElement) behind.unshift(getComputedStyle(around).backgroundColor);
+    const [low, high] = [over(behind), over([...behind, getComputedStyle(label).color])].sort((a, b) => a - b) as [number, number];
+    return { name: label.textContent ?? "", contrast: Math.round(((high + 0.05) / (low + 0.05)) * 10) / 10 };
+  });
+});
+
 for (const scheme of ["dark", "light"] as const) {
-  test(`axe, ${scheme} theme: the phone and every place in it have no serious violation`, async ({ page }) => {
+  test(`axe, ${scheme} theme: the phone and every place in it have no serious violation, and every name can be read, a disabled place's too`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
-    await launch(page, "#/phone?f=photo,no-camera");
     const check = async (where: string): Promise<void> => {
       const { violations } = await new AxeBuilder({ page }).analyze();
       expect(violations.filter(({ impact }) => impact === "serious" || impact === "critical").map(({ id, nodes }) => `${id}: ${nodes.slice(0, 3).map((node) => `${node.target.join(" ")} ${node.failureSummary}`).join("; ")}`), where).toEqual([]);
+      expect((await nameContrast(page)).filter(({ contrast }) => contrast < 4.5), `${where}: names of the places`).toEqual([]);
     };
-    await check("closed");
-    for (const name of Object.keys(PLACES) as PlaceName[]) {
-      if (await place(page, name).isDisabled()) continue;
-      await place(page, name).click();
-      await check(name);
-      await page.keyboard.press("Escape");
+    const checked = new Set<PlaceName>();
+    /* With nothing chosen every place has apps; with choices some have none, and the ones chosen in are filled. */
+    for (const hash of ["#/phone", "#/phone?f=photo,no-camera", "#/phone?f=wallpaper,keyboard"]) {
+      await launch(page, hash);
+      await check(`${hash}, closed`);
+      for (const name of Object.keys(PLACES) as PlaceName[]) {
+        if (await place(page, name).isDisabled()) {
+          await expect(place(page, name), "a disabled place says what it is").toHaveAccessibleName(`${name}, 0 apps`);
+          continue;
+        }
+        await place(page, name).click();
+        await check(`${hash}, ${name}`);
+        checked.add(name);
+        await page.keyboard.press("Escape");
+        await expect(open(page, name)).toHaveCount(0);
+      }
     }
+    expect([...checked].sort(), "every place was opened").toEqual(Object.keys(PLACES).sort());
   });
 }
