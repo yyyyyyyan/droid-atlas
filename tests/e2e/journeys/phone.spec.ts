@@ -393,6 +393,42 @@ test("a place that holds more apps than it shows says how many, and leads to all
   await expect(countStatus(page)).toHaveText(apps(holding("tile").length));
 });
 
+test("on a tablet the words and icons of the closed places grow with the drawing", async ({ page }) => {
+  test.skip(isWide(page), "phone layout");
+  const measured: number[][] = [];
+  for (const [width, height] of [[390, 844], [820, 1180]] as const) {
+    await page.setViewportSize({ width, height });
+    await launch(page, "#/phone");
+    const drawing = picture(page, "Automation");
+    const [box, name, icon, answer] = await Promise.all([page.locator(".ph"), drawing.locator(".ph-label > span"), drawing.locator(".ph-apps > *").first(), page.locator(".is-direct")].map((part) => part.boundingBox()));
+    measured.push([name, icon, answer].map((part) => (part?.height ?? 0) / (box?.height ?? 1)));
+  }
+  const [phone = [], tablet = []] = measured;
+  for (const [at, share] of tablet.entries()) expect(share, `part ${at} of the drawing's height`).toBeGreaterThan((phone[at] ?? 0) * 0.8);
+});
+
+test("a chosen button says so with a sign beside its color, at every width", async ({ page }) => {
+  test.setTimeout(180_000);
+  const widths = isWide(page) ? [[1024, 600], [1440, 900]] as const : [[320, 568], [340, 700], [390, 844], [820, 1180]] as const;
+  const faults: string[] = [];
+  for (const [width, height] of widths) {
+    await page.setViewportSize({ width, height });
+    for (const [name, tokens] of Object.entries(PLACES) as [PlaceName, Record<string, string>][]) {
+      const possible = Object.entries(tokens).filter(([token]) => holding(token).length > 0);
+      await launch(page, `#/phone?f=${possible.map(([token]) => token).join(",")}`);
+      await place(page, name).click({ position: { x: 20, y: 12 } });
+      for (const [, label] of possible) {
+        const button = choice(open(page, name), label);
+        await expect(button).toHaveAttribute("aria-pressed", "true");
+        const sign = await button.locator("svg").first().boundingBox();
+        if (!sign || sign.width < 12) faults.push(`${label} at ${width} × ${height}`);
+      }
+      await page.keyboard.press("Escape");
+    }
+  }
+  expect(faults).toEqual([]);
+});
+
 test("by keyboard alone: reach a place, open it, choose, close it, and the focus comes back", async ({ page }) => {
   await launch(page, "#/phone");
   const tabTo = async (target: Locator): Promise<void> => {
@@ -563,6 +599,11 @@ test("a build without the part has no door, and the address says so and leads on
   await expect(main(page).getByRole("link", { name: "Show on a phone" })).toHaveCount(0);
   await launch(page, "#/phone");
   await expect(main(page).getByText("This catalog doesn’t say what its apps do")).toBeVisible();
+  await launch(page, "#/phone?f=open-source");
+  for (const way of ["Show as a list", "See all apps"]) {
+    await expect(main(page).getByRole("link", { name: way, exact: true }), "the choices that still work are kept").toHaveAttribute("href", "#/all?f=open-source");
+  }
+  await launch(page, "#/phone");
   await main(page).getByRole("link", { name: "See all apps", exact: true }).click();
   expect(hashOf(page)).toBe("#/all");
 });

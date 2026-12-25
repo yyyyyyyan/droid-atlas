@@ -8,11 +8,10 @@
 
 import { useMemo } from "preact/hooks";
 import { QUESTION } from "../catalog/abilities.ts";
-import { ALL_APPS } from "../router/route.ts";
 import { isShort, useServices } from "../services.ts";
 import { AppList, nounsFor, useListQuery } from "../ui/AppList.tsx";
 import { PlaceHead } from "../ui/LevelHead.tsx";
-import { LevelSwitch } from "../ui/LevelSwitch.tsx";
+import { LevelSwitch, useOther } from "../ui/LevelSwitch.tsx";
 import { RouteLink } from "../ui/Link.tsx";
 import { later } from "../ui/later.ts";
 import { Waiting } from "../ui/Waiting.tsx";
@@ -23,6 +22,7 @@ export const drawing = later(() => import("../ui/Phone.tsx"));
 export function PhoneLevel() {
   const { model } = useServices();
   const { query, apply } = useListQuery();
+  const list = useOther("list");
   const apps = useMemo(() => model.entries.filter((entry) => !entry.resource), [model]);
   const head = <PlaceHead title={QUESTION}>{model.abilities && <p class="head-sub">Press a place, then choose what it does there</p>}<LevelSwitch to="list" /></PlaceHead>;
   if (model.abilities && isShort.value) {
@@ -39,7 +39,7 @@ export function PhoneLevel() {
         {head}
         <div class="status"><div class="status-inner">
           <p class="status-title">This catalog doesn’t say what its apps do</p>
-          <div class="status-actions"><RouteLink route={ALL_APPS} mode="replace" class="btn">See all apps</RouteLink></div>
+          <div class="status-actions"><RouteLink route={list} mode="replace" class="btn">See all apps</RouteLink></div>
         </div></div>
       </div>
     );

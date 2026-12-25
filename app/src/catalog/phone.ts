@@ -42,6 +42,16 @@ export function having(vocabulary: Vocabulary, apps: readonly Entry[], id: Abili
   return def ? apps.filter(def.test) : [];
 }
 
+/** `having` for one list of apps, gone through once for each ability asked for. */
+export function holder(vocabulary: Vocabulary, apps: readonly Entry[]): (id: AbilityId) => Entry[] {
+  const found = new Map<AbilityId, Entry[]>();
+  return (id) => {
+    const known = found.get(id) ?? having(vocabulary, apps, id);
+    found.set(id, known);
+    return known;
+  };
+}
+
 export function phonePlaces(vocabulary: Vocabulary, scope: readonly Entry[], query: Query): PhonePlace[] {
   const counts = countOptions(vocabulary, scope, query, ABILITIES.map(({ id }) => id));
   const listed = runQuery(vocabulary, scope, query).sort(firstToShow);
