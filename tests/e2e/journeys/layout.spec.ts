@@ -12,7 +12,7 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "../lib/fixtures.ts";
 import { hasAbility, isLink, packagesOf, sheetHash } from "../lib/catalog.ts";
 import { TALL_LIST, biggestLens, build, categoriesIn, commonNameWord, featuredApp, level, needs, regionsBySize, requireShape, resourceRegion } from "../lib/pick.ts";
-import { COMPACT_ROWS, launch, openFilters, ready, resultList, seedStorage, sheet, sortButton, sortSheet } from "../lib/app.ts";
+import { COMPACT_ROWS, launch, launchAnew, openFilters, ready, resultList, seedStorage, sheet, sortButton, sortSheet } from "../lib/app.ts";
 
 const L = level();
 const LENS = biggestLens();
@@ -539,7 +539,7 @@ for (const [project, width, height] of WINDOWS) {
     const never = build.apps.some((app) => !isLink(app) && hasAbility(app, "no-internet") && hasAbility(app, "no-permissions"));
     const both = width < 400 && never ? [{ name: "the drawn phone with two permissions chosen", hash: "#/phone?f=no-internet,no-permissions" }] : [];
     for (const view of [{ name: "all apps", hash: "#/all" }, ...ASKED, ...both]) {
-      await launch(page, view.hash);
+      await launchAnew(page, view.hash);
       await expect(resultList(page).getByRole("listitem").first()).toBeAttached();
       expect(await crampedRows(page), view.name).toEqual([]);
       expect(await cutWords(page, ".say"), view.name).toEqual([]);
