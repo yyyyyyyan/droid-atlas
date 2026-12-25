@@ -386,7 +386,7 @@ export function AppList({
   );
 
   return (
-    <section class="list" aria-label={label} ref={sectionRef}>
+    <section class="list" aria-label={label} tabIndex={askedBeside ? -1 : undefined} ref={sectionRef}>
       {model.abilities && !quiet && <Lead parts={lead} onAsk={askedBeside ? undefined : () => setPanelOpen(true)} onRemove={removeChoice} />}
       <div class="bar" data-sticky-bar>
         {!quiet && tools}

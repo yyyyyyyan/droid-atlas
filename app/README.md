@@ -167,6 +167,8 @@ UI helpers worth knowing before changing a screen:
   `catalog/phone.ts` says which apps and counts go in. Closed places are laid
   out in Android's dp (`--dp`), open ones in px with 44 px targets. An open
   place shows as many rows of apps as fit (`Fill`), so it does not scroll.
+- `ui/ShowList.tsx` — the way from the drawn phone to its list, above the bottom
+  bar of a phone while a choice is in force and the list is out of view.
 - `ui/AppList.tsx` — the list every list screen is. Its sticky bar is one row
   of tools (Filters, Sort) running on into quick-filter chips, and, only
   while something narrows the list, a second 36 px row with the result count
