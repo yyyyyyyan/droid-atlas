@@ -10,7 +10,7 @@ import type { Reporter, TestCase } from "@playwright/test/reporter";
 import { SYNTHETIC } from "./pick.ts";
 
 const LAYOUTS = ["phone", "desktop"];
-const JOURNEYS: readonly string[] = ["abilities", "first-visit", "phone", "entry-pages"];
+const JOURNEYS: readonly string[] = ["abilities", "first-visit", "phone", "entry-pages", "obtainium-export"];
 /** What the synthetic catalog is too small for. */
 const TOO_SMALL = "no list taller than a screen";
 
