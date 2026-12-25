@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import sharp from "sharp";
-import { CARD, cardStore, drawCard, drawHomeCard, fitTitle, PLACE_STEPS } from "./cards.ts";
+import { CARD, cardStore, drawCard, drawHomeCard, drawable, fitTitle, PLACE_STEPS } from "./cards.ts";
 
 const card = { over: "Browsers", title: "Fennec", corner: "Web & World", region: "world" };
 
@@ -75,6 +75,15 @@ test("a kept picture is used while its drawing is the same, drawn again when its
 });
 
 describe("the name on a card", () => {
+  test("is drawn in letters that look the same where the fonts lack its own, and is left off when none do", () => {
+    expect(drawable("DAVx⁵")).toBe("DAVx5");
+    expect(drawable("μlogger")).toBe("\u00b5logger");
+    expect(drawable("Stroke Input Method (筆畫輸入法)")).toBe("Stroke Input Method");
+    expect(drawable("Tiếng Việt")).toBe("Tiếng Việt");
+    expect(drawable("筆畫輸入法")).toBeNull();
+    expect(drawable("筆畫 (Stroke)")).toBeNull();
+  });
+
   test("is as large as it can be whole, and smaller for a longer one", () => {
     const short = fitTitle("Fennec");
     const long = fitTitle("A deliberately long name that has to wrap somewhere");
