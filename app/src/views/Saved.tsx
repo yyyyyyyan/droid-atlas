@@ -18,7 +18,8 @@ import { Pins, usePins } from "../ui/Pins.tsx";
 import { StoreNotice } from "../ui/StoreNotice.tsx";
 import { offerUndo } from "../ui/UndoBar.tsx";
 
-const handover = later(() => import("../ui/ObtainiumExport.tsx"));
+/** What "Export to Obtainium" opens. */
+export const handover = later(() => import("../ui/ObtainiumExport.tsx"));
 
 export function Saved() {
   const { saved, visit, model } = useServices();

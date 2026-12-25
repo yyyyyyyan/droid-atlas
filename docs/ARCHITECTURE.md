@@ -1212,8 +1212,8 @@ parts.
   are one part, the drawing of the phone with its styles another, and what the
   export to Obtainium opens a third, each with files of its own. They are asked for when the page is
   idle after its first view, within three seconds, so that opening one waits
-  for nothing. An address that opens one asks for it beside the catalog, and is
-  drawn whole. The worker's install stores them with the shell. Where one
+  for nothing. An address that opens one, or Saved, which offers the export,
+  asks for it beside the catalog, and is drawn whole. The worker's install stores them with the shell. Where one
   cannot be had, the page says so and offers a reload, which also gets the
   shell of a newer deploy.
 - **An entry page leaves the display typeface to the app.** Its title is set in
