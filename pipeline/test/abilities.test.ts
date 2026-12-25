@@ -120,6 +120,11 @@ test("the earlier format cannot say yes to sharing: a target that may count is u
   assert.equal(surfaceAnswers(of(before(["image/*"], { single: false, multiple: true }))).photo, "no");
   assert.equal(surfaceAnswers(of(before(["image/*"], { component: part({ exported: false }) }))).photo, "no");
   assert.equal(proofOf(of(before(["image/*"]))).types, undefined, "no content type is quoted for it");
+  for (const beyond of [{ schemes: [] }, { schemes: ["content"] }, { byDefault: true }, { byDefault: false }, { schemes: [], byDefault: true }]) {
+    const claimed = of(before(["image/*"], beyond));
+    assert.equal(surfaceAnswers(claimed).photo, "unknown", `what the format does not hold is not believed: ${JSON.stringify(beyond)}`);
+    assert.equal(proofOf(claimed).types, undefined);
+  }
 });
 
 test("nothing read is unknown, and the earlier format answers only what it holds", () => {

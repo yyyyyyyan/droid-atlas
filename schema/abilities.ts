@@ -134,7 +134,11 @@ function takes(target: { component: DeclaredComponent; mimeTypes: readonly Decla
   return reach === "yes" && type === "yes" && target.schemes ? "yes" : "unknown";
 }
 
-/** The share targets Android may offer for one item. A reading of format 1 has neither their schemes nor `DEFAULT`, so `takes` never says yes of one. */
+/**
+ * The share targets Android may offer for one item. Format 1 holds neither
+ * their schemes nor `DEFAULT`, so what a reading of it says of either is left
+ * out, and `takes` never says yes of one.
+ */
 function offered(reading: PackageReading): PackageReading["interfaces"]["shareTargets"] {
   return reading.interfaces.shareTargets.filter((target) => target.single && target.byDefault !== false);
 }

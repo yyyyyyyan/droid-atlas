@@ -234,7 +234,8 @@ hash of the manifest bytes that were read.
   their filter names and whether it has the `DEFAULT` category.
 - **Formats.** A reading states its format. Format 2 added the second list. A
   reading of format 1 stays in use for what it holds and says nothing about
-  the rest, which is unknown, never "none".
+  the rest, which is unknown, never "none". The format decides which facts are
+  believed, whatever else a stored entry holds.
 - **As Android reads it.** Elements count only where Android looks for them,
   and framework attributes are found by resource id alone: an attribute the
   file's resource map does not cover is invisible to Android and is not read.

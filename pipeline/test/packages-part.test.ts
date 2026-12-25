@@ -173,6 +173,15 @@ test("readings that are absent, missing, unreadable or a directory leave the par
   assert.deepEqual([empty.statements, empty.report.status, empty.report.readings], [null, "read", 0]);
 });
 
+test("a stored reading of the earlier format is not believed on what that format does not hold", () => {
+  const target = { component: { type: "activity", name: "org.example.S", exported: true, enabled: null, permission: null }, single: true, multiple: false, mimeTypes: ["image/*"], schemes: [] } as const;
+  const claimed = { ...earlierReading({ interfaces: { shareTargets: [{ ...target, mimeTypes: ["image/*"], schemes: [] }] } }), file: { name: "org.example.app_1.apk", sizeBytes: 100, sha256: "1".repeat(64) } };
+  const { statements, report } = readPackageStatements(stored(JSON.stringify({ format: 1, readings: { [`sha256:${"1".repeat(64)}`]: claimed }, failures: {} })), [app("a", { index: [facts("fdroid", "org.example.app")] })], NO_DETAILS);
+  assert.equal(report.readings, 1);
+  assert.ok(!statements?.apps["a"]?.yes.includes("photo"));
+  assert.ok(statements?.apps["a"]?.unknown.includes("photo"));
+});
+
 test("a store with hostile entries keeps the good ones, and nothing of the bad reaches the report", () => {
   const good = { ...earlierReading({ interfaces: { tiles: [TILE] } }), file: { name: "org.example.app_1.apk", sizeBytes: 100, sha256: "1".repeat(64) } };
   const hostile = { ...good, file: { ...good.file, sha256: "2".repeat(64) }, version: { name: "<img src=x>\u0000", code: 1 } };
