@@ -24,7 +24,7 @@ import { Icon, Mark } from "../ui/Icon.tsx";
 import { LensGlyph } from "../ui/LevelHead.tsx";
 import { RouteLink } from "../ui/Link.tsx";
 import { Mosaic } from "../ui/Mosaic.tsx";
-import { PhoneMark } from "../ui/Phone.tsx";
+import { PhoneMark } from "../ui/PhoneMark.tsx";
 import { resultSet } from "../ui/results.ts";
 import { Row } from "../ui/Row.tsx";
 

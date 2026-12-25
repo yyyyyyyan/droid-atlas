@@ -14,7 +14,11 @@ import { AppList, nounsFor, useListQuery } from "../ui/AppList.tsx";
 import { PlaceHead } from "../ui/LevelHead.tsx";
 import { LevelSwitch } from "../ui/LevelSwitch.tsx";
 import { RouteLink } from "../ui/Link.tsx";
-import { Phone } from "../ui/Phone.tsx";
+import { later } from "../ui/later.ts";
+import { Waiting } from "../ui/Waiting.tsx";
+
+/** The drawing, which only this page shows. */
+export const drawing = later(() => import("../ui/Phone.tsx"));
 
 export function PhoneLevel() {
   const { model } = useServices();
@@ -40,13 +44,16 @@ export function PhoneLevel() {
       </div>
     );
   }
+  const Phone = drawing.part.value?.Phone;
   return (
     <div class="view view-list view-phone place">
       {head}
-      <div class="ph-split">
-        <Phone scope={apps} query={query} apply={apply} />
-        <AppList label="All apps" scope={apps} asked mixed {...nounsFor(apps)} />
-      </div>
+      {Phone ? (
+        <div class="ph-split">
+          <Phone scope={apps} query={query} apply={apply} />
+          <AppList label="All apps" scope={apps} asked mixed {...nounsFor(apps)} />
+        </div>
+      ) : <Waiting part={drawing} />}
     </div>
   );
 }
