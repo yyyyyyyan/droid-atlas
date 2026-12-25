@@ -20,7 +20,7 @@
 
 import { signal } from "@preact/signals";
 import type { ComponentChildren } from "preact";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "preact/hooks";
 import { aboutCount, canBeAbout, sentenceFor, type SentencePart } from "../catalog/abilities.ts";
 import { sharedChipKeys, sortNote, type Chip } from "../catalog/facts.ts";
 import {
@@ -50,6 +50,7 @@ import { plural } from "../lib/format.ts";
 import { ALL_APPS, sheetOf, withParams } from "../router/route.ts";
 import { isWide, listWidth, useServices } from "../services.ts";
 import type { Density } from "../state/settings.ts";
+import { afterFrame } from "./after-frame.ts";
 import { BottomSheet, SheetHandle } from "./BottomSheet.tsx";
 import { fitLine, showAll } from "./fit.ts";
 import { Icon } from "./Icon.tsx";
@@ -213,6 +214,17 @@ export function AppList({
     const top = section.getBoundingClientRect().top;
     if (top < 0) window.scrollBy(0, top);
   }, [queryKey]);
+
+  const listed = useRef<ComponentChildren>(null);
+  const listedFor = useRef(queryKey);
+  const [, catchUp] = useReducer((count: number) => count + 1, 0);
+  useEffect(() => {
+    if (!panelOpen || listedFor.current === queryKey) return undefined;
+    return afterFrame(() => {
+      listedFor.current = queryKey;
+      catchUp(0);
+    });
+  }, [panelOpen, queryKey]);
 
   const offered = vocabulary.defs.filter((def) => !implied.includes(def.key) && !hiddenGroups.includes(def.group));
   const quickKeys = offered.filter((def) => (FACT_GROUPS.includes(def.group) || def.key === "clean" || def.key === "no-internet") && !def.antiFeature);
@@ -400,6 +412,44 @@ export function AppList({
     </div>
   );
 
+  /* Behind the open panel the rows follow a frame after its counts: a press is answered by the numbers, and the rows are the larger part of the work. */
+  const late = panelOpen && listedFor.current !== queryKey;
+  const rows = results.length > 0 ? (
+    <div class="rows-keys" onKeyDown={onRowKey}>
+      <VirtualList
+        class="rows"
+        label={`${/[a-z]/i.test(countText) ? countText : `${countText} ${many}`}, sorted by ${current.label.toLowerCase()}`}
+        items={results}
+        rowHeight={height}
+        keyOf={(entry) => entry.app.id}
+        renderRow={(entry, index) => (
+          <Row
+            key={entry.app.id}
+            entry={entry}
+            index={index}
+            total={results.length}
+            density={density}
+            mixed={mixed}
+            hidden={hiddenChips}
+            selected={entry.app.id === selectedId}
+            sort={current.measure ? sort : sort === "match" && !query.text.trim() ? "stars" : undefined}
+            meta={metaOf?.(entry)}
+            asked={asked.length > 0 ? asked : undefined}
+            marks={marksOf?.(entry)}
+            search={query.text.trim() || undefined}
+            words={words}
+          />
+        )}
+      />
+    </div>
+  ) : (
+    <NoResults query={query} said={lead !== null} onClearText={() => apply({ ...query, text: "" })} onClearFilters={() => apply({ ...query, filters: [] })} />
+  );
+  if (!late) {
+    listed.current = rows;
+    listedFor.current = queryKey;
+  }
+
   return (
     <section class="list" aria-label={label} tabIndex={askedBeside ? -1 : undefined} ref={sectionRef}>
       {model.abilities && !quiet && <Lead parts={lead} onAsk={askedBeside ? undefined : () => setPanelOpen(true)} onRemove={removeChoice} />}
@@ -414,37 +464,7 @@ export function AppList({
       {note && results.length > 0 && (
         <p class="sort-note">{note}</p>
       )}
-      {results.length > 0 ? (
-        <div class="rows-keys" onKeyDown={onRowKey}>
-          <VirtualList
-            class="rows"
-            label={`${/[a-z]/i.test(countText) ? countText : `${countText} ${many}`}, sorted by ${current.label.toLowerCase()}`}
-            items={results}
-            rowHeight={height}
-            keyOf={(entry) => entry.app.id}
-            renderRow={(entry, index) => (
-              <Row
-                key={entry.app.id}
-                entry={entry}
-                index={index}
-                total={results.length}
-                density={density}
-                mixed={mixed}
-                hidden={hiddenChips}
-                selected={entry.app.id === selectedId}
-                sort={current.measure ? sort : sort === "match" && !query.text.trim() ? "stars" : undefined}
-                meta={metaOf?.(entry)}
-                asked={asked.length > 0 ? asked : undefined}
-                marks={marksOf?.(entry)}
-                search={query.text.trim() || undefined}
-                words={words}
-              />
-            )}
-          />
-        </div>
-      ) : (
-        <NoResults query={query} said={lead !== null} onClearText={() => apply({ ...query, text: "" })} onClearFilters={() => apply({ ...query, filters: [] })} />
-      )}
+      {listed.current}
       <FilterPanel
         open={panelOpen}
         onClose={() => setPanelOpen(false)}
