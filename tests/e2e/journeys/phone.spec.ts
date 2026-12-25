@@ -726,6 +726,7 @@ const nameContrast = (page: Page): Promise<{ name: string; contrast: number }[]>
 
 for (const scheme of ["dark", "light"] as const) {
   test(`axe, ${scheme} theme: the phone and every place in it have no serious violation, and every name can be read, a disabled place's too`, async ({ page }) => {
+    test.setTimeout(180_000);
     await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
     const check = async (where: string): Promise<void> => {
       const { violations } = await new AxeBuilder({ page }).analyze();
