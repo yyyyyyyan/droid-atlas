@@ -607,6 +607,52 @@ test("the command prints nothing derived from its input when a stage fails", asy
   assert.ok(!ok.lines.join("\n").includes(mark));
 });
 
+/** A virtual clock for lanes that run side by side: the sleeper due first wakes first. */
+function sharedClock(start = Date.parse("2026-11-23T08:00:00Z")): Clock {
+  let now = start;
+  const sleepers: { at: number; wake: () => void }[] = [];
+  const next = (): void => {
+    const [first] = sleepers.sort((a, b) => a.at - b.at).splice(0, 1);
+    if (!first) return;
+    now = Math.max(now, first.at);
+    first.wake();
+  };
+  return {
+    now: () => now,
+    sleep: (ms) => new Promise((wake) => {
+      sleepers.push({ at: now + ms, wake });
+      setImmediate(next);
+    }),
+  };
+}
+
+test("the command takes a cap of 1,200, and a package costs each host five seconds at most, so 40 minutes hold 480 of each", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "cli-"));
+  const each = 110;
+  const onFdroid = Array.from({ length: each }, (_, i) => `org.example.f${i}`);
+  const onGithub = Array.from({ length: each }, (_, i) => `r${i}`);
+  const file = (pkg: string): string => `https://f-droid.org/repo/${pkg}_2.apk`;
+  const asset = (repo: string): string => `https://github.com/o/${repo}/releases/download/v1/a.apk`;
+  const apk = packageZip("org.example.a");
+  const clock = sharedClock();
+  const net = web(
+    Object.fromEntries([...onFdroid.map((pkg) => [file(pkg), packageZip(pkg)]), ...onGithub.map((repo) => [asset(repo), apk])]),
+    Object.fromEntries(onGithub.map((repo) => [`o/${repo}`, { assets: [{ name: "a.apk", size: apk.length, browser_download_url: asset(repo), updated_at: "2026-11-01T00:00:00Z" }] }])),
+    clock,
+  );
+  mkdirSync(join(dir, "cache"));
+  writeFileSync(join(dir, "cache", "fdroid-index-v2.json"), JSON.stringify(index(Object.fromEntries(onFdroid.map((pkg, i) => [pkg, { code: 2, sha256: sha(i + 100) }])))));
+  const apps = [...onFdroid.map((pkg) => app({ id: pkg, fdroid: pkg })), ...onGithub.map((repo) => app({ id: repo, github: { slug: `o/${repo}`, tag: "v1" } }))];
+  const path = join(dir, "store", "readings.json");
+  const started = clock.now();
+  const code = await main(["--catalog", "c", "--store", path, "--cache", join(dir, "cache"), "--cap", "1200", "--stop-after-minutes", "40"], {
+    loadCatalog: async () => catalog(apps), fetch: net.fetch, clock, env: {}, out: () => {}, err: () => {},
+  });
+  assert.equal(code, 0);
+  assert.equal(Object.keys(loadStore(path, clock.now()).store.readings).length, 2 * each, "more than the scheduled 200");
+  assert.ok((clock.now() - started) / each <= 5000, `${(clock.now() - started) / each} ms a package`);
+});
+
 test("a release with no APK the rule accepts is not looked up again for a week, and takes no cap slot meanwhile", async () => {
   const apps = [app({ id: "a", github: { slug: "o/r", tag: "v1" } }), app({ id: "b", github: { slug: "o/s", tag: "v1" } })];
   const looked: string[] = [];
