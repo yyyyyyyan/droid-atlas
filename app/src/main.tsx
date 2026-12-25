@@ -32,6 +32,7 @@ import { createLastVisit, createVisitStore } from "./state/visit.ts";
 import { Mark } from "./ui/Icon.tsx";
 import { whenIdle } from "./ui/idle.ts";
 import { bringParts } from "./ui/later.ts";
+import { sampleGlyph } from "./ui/plate.ts";
 import { captureScroll } from "./ui/scroll.ts";
 import "./styles/index.css";
 
@@ -218,6 +219,8 @@ function Boot() {
   }, [model]);
 
   if (state.phase !== "loading" && entry?.isConnected) {
+    const picture = entry.querySelector<HTMLImageElement>(".ico img");
+    if (picture?.complete && picture.naturalWidth > 0) sampleGlyph(picture);
     entry.remove();
     /* The sheet takes the text's place where it stands, instead of rising into it. */
     const { classList } = document.documentElement;
