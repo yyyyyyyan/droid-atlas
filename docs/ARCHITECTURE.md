@@ -668,7 +668,9 @@ are checked by hand on a phone: no automated test can prove them.
   one versioned JSON file; import merges.
 - Saved also exports to Obtainium: a file in the format of Obtainium's own
   export, with each app's package id, source address, author and name and
-  nothing the person wrote or chose. An app with no known source, or an id
+  nothing the person wrote or chose. It holds what the Saved page shows at
+  that moment, so an app saved under a retired id goes as the app its redirect
+  leads to. An app with no known source, or an id
   in doubt, is left out with the reason. It is a file and not an
   `obtainium://apps/` link, because a link's length grows with the list and
   nothing tells the page when one was too long to arrive.

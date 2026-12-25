@@ -354,15 +354,20 @@ Saved → Export to Obtainium. A second file, for Obtainium's own import
   own defaults for the rest. Notes, dates, removed apps, pins and settings are
   not in the file.
 - The address is `importSource` in `links.ts`, the same as in "Add to
-  Obtainium".
-- The panel names each app left out, with the reason: no release or listing
-  the catalog knows, a package id the released APK may not have (none verified,
-  several, a store's own build, a fork, a repository apps share), or an id
+  Obtainium": one rule, which prefers the store listing where a repository's
+  releases do not say which app is meant.
+- The file holds what the Saved page shows at that moment. An app saved under
+  a retired id is in it as the app the redirect leads to.
+- The panel names each app left out, with the reason: no source the
+  catalog confirms (no GitHub release with an APK, no live listing of the app
+  itself), a package id the released
+  APK may not have (none verified, several, a store's own build, a fork, a
+  repository that ships several apps and no listing), or an id
   another saved app has. Those gone from the catalogs are counted, and named
   in the page's own section. Obtainium refuses to install an APK whose id is
   not the one it holds, so a doubtful id is not written.
-- An import replaces what Obtainium holds under the same id, settings
-  included, and the panel says so.
+- An import replaces the whole entry Obtainium holds under the same id, its
+  source and settings included, and the panel says so.
 
 A file that is not JSON, not an export, from a newer version, or over 4 MB is
 refused and nothing changes; a section in a shape this version does not read
