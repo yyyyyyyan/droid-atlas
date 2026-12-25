@@ -116,15 +116,20 @@ test("details opened from the line of an app left out give focus back to that li
   await page.getByRole("button", { name: "Export to Obtainium" }).click();
   const line = page.getByRole("region", { name: "Export to Obtainium" }).getByRole("link", { name: noId.name });
   const row = resultList(page).getByRole("link", { name: noId.name });
+  /** The sheet as a person finds it: on screen, with focus in it. */
+  const opened = async (name: string): Promise<void> => {
+    await expect(sheet(page, name)).toBeVisible();
+    await expect.poll(() => sheet(page, name).evaluate((element) => element.contains(document.activeElement))).toBe(true);
+  };
   for (const from of [line, row, line]) {
     await from.press("Enter");
-    await expect(sheet(page, noId.name)).toBeVisible();
+    await opened(noId.name);
     await sheet(page, noId.name).getByRole("button", { name: "Close details" }).press("Enter");
     await expect(sheet(page)).toHaveCount(0);
     await expect(from).toBeFocused();
   }
   await line.click();
-  await expect(sheet(page, noId.name)).toBeVisible();
+  await opened(noId.name);
   await page.keyboard.press("ArrowRight");
   await expect(sheet(page, noSource.name)).toBeVisible();
   await page.keyboard.press("Escape");

@@ -198,7 +198,8 @@ export interface CloseWatcherLike {
 function PanelSheet({ appId, line }: { appId: string; line: Line }) {
   const { router } = useServices();
   const frameRef = useRef<HTMLElement | null>(null);
-  const previous = useRef<string | null>(null);
+  const lastShown = useRef(appId);
+  lastShown.current = appId;
 
   /*
    * The panel is not a dialog, so nothing closes it on the platform's close
@@ -232,7 +233,7 @@ function PanelSheet({ appId, line }: { appId: string; line: Line }) {
     return () => {
       document.removeEventListener("keydown", onKey);
       watcher?.destroy();
-      focusRow(previous.current, line);
+      focusRow(lastShown.current, line);
     };
   }, []);
   /*
@@ -243,7 +244,6 @@ function PanelSheet({ appId, line }: { appId: string; line: Line }) {
    * Stepping from inside the panel leaves focus on the control that stepped.
    */
   useEffect(() => {
-    previous.current = appId;
     const panel = frameRef.current;
     if (panel && !panel.contains(document.activeElement)) panel.focus(quietFocus());
   }, [appId]);
