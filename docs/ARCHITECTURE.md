@@ -660,18 +660,32 @@ question once, and leads to the phone.
 The list's filter panel stays the way to a precise choice.
 
 - **A place** is a button named by place and count, and the drawing in it is
-  hidden from assistive technology. It shows apps of the current list that
+  hidden from assistive technology. The drawing says the place's name once, in
+  small type; the permission dialog says what it asks for. No other mark says
+  that a place can be pressed. It shows apps of the current list that
   declare something there: those with an icon first, then by stars, then by
-  name. A plus says it can be pressed. A check mark and a picture say what
-  was chosen in it. With no app it says 0, and is disabled unless it holds a
+  name. An app stands in one closed place while the others have more to show,
+  and the place with the fewest chooses first (`shownOnce`); an open place
+  keeps the order. A check mark and a picture say what was chosen in it. With
+  no app it says "No apps", in flat color, and is disabled unless it holds a
   choice.
+- **More than fit.** The last cell of an open place says "All 207 apps" and
+  leads to the list, where the list holds just those apps: a choice of the
+  place is in force, or the place has one choice, which the press makes. The
+  apps of several choices together are no list a person can ask for, so the
+  cell then says how many more there are, and is no control.
+- **The way to the list.** On a phone the drawing fills the screen. While a
+  choice is in force and the list is out of view, "Show 207 apps" stands above
+  the bottom bar (`ui/ShowList.tsx`). It brings the list, which opens with the
+  sentence, to the top and gives it the focus. It is no live region: the
+  sentence's count is one.
 - **An open place** has no address, so it is no history entry. It is not
   modal: on a wide screen the list beside it stays in use. It closes by the
   platform's close request (a `CloseWatcher`; else Escape and
   `Router.holdBack`), its close control, or a press outside it. In a browser
   without `CloseWatcher` it also closes when an app's details open.
 - **Not on the screen.** A television and a car's screen stand beside the
-  phone. A rule stands for automation: a time, an arrow and the apps.
+  phone, whole at every width, with one app each on a phone. A rule stands for automation: a time, an arrow and the apps.
 - **A build without package readings** has no door, and the address leads on
   to all apps.
 
