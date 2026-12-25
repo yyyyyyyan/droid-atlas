@@ -11,7 +11,7 @@
 
 import { ABILITIES, SHARED_TYPES, type AbilityId, type Answer, type PlaceId, type ShareAbility } from "../../../schema/abilities.ts";
 import type { AppAbilities, PackageRead, PackagesPart } from "../../../schema/parts.ts";
-import { androidName, plural } from "../lib/format.ts";
+import { androidName } from "../lib/format.ts";
 import type { Query, Vocabulary } from "./filters.ts";
 import type { Entry } from "./model.ts";
 
@@ -44,19 +44,19 @@ interface Words {
 const WORDS: Readonly<Record<AbilityId, Words>> = {
   tile: { phrase: "put a switch in the quick settings", choice: "A switch", declares: "switch (tile)" },
   widget: { phrase: "put a widget on the home screen", choice: "A widget", declares: "widget" },
-  shortcuts: { phrase: "show shortcuts when you hold their icon", choice: "Shortcuts when you hold its icon", declares: "icon shortcuts", row: "Icon shortcuts" },
-  home: { phrase: "can be your home screen", choice: "Replaces the home screen", declares: "a home screen", brief: "Home screen" },
-  wallpaper: { phrase: "have a live wallpaper", choice: "A live wallpaper", declares: "a live wallpaper", row: "Live wallpaper" },
+  shortcuts: { phrase: "show shortcuts when you hold their icon", choice: "Shortcuts when you hold its icon", declares: "icon shortcuts" },
+  home: { phrase: "can be your home screen", choice: "Replaces the home screen", declares: "a home screen" },
+  wallpaper: { phrase: "have a live wallpaper", choice: "A live wallpaper", declares: "a live wallpaper" },
   photo: { phrase: "accept a photo you share", choice: "Accepts photos", declares: "photo sharing" },
   text: { phrase: "accept text you share", choice: "Accepts text", declares: "text sharing" },
   video: { phrase: "accept a video you share", choice: "Accepts videos", declares: "video sharing" },
   sound: { phrase: "accept a sound file you share", choice: "Accepts sound files", declares: "sound sharing" },
   document: { phrase: "accept a PDF you share", choice: "Accepts PDFs", declares: "PDF sharing" },
-  keyboard: { phrase: "can be your keyboard", choice: "Its own keyboard", declares: "a keyboard", row: "Keyboard" },
-  selection: { phrase: "act on text you select", choice: "Acts on text you select", declares: "an action for selected text", row: "Acts on selected text", brief: "Selected text" },
-  passwords: { phrase: "fill in your passwords", choice: "Fills in your passwords", declares: "an autofill service", row: "Fills in passwords" },
+  keyboard: { phrase: "can be your keyboard", choice: "Its own keyboard", declares: "a keyboard" },
+  selection: { phrase: "act on text you select", choice: "Acts on text you select", declares: "an action for selected text" },
+  passwords: { phrase: "fill in your passwords", choice: "Fills in your passwords", declares: "an autofill service" },
   tasker: { phrase: "work with Tasker", choice: "Works with Tasker", declares: "Tasker" },
-  tv: { phrase: "show up on a TV", choice: "TV", declares: "a TV app", row: "TV app" },
+  tv: { phrase: "show up on a TV", choice: "TV", declares: "a TV app" },
   car: { phrase: "show up in Android Auto", choice: "Android Auto", declares: "Android Auto" },
   "no-internet": { phrase: "never ask for the internet", choice: "No internet", declares: "no internet permission", row: "No internet permission", brief: "No internet" },
   "no-location": { phrase: "never ask for your location", choice: "No location", declares: "no location permission", row: "No location permission", brief: "No location" },
@@ -224,7 +224,8 @@ function taskerKinds(entry: Entry): string | null {
   return kinds.length > 0 ? kinds.join(", ").replace(/, (\w+)$/, " and $1") : null;
 }
 
-function rowWord(entry: Entry, id: AbilityId): RowWords {
+/** What is particular to this app about one choice; null when it is only what the sentence over the list says of every app. */
+function rowWord(entry: Entry, id: AbilityId): RowWords | null {
   const { row, choice, brief } = WORDS[id];
   const text = row ?? choice;
   const read = entry.can?.read;
@@ -234,20 +235,21 @@ function rowWord(entry: Entry, id: AbilityId): RowWords {
     return { text: asks(text), brief: asks(brief ?? text) };
   }
   if (id === "tile" || id === "widget") {
-    const words = plural((id === "tile" ? read?.tiles : read?.widgets) ?? 1, id === "tile" ? "switch" : "widget", id === "tile" ? "switches" : "widgets");
-    return { text: words, brief: words };
+    const count = (id === "tile" ? read?.tiles : read?.widgets) ?? 1;
+    const words = `${count.toLocaleString("en")} ${id === "tile" ? "switches" : "widgets"}`;
+    return count > 1 ? { text: words, brief: words } : null;
   }
   if (id === "no-permissions" && (read?.permissions ?? quotedIndex(entry)?.permissionCount ?? 0) > 0) return { text: `${text} but its own`, brief: text };
   if (id === "tasker") {
     const kinds = taskerKinds(entry);
-    return { text: kinds ? `${text}: ${kinds}` : text, brief: text };
+    return kinds ? { text: `${text}: ${kinds}`, brief: text } : null;
   }
   if (Object.hasOwn(SHARED_TYPES, id) && read?.types?.[id as ShareAbility] === "*/*") return { text: "Accepts any file", brief: "Any file" };
-  return { text, brief: brief ?? text };
+  return null;
 }
 
-/** "Accepts photos", "9 switches": what is so of this app for each ability in force, once each. Whose word it is stands over the list, and the version and Android's words in the details. */
+/** "Accepts any file", "9 switches": what is particular to this app for each ability in force, once each. Whose word it is stands over the list, and the version and Android's words in the details. */
 export function rowWords(entry: Entry, ids: readonly AbilityId[]): RowWords[] {
-  const words = ids.filter((id) => answerOf(entry, id) === "yes").map((id) => rowWord(entry, id));
+  const words = ids.filter((id) => answerOf(entry, id) === "yes").flatMap((id) => rowWord(entry, id) ?? []);
   return words.filter(({ text }, at) => words.findIndex((other) => other.text === text) === at);
 }

@@ -153,7 +153,7 @@ function sortApplies(sort: SortId, scope: readonly Entry[]): boolean {
 }
 
 export function AppList({
-  scope, natural, implied = [], within, hiddenGroups = [], mixed = false, noun = "entry", nounPlural = "entries", label, stripStart, quiet = false, metaOf, marksOf, whenEmpty, children,
+  scope, natural: ownOrder, implied = [], within, hiddenGroups = [], mixed = false, noun = "entry", nounPlural = "entries", label, stripStart, quiet = false, metaOf, marksOf, whenEmpty, children,
 }: Props) {
   const { router, navigation, vocabulary, settings, model } = useServices();
   const route = navigation.value.route;
@@ -184,8 +184,10 @@ export function AppList({
     });
   };
 
-  const results = useMemo(() => runQuery(vocabulary, scope, query, { natural }), [vocabulary, scope, query, natural]);
+  /* An answer to a question starts with the apps most people know; a list to look a name up in stays by name. */
+  const natural = ownOrder ?? (query.filters.some((key) => vocabulary.def(key)?.ability) && sortApplies("stars", scope) ? "stars" : undefined);
   const sort = effectiveSort(query, { natural });
+  const results = useMemo(() => runQuery(vocabulary, scope, { ...query, sort }, { natural: ownOrder }), [vocabulary, scope, query, sort, ownOrder]);
   const filtered = !isEmptyQuery(query);
   const words = useMemo(() => searchWords(query.text), [query.text]);
   const selectedId = sheetOf(route);

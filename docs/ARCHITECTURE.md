@@ -627,8 +627,8 @@ everything else in force kept, a replace with a new entry id (§ History rules,
 and so do more than three places. While a query is typed on a phone the
 sentence gives way to chips, so that the results stay under the field.
 
-Explore asks the same question in the same words, as a link that leads to the
-choices.
+Explore asks the same question in the same words above its map, with an example
+of an answer, as a link that leads to the choices.
 
 The choices are the first groups of the filter panel, by place on the phone,
 with the panel's own counts. The sentence stands over them, and its phrases can
@@ -642,9 +642,9 @@ itself stands for (a category, a filter), and opens in Search, where pins are
 kept, with the same apps. Saved has no toggle: no query names its apps.
 
 One line above the rows says whose word the answers are and how many apps have
-none (`abilityNote`; `COPY.md`). A row says what is so of its app for each
-ability in force, in place of the category: "9 switches · No camera
-permission" (`rowWords`). What the row has no room for is said shorter, then
+none (`abilityNote`; `COPY.md`). The list starts with the most starred apps. A
+row says what is particular to its app about each ability in force, in place of
+the category: "9 switches · Accepts any file" (`rowWords`). What the row has no room for is said shorter, then
 left out whole (`fitWords`). An app's details
 list what the version read can do, with the version, the source and the day
 once, and each line leads to its list. Where the package's count of permissions

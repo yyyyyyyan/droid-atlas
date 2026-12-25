@@ -6,7 +6,7 @@
 
 import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "../lib/fixtures.ts";
-import { ABILITY_TOKENS, androidPartOf, detailsOf, hasAbility, idsByName, isLink, matchingApps, packagesOf, type App } from "../lib/catalog.ts";
+import { ABILITY_TOKENS, androidPartOf, detailsOf, hasAbility, idsByStars, isLink, matchingApps, packagesOf, type App } from "../lib/catalog.ts";
 import { appRows, back, countStatus, entryOf, filtersSheet, hashOf, isWide, launch, openFilters, ready, renderedRowIds, resultList, rowOf, setRows, sheet, snapshot } from "../lib/app.ts";
 import { build, SYNTHETIC } from "../lib/pick.ts";
 
@@ -115,7 +115,7 @@ test("from the full list: nothing is chosen, a choice changes the sentence and t
   const expected = holding(first, second);
   const rendered = await renderedRowIds(page);
   expect(rendered.length, "the first screen of the list is there").toBeGreaterThanOrEqual(Math.min(expected.length, 4));
-  expect(rendered).toEqual(idsByName(expected).slice(0, rendered.length));
+  expect(rendered).toEqual(idsByStars(expected).slice(0, rendered.length));
   await expect(countStatus(page)).toHaveText(`${expected.length.toLocaleString("en")} ${expected.length === 1 ? "app" : "apps"}`);
   await expect(page.getByRole("main").getByText(/^[\d,]+ of [\d,]+/), "the count is said once").toHaveCount(0);
 
@@ -190,7 +190,7 @@ test("an address with choices opens the same list after a reload and in another 
 
 test("Explore's way in opens the choices on the full list, and Back closes them, then returns", async ({ page }) => {
   await launch(page, "#/");
-  await page.getByRole("main").getByRole("link", { name: "What should the app do?", exact: true }).click();
+  await page.getByRole("main").getByRole("link", { name: /^What should the app do\?/ }).click();
   await expect(filtersSheet(page)).toBeVisible();
   expect(hashOf(page)).toBe("#/all");
   await page.keyboard.press("Escape");
@@ -252,12 +252,12 @@ test("one line says whose word it is and how many apps have no answer", async ({
   if (!token) return;
   const unknown = APPS.filter((app) => PACKAGES?.[app.id]?.unknown.includes(token) ?? true).length;
   await launch(page, `#/all?f=${token}`);
-  await expect(page.getByText(`The apps’ packages state this, so ${unknown.toLocaleString("en")} ${unknown === 1 ? "app" : "apps"} with no answer ${unknown === 1 ? "is" : "are"} left out.`, { exact: true })).toBeVisible();
+  await expect(page.getByText(`The apps’ packages state this. For ${unknown.toLocaleString("en")} other ${unknown === 1 ? "app" : "apps"} it is unknown.`, { exact: true })).toBeVisible();
 
   if (holding("no-internet").length === 0) return;
   const silent = APPS.filter((app) => PACKAGES?.[app.id]?.unknown.includes("no-internet") ?? app.atlas.facets.noInternet === null).length;
   await launch(page, "#/lens/no-internet");
-  await expect(page.getByText(new RegExp(`^F-Droid, IzzyOnDroid and the apps’ packages state this${silent > 0 ? `, so ${silent.toLocaleString("en")} apps? with no answer (is|are) left out` : ""}\\.$`))).toBeVisible();
+  await expect(page.getByText(new RegExp(`^F-Droid, IzzyOnDroid and the apps’ packages state this\\.${silent > 0 ? ` For ${silent.toLocaleString("en")} other apps? it is unknown\\.` : ""}$`))).toBeVisible();
 });
 
 test("a row says how many switches the app has, whole, in either density, at the height it had", async ({ page }) => {
@@ -278,27 +278,37 @@ test("a row says how many switches the app has, whole, in either density, at the
   }
 });
 
-test("on a phone, what the rows say for two choices is never cut, in either density", async ({ page }, testInfo) => {
+test("on a phone, what the rows say for two choices is never cut, in either density, and what the sentence says of every app stands on none", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "phone", "phone layout");
-  needs(PAIR !== null, "two abilities an app has together");
-  if (!PAIR) return;
+  const read = (app: App) => PACKAGES?.[app.id]?.read;
+  /** Whether a row has something of its own app to say for the choice, as the reading states it. */
+  const particular: Partial<Record<Token, (app: App) => boolean>> = {
+    tile: (app) => (read(app)?.tiles ?? 0) > 1, widget: (app) => (read(app)?.widgets ?? 0) > 1, tasker: (app) => (read(app)?.tasker?.length ?? 0) > 0, photo: (app) => read(app)?.types?.photo === "*/*",
+  };
+  const told = Object.keys(particular) as Token[];
+  const pairs = told.flatMap((one, at) => told.slice(at + 1).map((two): [Token, Token] => [one, two])).filter((two) => holding(...two).some((app) => two.some((token) => particular[token]?.(app))));
+  needs(pairs.length > 0, "two abilities of which a row has something to say");
   for (const width of [390, 320]) {
     await page.setViewportSize({ width, height: 844 });
     for (const density of ["Comfortable", "Compact"] as const) {
       await launch(page, "#/all");
       await setRows(page, density);
-      for (const tokens of [PAIR, ["no-internet", "no-camera"]] as Token[][]) {
-        if (holding(...tokens).length === 0) continue;
+      let said = 0;
+      for (const tokens of pairs) {
         await launch(page, `#/all?f=${tokens.join(",")}`);
-        await expect(page.locator(".row-said").first(), "some row says it").toBeVisible();
+        await expect(appRows(page).first()).toBeVisible();
+        said += await page.locator(".row-said").count();
         const cut = await appRows(page).evaluateAll((rows) => rows.flatMap((row) => {
           const edge = row.querySelector(".row-body")?.getBoundingClientRect().right ?? 0;
-          return [...row.querySelectorAll(".row-said")].filter((said) => said.scrollWidth > said.clientWidth + 1 || said.getBoundingClientRect().right > edge + 1).map((said) => said.textContent);
+          return [...row.querySelectorAll(".row-said")].filter((words) => words.scrollWidth > words.clientWidth + 1 || words.getBoundingClientRect().right > edge + 1).map((words) => words.textContent);
         }));
         expect(cut, `${tokens.join(" and ")} at ${width} px, ${density}`).toEqual([]);
       }
+      expect(said, `some row says it at ${width} px, ${density}`).toBeGreaterThan(0);
     }
   }
+  await launch(page, "#/all?f=no-internet,no-contacts");
+  if (holding("no-internet", "no-contacts").length > 0) await expect(appRows(page).first()).not.toContainText(/No (internet|contacts)/);
 });
 
 test("the sentence is set as running text: a phrase breaks across lines, its mark stays with its last word, and it wraps as its words do", async ({ page }) => {
@@ -331,7 +341,9 @@ test("an app's details say what the version read can do, with its source and day
   const day = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }).format(new Date(read.on));
   await expect(block.getByText(["Read from its package", read.version, read.from === "fdroid" ? "F-Droid" : "GitHub", day].filter(Boolean).join(" · "), { exact: true })).toHaveCount(1);
   const can = PACKAGES?.[app.id]?.yes.filter((token) => !token.startsWith("no-")) ?? [];
-  await expect(block.getByRole("link")).toHaveCount(can.length);
+  const offline = PACKAGES?.[app.id]?.yes.includes("no-internet") && read.permissions !== undefined;
+  await expect(block.getByRole("link")).toHaveCount(can.length + (offline ? 1 : 0));
+  await expect(block.getByRole("link", { name: /^Never asks for the internet, / })).toHaveCount(offline ? 1 : 0);
   const count = holding("tile").length;
   await block.getByRole("link", { name: `Puts a switch in the quick settings, ${count.toLocaleString("en")} ${count === 1 ? "app" : "apps"}`, exact: true }).click();
   await expect.poll(() => sentenceText(page)).toBe(said("tile"));

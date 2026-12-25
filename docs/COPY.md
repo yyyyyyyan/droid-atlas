@@ -167,10 +167,11 @@ and never ask for the internet."
 - What a package declares is said as declared. "Never asks for the camera" is
   true of the permissions; nothing claims that an app works, or is safe.
 - A row says only what is particular to its app, in a person's words, in the
-  ordinary secondary color: "9 switches", "Accepts photos · No internet
-  permission", "Works with Tasker: actions and conditions". The line above the
-  list has said whose word it is (rule 7).
-- What does not fit a row is said shorter ("No internet"), then left out
+  ordinary secondary color: "9 switches", "Accepts any file", "Works with
+  Tasker: actions and conditions". What the sentence says of every app in the
+  list is on no row, which then has its category as in any other list. The line
+  above the list has said whose word it is (rule 7).
+- What does not fit a row is said shorter ("Any file"), then left out
   whole. It is never cut.
 - The version, its source and date, the content types and Android's own words
   stand in the app's details: "9 switches (tiles)", "photo sharing (image/*)".
@@ -178,10 +179,10 @@ and never ask for the internet."
   Explore, over a list and over the choices.
 
 The answers rest on someone's statement, so the list says whose, by the rule
-above: "The apps’ packages state this, so 473 apps with no answer are left
-out." Where a choice is about permissions, F-Droid and IzzyOnDroid state it
-too, and are named: "F-Droid, IzzyOnDroid and the apps’ packages state this,
-so 12 apps with no answer are left out."
+above: "The apps’ packages state this. For 473 other apps it is unknown."
+Where a choice is about permissions, F-Droid and IzzyOnDroid state it too, and
+are named: "F-Droid, IzzyOnDroid and the apps’ packages state this. For 12
+other apps it is unknown."
 
 - The number is of apps with no answer, not of apps that answer no: nobody
   states anything of them, or what is stated leaves it open.
