@@ -1,9 +1,9 @@
 # Droid Atlas — the app
 
 A mobile-first, installable web app for finding Android apps in the catalogs
-Droid Atlas gathers. It is a static site: one HTML file, one JavaScript bundle,
-one stylesheet, self-hosted fonts, a service worker, and a `data/` directory of
-JSON the pipeline writes. There is no server, no account, and no third-party
+Droid Atlas gathers. It is a static site: one HTML file, one JavaScript bundle with
+a few parts that come after the first view, its stylesheet, self-hosted fonts, a
+service worker, and a `data/` directory of JSON the pipeline writes. There is no server, no account, and no third-party
 request unless the reader taps a link.
 
 Stack: Preact 11 with `@preact/signals`, Vite 8, strict TypeScript 7, Vitest 5,
@@ -148,6 +148,7 @@ src/
   lib/                format.ts, treemap.ts (the region map's rows: cut one at a time on a phone, all at once on the wide map,
                       where a tile also lists categories and so must not be a sliver)
   ui/                 components and their pure helpers
+                      (later.ts: a part of the app that comes after the first view; Waiting.tsx: its page until then)
   views/              Explore, Levels (region / category / lens / all apps), Search, Saved, Settings,
                       AboutHome (what it is, how to use it), About (sources and licenses), IconCredits,
                       Health, TextPage (a license or the third-party notices, read inside the app), NotFound

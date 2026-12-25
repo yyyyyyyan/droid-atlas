@@ -25,7 +25,7 @@ docs/        this document, licensing, release, the copy standard, the taxonomy
 | TypeScript everywhere, strict | One catalog contract checked on both sides |
 | Pipeline runs as `.ts` under Node's built-in type stripping | No build step for the pipeline; erasable syntax only |
 | Preact + `@preact/signals` | A component model for a dozen views at ~5 kB; signals keep list filtering off the render path |
-| Vite, one JavaScript bundle, no code splitting | A daily deploy replaces hashed files; a client holding yesterday's shell must never need a chunk that no longer exists |
+| Vite, one JavaScript bundle and the few parts no first view needs | A daily deploy replaces hashed files, so a client must not need a chunk that no longer exists: the worker stores every part with the shell, and a page without a worker asks for all of them right after its first view (§ Before the first view) |
 | Hand-written router on the History API | Navigation rules are the product's hardest requirement and must be explicit and testable, not a library's defaults |
 | Hand-written service worker | Few rules, and they must be exactly right |
 | Vitest, Playwright, axe-core | Units; navigation journeys at 384×688; accessibility checks inside the journeys |
@@ -903,6 +903,30 @@ itself assumes nothing about the host beyond static files, and ships a
 - No third-party request without a tap: fonts and icons are self-hosted, and an
   app whose icon may not be redistributed shows a monogram, never a hot-link.
 - No analytics, no cookies, nothing leaves the device.
+
+### Before the first view
+
+On a slow line a first visit waits for bytes and for round trips. So what the
+app asks for before it can be used is a fixed list
+(`tests/e2e/journeys/first-visit.spec.ts`): the page, `theme.js`, one script,
+one stylesheet, the typefaces the first screen is set in, and the catalog's
+parts.
+
+- **The script stands above `theme.js`** in the built page. The browser stops at
+  `theme.js` until it has it, and looks no further.
+- **`theme.js` asks for `version.json` and the manifest** while the script is on
+  its way, and the app takes those answers over (`catalog/early.ts`). Asked for
+  by the app, each would be a round trip of its own. A page the worker answered
+  for asks for neither.
+- **Parts that come later** (`ui/later.ts`). Settings and the pages below About
+  are one part, with a script of its own. They are asked for when the page is
+  idle after its first view, within three seconds, so that opening one waits
+  for nothing. An address that opens one asks for it beside the catalog, and is
+  drawn whole. The worker's install stores them with the shell. Where one
+  cannot be had, the page says so and offers a reload, which also gets the
+  shell of a newer deploy.
+- **A press is answered first.** While the filter panel is open, a choice
+  changes the counts in one frame and the rows behind the panel in the next.
 
 ### Budgets
 
