@@ -5,7 +5,7 @@
  * The resource table is never read, so labels are not part of a reading.
  */
 import { createHash } from "node:crypto";
-import { PACKAGE_READING_FORMAT, type PackageReading } from "../../schema/package-reading.ts";
+import { PACKAGE_READING_FORMAT, type CurrentReading } from "../../schema/package-reading.ts";
 import { AxmlError, parseAxml } from "./axml.ts";
 import { HttpReadError, openPackage, packageHost, type OpenOptions } from "./http.ts";
 import { ManifestError, readManifest } from "./manifest.ts";
@@ -53,7 +53,7 @@ function rethrow(error: unknown): never {
 }
 
 /** Reads one package. Throws `PackageReadError` when the address, the server or the file is not as expected. */
-export async function readPackage(address: string, options: ReadOptions = {}): Promise<PackageReading> {
+export async function readPackage(address: string, options: ReadOptions = {}): Promise<CurrentReading> {
   const sha256 = options.sha256?.toLowerCase() ?? null;
   if (sha256 !== null && !SHA256_RE.test(sha256)) throw new PackageReadError("address", "sha256 is not 64 hexadecimal digits");
   if (!packageHost(address, options.hosts)) throw new PackageReadError("address", "not an allowed package address, or not in the form the URL parser gives it");
@@ -63,7 +63,7 @@ export async function readPackage(address: string, options: ReadOptions = {}): P
     const directory = await readDirectory(source);
     const manifestBytes = await readEntry(source, directory, findEntry(directory, "AndroidManifest.xml"));
     const facts = readManifest(parseAxml(manifestBytes));
-    const reading: PackageReading = {
+    const reading: CurrentReading = {
       format: PACKAGE_READING_FORMAT,
       evidence: "statically-discovered",
       source: { host: source.host, url: address },
@@ -74,6 +74,9 @@ export async function readPackage(address: string, options: ReadOptions = {}): P
       manifest: { sha256: createHash("sha256").update(manifestBytes).digest("hex"), sizeBytes: manifestBytes.byteLength },
       transfer: { ...source.transfer },
       interfaces: facts.interfaces,
+      surfaces: facts.surfaces,
+      permissions: facts.permissions,
+      applicationEnabled: facts.applicationEnabled,
     };
     if (Buffer.byteLength(JSON.stringify(reading)) > MAX_READING_BYTES) {
       throw new PackageReadError("manifest", `reading over ${MAX_READING_BYTES} bytes as JSON`);

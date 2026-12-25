@@ -69,6 +69,7 @@ jobs:
           node scripts/fixture/upstream-cache.mjs --out "$RUNNER_TEMP/upstream"
           node pipeline/build.ts --offline --bootstrap \
             --cache "$RUNNER_TEMP/upstream" --generated-at "$FIXTURE_GENERATED_AT" \
+            --readings "$RUNNER_TEMP/upstream/package-readings/readings.json" \
             --out app/public/data
 
       - name: Build the app

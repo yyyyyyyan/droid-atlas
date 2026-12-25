@@ -261,10 +261,16 @@ export interface IndexFacts {
    * English and plain text; a key the index gives no reason for has no entry.
    */
   antiFeatureReasons: Record<string, string>;
-  /** Distinct permission names in the latest version's manifest, `uses-permission` and `uses-permission-sdk-23` both; the names are in this index's details shards. */
+  /** Distinct permission names in the latest version's manifest, `uses-permission` and `uses-permission-sdk-23` both, and each entry whose name cannot be read; the names are in this index's details shards. */
   permissionCount: number;
   declaresShizuku: boolean;
   declaresInternet: boolean;
+  /**
+   * Set when the index states no version whose manifest it read, or one with a
+   * permission entry that cannot be read. A count of 0 and a declaration that
+   * is false are then for want of a whole list, not answers; a true one stands.
+   */
+  noManifest?: true;
 }
 
 /**

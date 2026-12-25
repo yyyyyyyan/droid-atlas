@@ -28,7 +28,8 @@ field, for reproducible output), `--sources android-foss,awesome-shizuku`,
 `icons.json`'s header as where removal requests go; without it the header names
 the issue tracker), `--baseline <file>`, `--icon-policy <file>`,
 `--icon-api-budget <n>` and `--icon-web-budget <n>` (icon lookup budgets of the
-run; § Icons).
+run; § Icons), `--readings <file>` (the package readings job's store;
+§ What the packages declare).
 
 `--previous` reads a build in the current catalog format or in format 1:
 `upgradeParts` brings a format-1 build's parts to format 2 before the join, for
@@ -80,10 +81,12 @@ validate.ts, schema-check.ts  release gates
 emit.ts                       data directory: manifest, parts, shards, snapshots, licenses, version.json
 report.ts                     report.json, report.md
 build.ts                      orchestration and CLI
+packages-part.ts              kept package readings → sources/packages.json (§ What the packages declare)
+../schema/abilities.ts        the table of abilities and the rule for each (also used by the app)
 apk/http.ts                   byte ranges over HTTPS: allowed hosts, redirects by hand, request, byte and time limits
 apk/zip.ts                    zip end record, central directory and one entry, by range
 apk/axml.ts                   Android binary XML → element tree, bounded
-apk/manifest.ts               element tree → declared interfaces (tiles, Tasker, share, links, actions, Shizuku)
+apk/manifest.ts               element tree → declared interfaces (tiles, Tasker, share, links, actions, Shizuku), places on the phone, permissions
 apk/read.ts                   one package address → PackageReading (schema/package-reading.ts)
 apk/choose.ts                 which APK of a GitHub release is read
 apk/pace.ts                   one second between the starts of two requests to a host
@@ -324,7 +327,9 @@ files 87, apps 78, comms 76, device 56, guides 13.
   an Android FOSS app listing (the list's scope is FOSS; resources excluded).
   The facet is the most restrictive statement.
 - `noInternet` and `noAntiFeatures` are true only when every index carrying the
-  app agrees; null without an index. Internet access, like Shizuku's
+  app agrees; null without an index. `noInternet` is null too when an index
+  read no manifest of the app, or one with a permission entry that cannot be
+  read, and no list asks for the internet (`IndexFacts.noManifest`). Internet access, like Shizuku's
   permission and the permission count, is read from both `uses-permission`
   and `uses-permission-sdk-23`.
 - `archived` is true when GitHub says archived or the awesome-shizuku archive
@@ -671,7 +676,8 @@ backoff (4 tries, 2 s doubling) before failing the build; icon lookups and
 download publications never fail it. Online builds re-query GitHub for every
 repository so stars, activity and release downloads stay current.
 
-Package readings (`apk/`) are not part of the build. A reading requests
+Package readings (`apk/`) are made outside the build, which only opens the
+file `--readings` names. A reading requests
 `f-droid.org/repo/` (or `/archive/`) and GitHub release download addresses,
 and follows redirects to `objects.githubusercontent.com` and
 `release-assets.githubusercontent.com` only: one request at a time, at most
@@ -686,6 +692,36 @@ for apps read from a GitHub release, paced like the rest.
   Parser fixtures are short invented lines in the lists' formats.
 - The root `pnpm-lock.yaml` is the coordinator's (committed on next); versions
   are also pinned exactly in `package.json`.
+
+### What the packages declare
+
+`--readings <file>` names the store the package readings job keeps
+(`readings.json`). `packages-part.ts` answers each ability in
+`schema/abilities.ts` for each app and the build writes
+`sources/packages.json`; the rules are in ARCHITECTURE § Abilities. Decisions
+the documents leave open:
+
+- **An empty store makes no part**, as a missing one does. Permission answers
+  alone, from the indexes, would offer one place of seven.
+- **An app whose permissions were read gets a permission count** in the part,
+  distinct names as the indexes count them. The count is also how the app knows
+  that the package's own list is behind the answers and is the one to quote.
+- **`ACCESS_MEDIA_LOCATION` is not location.** It reads where a photo was
+  taken, not where the phone is.
+- **A widget needs both of what Android asks for**: a receiver of
+  `APPWIDGET_UPDATE` and the file its `meta-data` names. Shortcuts likewise
+  need a launcher activity. A half declaration shows nothing on a phone.
+- **A declaration capped at an old Android version counts as asking**, in the
+  internet facet and in the abilities alike: "never" means on any version. The
+  report names the facet's figure by its source, beside the table of answers.
+- **A disabled `<application>` answers for nothing.** Its flag is read
+  (`applicationEnabled`), and every ability is unknown unless it is absent or
+  true. A reading of format 1 does not hold it and is taken as enabled.
+- **Not read:** the `requiredFeature` attributes of a permission.
+
+The report has a table of yes, no and unknown per ability. The real-build test
+does not use readings; `scripts/test/packages-part.test.mjs` runs the whole
+build with invented ones, with none, and with a file that cannot be read.
 
 ## Known gaps
 

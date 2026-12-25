@@ -14,7 +14,14 @@
  */
 import type { EvidenceLevel } from "./catalog.ts";
 
-export const PACKAGE_READING_FORMAT = 1;
+export const PACKAGE_READING_FORMAT = 2;
+
+/**
+ * The formats a stored reading may be in. Format 1 has no `surfaces`, no
+ * `permissions` and no `applicationEnabled`: it says nothing about any of
+ * them, which is not "none".
+ */
+export type PackageReadingFormat = 1 | typeof PACKAGE_READING_FORMAT;
 
 /** Hosts a package may be read from. IzzyOnDroid is not one of them. */
 export type PackageHost = "fdroid" | "github";
@@ -61,6 +68,10 @@ export interface PackageInterfaces {
     /** The filter names `SEND_MULTIPLE`: several items at once. */
     multiple: boolean;
     mimeTypes: Declared<string>[];
+    /** The schemes the same filter names. Shared content has no address, so a filter that names one takes none. Absent in format 1. */
+    schemes?: Declared<string>[];
+    /** The filter carries the `DEFAULT` category, without which Android does not offer it. Absent in format 1. */
+    byDefault?: boolean;
   }[];
   /** Activities that open links, with the schemes and hosts their filters name. */
   links: {
@@ -80,8 +91,36 @@ export interface PackageInterfaces {
   shizuku: { permission: boolean; provider: boolean };
 }
 
-export interface PackageReading {
-  format: typeof PACKAGE_READING_FORMAT;
+/** What a package declares that shows somewhere on the phone, beside the interfaces it offers other apps. */
+export interface PackageSurfaces {
+  /** Receivers of widget updates that name a widget description (`android.appwidget.provider`). */
+  widgets: DeclaredComponent[];
+  /** Launcher activities that name a file of icon shortcuts (`android.app.shortcuts`). Shortcuts made at run time are not in a manifest. */
+  shortcuts: DeclaredComponent[];
+  /** Activities that can be the home screen (`MAIN` with `HOME`). */
+  home: DeclaredComponent[];
+  /** Live wallpaper services. */
+  wallpapers: DeclaredComponent[];
+  /** Input methods. */
+  keyboards: DeclaredComponent[];
+  /** Autofill services. */
+  autofill: DeclaredComponent[];
+  /** Activities offered for text selected in another app (`PROCESS_TEXT`). */
+  textActions: { component: DeclaredComponent; mimeTypes: Declared<string>[]; schemes: Declared<string>[] }[];
+  /** Activities a television's launcher shows (`MAIN` with `LEANBACK_LAUNCHER`). */
+  television: DeclaredComponent[];
+  /** The application names an Android Auto description (`com.google.android.gms.car.application`). */
+  car: boolean;
+}
+
+/** One permission the package asks for, as one `uses-permission` or `uses-permission-sdk-23` element declares it. */
+export interface RequestedPermission {
+  name: Declared<string>;
+  /** `android:maxSdkVersion`, the last API level it is asked for on, or null when the element states none. */
+  maxSdkVersion: Declared<number> | null;
+}
+
+interface ReadingBase {
   evidence: Extract<EvidenceLevel, "statically-discovered">;
   /** Who says so: the package itself, as served by this host at this address. */
   source: { host: PackageHost; url: string };
@@ -108,3 +147,20 @@ export interface PackageReading {
   transfer: { requests: number; bytes: number };
   interfaces: PackageInterfaces;
 }
+
+/** A reading as the reader makes it now. */
+export interface CurrentReading extends ReadingBase {
+  format: typeof PACKAGE_READING_FORMAT;
+  surfaces: PackageSurfaces;
+  /** Every distinct declaration, in the manifest's order; one name may stand twice with different limits. */
+  permissions: RequestedPermission[];
+  /** `android:enabled` of the application itself, as written, or null when the manifest does not state it. A disabled one runs none of its components until something enables it. */
+  applicationEnabled: Declared<boolean> | null;
+}
+
+/** A reading kept from before `surfaces`, `permissions` and `applicationEnabled` were read. */
+export interface EarlierReading extends ReadingBase {
+  format: 1;
+}
+
+export type PackageReading = CurrentReading | EarlierReading;

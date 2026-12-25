@@ -133,23 +133,33 @@ export const MAX_SDK_LIMIT = 1000;
  * Every permission the manifest declares, in `uses-permission` and in
  * `uses-permission-sdk-23`, by name, with the widest cap any declaration of
  * it gives: none when one declaration has no `maxSdkVersion`, else the highest.
+ * An entry without a readable name, or a list that is none, is counted in
+ * `unread`: it may ask for anything.
  */
-function declaredPermissions(manifest: Json): Map<string, number | null> {
+function declaredPermissions(manifest: Json): { declared: Map<string, number | null>; unread: number } {
   const declared = new Map<string, number | null>();
+  let unread = 0;
   for (const key of ["usesPermission", "usesPermissionSdk23"]) {
     const list = manifest[key];
-    if (!Array.isArray(list)) continue;
+    if (list === undefined) continue;
+    if (!Array.isArray(list)) {
+      unread += 1;
+      continue;
+    }
     for (const item of list) {
       const element = object(item);
       const name = string(element?.["name"]);
-      if (name === null) continue;
+      if (name === null) {
+        unread += 1;
+        continue;
+      }
       const raw = int(element?.["maxSdkVersion"]);
       const cap = raw !== null && raw >= 1 && raw <= MAX_SDK_LIMIT ? raw : null;
       const before = declared.get(name);
       declared.set(name, before === undefined ? cap : before === null || cap === null ? null : Math.max(before, cap));
     }
   }
-  return declared;
+  return { declared, unread };
 }
 
 /** Longest anti-feature reason kept, in characters; a longer one is cut at a word and ends with an ellipsis. */
@@ -189,9 +199,10 @@ function antiFeatureReasons(flags: Json | null, keys: readonly string[]): Record
 function record(origin: IndexOrigin, indexAt: string, repoBase: string, pkg: string, raw: Json): IndexRecord {
   const meta = object(raw["metadata"]) ?? {};
   const latest = latestVersion(object(raw["versions"]));
-  const manifest = object(latest?.["manifest"]) ?? {};
+  const stated = object(latest?.["manifest"]);
+  const manifest = stated ?? {};
   const usesSdk = object(manifest["usesSdk"]) ?? {};
-  const declared = declaredPermissions(manifest);
+  const { declared, unread } = declaredPermissions(manifest);
   const kept = [...declared.keys()].filter((name) => PERMISSION_NAME_RE.test(name)).sort().slice(0, PERMISSION_NAMES_LIMIT);
   const flags = object(latest?.["antiFeatures"]);
   const antiFeatures = Object.keys(flags ?? {}).filter((key) => ANTI_FEATURE_KEY_RE.test(key)).sort();
@@ -230,9 +241,10 @@ function record(origin: IndexOrigin, indexAt: string, repoBase: string, pkg: str
       author: string(meta["authorName"]),
       antiFeatures,
       antiFeatureReasons: antiFeatureReasons(flags, antiFeatures),
-      permissionCount: declared.size,
+      permissionCount: declared.size + unread,
       declaresShizuku: declared.has(SHIZUKU_PERMISSION),
       declaresInternet: declared.has(INTERNET_PERMISSION),
+      ...(stated && Object.keys(stated).length > 0 && unread === 0 ? {} : { noManifest: true as const }),
     },
   };
 }

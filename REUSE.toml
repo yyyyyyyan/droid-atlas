@@ -29,11 +29,10 @@ SPDX-FileCopyrightText = "2026 Droid Atlas contributors"
 SPDX-License-Identifier = "GPL-3.0-or-later"
 
 # README screenshots of the Music Players category and of one app's details.
-# They show six entries of Android FOSS (GPL-3.0-only) with the summary and
+# They show five entries of Android FOSS (GPL-3.0-only) with the summary and
 # icon, and for Auxio the description, that the F-Droid index carries for
-# each: the app's own material under the app's license, which is GPL-3.0-only
-# for five of the six and GPL-3.0-or-later for Gramophone. F-Droid index text
-# may also be under AGPL-3.0-only (fdroiddata).
+# each: the app's own material under the app's license, GPL-3.0-only. F-Droid
+# index text may also be under AGPL-3.0-only (fdroiddata).
 [[annotations]]
 path = ["docs/images/category-*.webp", "docs/images/app-*.webp"]
 precedence = "aggregate"
@@ -46,7 +45,6 @@ SPDX-FileCopyrightText = [
   "sosauce (CuteMusic) <https://github.com/sosauce/Chocola>",
   "Vishnu Sanal T (Dialog Music Player) <https://github.com/VishnuSanal/DialogMusicPlayer>",
   "Fossify (Fossify Music Player) <https://github.com/FossifyOrg/Music-Player>",
-  "nift4 (Gramophone) <https://github.com/FoedusProgramme/Gramophone>",
 ]
 SPDX-License-Identifier = "GPL-3.0-or-later AND GPL-3.0-only AND AGPL-3.0-only"
 

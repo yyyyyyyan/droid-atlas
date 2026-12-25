@@ -15,6 +15,7 @@ import {
   headersFile,
   isShellFile,
   MANIFEST_FILE,
+  moveScriptFirst,
   RELEASE_FLAG,
   releaseBlockers,
   shellVersion,
@@ -27,6 +28,19 @@ export function pageTemplate(): Plugin {
   return {
     name: "droid-atlas:page-template",
     transformIndexHtml: { order: "pre", handler: (html) => fillTemplate(html) },
+  };
+}
+
+/**
+ * Puts the app's script before `theme.js` in the built page. The browser waits
+ * for `theme.js` where it stands and looks no further; a module above it is
+ * fetched meanwhile and still runs last.
+ */
+export function scriptFirst(): Plugin {
+  return {
+    name: "droid-atlas:script-first",
+    apply: "build",
+    transformIndexHtml: { order: "post", handler: moveScriptFirst },
   };
 }
 

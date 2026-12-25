@@ -25,7 +25,7 @@ docs/        this document, licensing, release, the copy standard, the taxonomy
 | TypeScript everywhere, strict | One catalog contract checked on both sides |
 | Pipeline runs as `.ts` under Node's built-in type stripping | No build step for the pipeline; erasable syntax only |
 | Preact + `@preact/signals` | A component model for a dozen views at ~5 kB; signals keep list filtering off the render path |
-| Vite, one JavaScript bundle, no code splitting | A daily deploy replaces hashed files; a client holding yesterday's shell must never need a chunk that no longer exists |
+| Vite, one JavaScript bundle and the few parts no first view needs | A daily deploy replaces hashed files, so a client must not need a chunk that no longer exists: the worker stores every part with the shell, and a page without a worker asks for all of them right after its first view (§ Before the first view) |
 | Hand-written router on the History API | Navigation rules are the product's hardest requirement and must be explicit and testable, not a library's defaults |
 | Hand-written service worker | Few rules, and they must be exactly right |
 | Vitest, Playwright, axe-core | Units; navigation journeys at 384×688; accessibility checks inside the journeys |
@@ -50,6 +50,7 @@ icons.ts                     find, fetch and credit icons; 192 and 384 px WebP (
 validate.ts                  schema, invariants, comparison with the previous good catalog
 emit.ts                      content-addressed data directory and version.json
 apk/                         package readings by byte range, and their job, outside the build (§ Package readings)
+packages-part.ts             the kept readings → what each app's package declares, as a part (§ Abilities)
 ```
 
 ### Identity
@@ -198,7 +199,7 @@ not yet carry the level; the mapping is by kind of fact.
 | Repository archived, latest release and whether it carries an APK | GitHub (the project's own act) | Documented |
 | Stars, last push, fork parent, new address | GitHub | Reported |
 | Download figures | F-Droid, IzzyOnDroid, GitHub | Reported |
-| A package reading's interfaces (§ Package readings) | The package | Statically discovered |
+| A package reading's interfaces, places and permissions, and the abilities that follow from them (§ Abilities) | The package | Statically discovered |
 | A permission's protection level and label | Android, at the platform release the build names (§ Output) | Documented |
 
 No fact in the catalog is experimentally verified. A facet that combines
@@ -215,13 +216,27 @@ always statically discovered. It names the package's address, file name,
 size and the hash its index or release states, the version, the date, and the
 hash of the manifest bytes that were read.
 
-- **What it reads.** Quick Settings tiles, Tasker (Locale) plug-in
+- **What it reads, for other apps.** Quick Settings tiles, Tasker (Locale) plug-in
   components, share targets and the content types they name, link schemes and
   hosts, the app's own actions other apps may call, and Shizuku's permission
   and provider (every provider name and permission element the Shizuku API
   has used). Each comes with its component's `exported`, `enabled` and
   guarding permission exactly as written. Nothing is inferred from defaults,
   and nothing counts or lists components by whether a permission guards them.
+- **What it reads, for the person holding the phone.** Home screen widgets (a
+  receiver of widget updates that names an `android.appwidget.provider` file),
+  icon shortcuts (a launcher activity that names an `android.app.shortcuts`
+  file), an activity that can be the home screen, live wallpapers, input
+  methods, autofill services, actions for selected text (`PROCESS_TEXT`),
+  television launcher entries, and the application's Android Auto entry. And
+  every permission `uses-permission` and `uses-permission-sdk-23` declare,
+  with `maxSdkVersion` where one is written. Share targets gain the schemes
+  their filter names and whether it has the `DEFAULT` category. The
+  application's own `enabled` is read as written too.
+- **Formats.** A reading states its format. Format 2 added the second list. A
+  reading of format 1 stays in use for what it holds and says nothing about
+  the rest, which is unknown, never "none". The format decides which facts are
+  believed, whatever else a stored entry holds.
 - **As Android reads it.** Elements count only where Android looks for them,
   and framework attributes are found by resource id alone: an attribute the
   file's resource map does not cover is invisible to Android and is not read.
@@ -265,8 +280,9 @@ hash of the manifest bytes that were read.
 
 `.github/workflows/package-readings.yml` runs `pipeline/scripts/package-readings.ts`
 (`pipeline/apk/cli.ts`, `pipeline/apk/job.ts`). It is not part of the daily
-refresh and the catalog build reads nothing it writes, so it can neither fail
-nor delay a catalog.
+refresh. The refresh restores the newest store the job saved, read only, and the
+build makes a part of it when it is there (§ Abilities), so the job can
+neither fail nor delay a catalog.
 
 - **What it reads.** For each app of the live catalog: the latest version the
   F-Droid index lists, from the upstream cache the refresh keeps; else the APK
@@ -295,8 +311,8 @@ nor delay a catalog.
   with a rate limit, a server error or no answer, no more GitHub releases are
   looked up in that run and nothing is recorded for them.
 - **Size.** A manifest with more than 256 entries in one interface list, or
-  more than 256 content types, schemes or hosts in one entry, is refused, and
-  so is a reading over 256 KB as JSON.
+  more than 256 content types, schemes or hosts in one entry, or more than
+  1,024 permission declarations, is refused, and so is a reading over 256 KB as JSON.
 - **Where results are kept.** One file, `readings.json`, in the Actions cache
   (key `package-readings-<run>-<attempt>`), restored at the start of a run
   and saved at its end only when the whole file passes its check. It is
@@ -306,12 +322,116 @@ nor delay a catalog.
   reading that would fail the check is not kept and is counted as
   "not-stored". An app keeps its last reading until a newer file of it is
   read, and loses it when it is no longer an app the job reads.
+- **Reading again.** A file read in an earlier format is read again, after
+  every file no run has read, under the same cap and pace. It keeps its
+  earlier reading until then. About 1,110 packages qualify, so at 200 a run a
+  change of format takes six scheduled runs, six days, to reach them all; new
+  releases in those days come first and can add a run.
+- **All at once.** A run started by hand with a cap of 1200 is bound by its 40
+  minutes instead. A package takes four to five requests and a host gets one a
+  second, so 40 minutes, 2,400 requests, hold 480 to 600 packages of a host.
+  F-Droid and GitHub are read side by side: 960 to 1,200 packages when both
+  have as many waiting, fewer when one runs out first. So one run reads most
+  packages and a second reads the rest, on the same day. The command takes a
+  cap of up to 2000.
 - **What it reports.** The run's summary states counts only: read, skipped
   (one count per rule), failed (one count per kind), carried over and
   dropped. A run that stops prints the stage it stopped at and the class of
   the error, nothing taken from its input. It opens no issue.
-- **What it publishes.** Nothing. The readings are not on the site, in an
-  artifact or in a log, and nothing in the app shows them.
+- **What it publishes.** Nothing. The readings themselves are not on the
+  site, in an artifact or in a log. The site carries the answers the build
+  draws from them.
+
+### Abilities
+
+An ability is something a person notices on their phone: an app adds a switch
+to the quick settings, takes a photo they share, or never asks for the
+internet. `schema/abilities.ts` is the one table of them, shared by the
+pipeline and the app: each ability's id, the place on the phone where it
+shows, and how yes, no or unknown follows from a package reading.
+
+| Place | Abilities | Yes when the manifest declares |
+|---|---|---|
+| Quick settings | `tile` | a Quick Settings tile |
+| Home screen | `widget`, `shortcuts`, `home`, `wallpaper` | a widget, icon shortcuts, a home activity, a live wallpaper |
+| Share sheet | `photo`, `text`, `video`, `sound`, `document` | a share target for `image/*`, `text/plain`, `video/*`, `audio/*`, `application/pdf` |
+| Typing | `keyboard`, `selection`, `passwords` | an input method, an action for selected text, an autofill service |
+| Automation | `tasker` | a Tasker (Locale) plug-in component |
+| TV and car | `tv`, `car` | a television launcher entry, an Android Auto entry |
+| Permissions | `no-internet`, `no-location`, `no-camera`, `no-microphone`, `no-contacts`, `no-permissions` | none of the permissions behind it, for any Android version; for `no-permissions`, no permission but the app's own |
+
+- **Unknown is never no.** A package nobody read is unknown. So is a component
+  the manifest disables, because the app may enable it while it runs, and one
+  whose flag is a resource reference. A package whose application is itself
+  disabled is unknown for everything, permissions included.
+- **What another app starts** (a share target, a text action, a Tasker
+  plug-in) does not count when it is declared `exported="false"`. The system
+  starts the rest itself.
+- **What only the system may bind.** Android passes over a tile, a live
+  wallpaper, a keyboard or an autofill service that does not require its
+  `BIND_…` permission, so such a service is no answer to the ability.
+- **A Tasker plug-in** counts by its edit screen, which is what Tasker lists it
+  by. A component that only runs a setting cannot be chosen, and a receiver or
+  a service is no screen, whatever action it names.
+- **A share target** counts when Android would offer it for one shared item:
+  its filter names `SEND`, has the `DEFAULT` category, and names no scheme,
+  since shared content has no address to match. A reading of format 1 does not
+  say the last two, so it never gives a yes: a target that may count is
+  unknown, and none for the type is no. An action for selected text has to take
+  `text/plain`.
+- **Content types** match with a wildcard on either side, as Android matches
+  them: `image/png` and `*/*` both take a photo. An image type no photo comes in,
+  such as `image/svg+xml`, does not.
+- **Permissions.** A permission asked for on any Android version is asked for,
+  whatever `maxSdkVersion` it is declared with. The app's own
+  permissions, named under its package id, never count, and the app says so:
+  "no permissions but its own". Contacts includes
+  `GET_ACCOUNTS`, which Android puts in the same prompt.
+- **Who answers for permissions.** Every list there is: F-Droid's,
+  IzzyOnDroid's, and the package's own when it was read in the current format.
+  They can be of different versions. One that asks makes the answer no, all of
+  them have to say "never" for a yes, and anything else is unknown. An index
+  entry that states no version, or none whose manifest the index read, has no
+  list (`IndexFacts.noManifest`): its count of 0 is not an answer, and
+  neither is what a list with an entry that cannot be read leaves out.
+  `Facets.noInternet` is then null unless some index's list asks for it. What
+  such a list names is asked for all the same, and the part says which answers
+  it decided (`AppAbilities.named`), so the line over a list names that index.
+- **One answer for the internet.** `no-internet` follows the same rule, and the
+  filter, the chip, the lens and every count use it. Where an index's list is
+  cut short, its own statement about the internet (`declaresInternet`) stands
+  for it. `Facets.noInternet`, what the indexes alone state, decides only in a
+  build without the part.
+- **Who is quoted.** A row and the details name one source: the package with
+  its version when its permissions were read, else the first index that lists
+  the app, by name and without a version.
+- **Whose reading.** An app takes the reading of the package F-Droid lists for
+  it, else of its repository's latest release (`ownerOf`, `readingOwner`). A
+  repository can ship several apps, so a release's file is an app's only when
+  its package id is one of the app's, or when the app has no known package id
+  and no other app has the repository.
+
+The build publishes the answers as `sources/packages.json` when it is given
+the job's store (`--readings`). Each app has its yes and unknown answers (the
+rest are no), the version read, F-Droid or GitHub as where the file came from,
+the day, and the few facts a sentence about it needs: how many tiles and
+widgets, the Tasker roles, the narrowest content type that matched. The answers
+stand in the order of the atlas's apps and name none of them: the part is loaded
+before the first view, and the ids were half of its size. A missing
+or unreadable store leaves the part out, an invalid entry leaves itself out,
+and the build report says which. The catalog's shape does not change, so an
+installed app from before the part does not ask for it, and an app that meets
+a build without it offers no abilities.
+
+**What has answers at first.** Readings of format 1 answer `tile` and `tasker`
+without the one thing that format lacks for them, whether the application itself
+is disabled; it is taken as enabled until the package is read again. They say no
+or unknown to the five share abilities, never yes. The other nine that are not
+about permissions are unknown until a package is read again. The six about
+permissions have answers from the first build for every app F-Droid or
+IzzyOnDroid lists. An ability no app has a yes to is not offered, so the choices
+at first are quick settings, Tasker and permissions; the rest appear as packages
+are read (§ The package readings job).
 
 ### Validation gates
 
@@ -353,6 +473,7 @@ data/c/<hash>/sources/awesome-shizuku.json      CC-BY-SA-3.0
 data/c/<hash>/sources/fdroid.json, izzy.json    facts and summaries; license per record
 data/c/<hash>/sources/github.json               facts
 data/c/<hash>/sources/android-permissions.json  Apache-2.0: Android's statements about the permissions apps declare
+data/c/<hash>/sources/packages.json             ours (CC0-1.0): what the apps' packages declare; absent from a build without readings
 data/c/<hash>/details/<origin>/<n>.json         shards of long text and permission names, one origin per shard
 data/c/<hash>/icons.json                        an attribution record per self-hosted icon
 data/icons/<content-hash>.webp                  icons that pass the policy in LICENSING.md §1.3
@@ -471,7 +592,7 @@ Hash routes, so the app runs from any static host and any sub-path.
 | `#/region/<id>` | A region: its categories and apps |
 | `#/cat/<id>` | One category |
 | `#/lens/<id>` | Apps sharing one verified fact |
-| `#/all` | Every app, by name, reached from the count on Explore; the guides and sites are links and are not in it |
+| `#/all` | Every app, by name, reached from the count on Explore and from "What should the app do?" there, which opens its choices on arrival; the guides and sites are links and are not in it |
 | `#/search?q=&f=&sort=` | Combinable filters, pins |
 | `#/saved` | Saved apps |
 | `#/about`, `#/about/<page>` | About; sources and licenses, icon credits, data health, third-party notices |
@@ -501,6 +622,61 @@ in full first, then the larger; none for fewer than three letters, for a
 category that holds nothing, or for a word that only occurs in apps' names
 and summaries (`categoriesNamed` in `catalog/filters.ts`). The rows are a
 `nav` of their own, not part of the list, and are not counted with the apps.
+
+#### What an app should do
+
+Every ability (§ Abilities) is a filter token like any other: `f=photo`
+combines with every filter, the search and the sort, and is pinned, shared and
+restored with them. A build without the packages part has none of them, and
+`no-internet` is then the filter it was before.
+
+An app list opens with the question that leads to the choices, "What should
+the app do?", or, once one is chosen, with the sentence they make
+(`sentenceFor` in `catalog/abilities.ts`): the count, a region or category and
+a search text where they are in force, and a phrase for each ability. Each
+phrase is the control that takes its choice away, and is laid out inline so
+that the sentence wraps like text. It has `role="button"`, because a `button`
+is a box that cannot break across lines. It can be pressed up to 10 px above
+and below its words, except on the words of another phrase. Beside a choice, a
+lens page's own ability is a phrase too: taking it away leads to `#/all` with
+everything else in force kept, a replace with a new entry id (§ History rules,
+3). Other filters stay chips,
+and so do more than three places. While a query is typed on a phone the
+sentence gives way to chips, so that the results stay under the field.
+
+Explore asks the same question in the same words above its map, with an example
+of an answer, as a link that leads to the choices.
+
+The choices are the first groups of the filter panel, by place on the phone,
+with the panel's own counts. The sentence stands over them, and its phrases can
+be taken away there too, except the page's own. On a wide screen
+the panel stands at the side of the window over a page left bright, so the
+list is seen to change beside it.
+
+While a sentence stands over a list, the list has the pin toggle of Search
+(`ui/PinToggle.tsx`). The pin holds the whole question, with what the page
+itself stands for (a category, a filter), and opens in Search, where pins are
+kept, with the same apps. A category chosen on a region's page stands for both,
+since two places in one query are alternatives. Saved lists
+the pins a person made (`ui/Pins.tsx`), since kept things are looked for there,
+and has no toggle: no query names its apps.
+
+One line above the rows says whose word the answers are and how many apps have
+none (`abilityNote`; `COPY.md`). It names those who state something of an app
+the list holds, or of one left out on a "no". The build does not say which of
+several sources gave a "no", so all that state something of that app are named.
+The number is of the apps the list would hold if their answer were yes. The
+list starts with the apps made for what is
+asked, by the words of their name, summary and category (`aboutCount`), and
+among those with the most starred. One line says so. A row says what is
+particular to its app about each ability in force, in place of the category: "9
+switches · Accepts any file" (`rowWords`). What the row has no room for is said
+shorter, then left out whole (`fitWords`). An app's details list what the
+version read can do, with the version, the source and the day once, and each
+line leads to its list. Where the package's count of permissions differs from
+an index's, the Permissions row has a line for each. Permissions an app names
+under its own package id count in the figure, which is the source's, and not
+against `no-permissions`; the row then says they are the app's own.
 
 #### Facts that lead to lists
 
@@ -679,8 +855,8 @@ by a direct tap. Actions are not rendered when the app is framed
 1. `version.json` is fetched with `cache: "no-cache"` on every launch. It
    names the current build's manifest by hash.
 2. A new build is downloaded into memory: the manifest, then the atlas, source,
-   index and GitHub parts it lists. Each is checked against the manifest's
-   sha256, the schema is checked for support, and only when every part is
+   index and GitHub parts it lists, and the Android and packages parts where
+   there are any. Each is checked against the manifest's sha256, the schema is checked for support, and only when every part is
    present and correct are they written to Cache Storage and made current.
    Nothing is deleted when a build arrives (rule 6 says when leftovers go). A
    partial or mismatched download changes nothing.
@@ -736,19 +912,47 @@ itself assumes nothing about the host beyond static files, and ships a
   app whose icon may not be redistributed shows a monogram, never a hot-link.
 - No analytics, no cookies, nothing leaves the device.
 
+### Before the first view
+
+On a slow line a first visit waits for bytes and for round trips. So what the
+app asks for before it can be used is a fixed list
+(`tests/e2e/journeys/first-visit.spec.ts`): the page, `theme.js`, one script,
+one stylesheet, the typefaces the first screen is set in, and the catalog's
+parts.
+
+- **The script stands above `theme.js`** in the built page. The browser stops at
+  `theme.js` until it has it, and looks no further.
+- **`theme.js` asks for `version.json` and the manifest** while the script is on
+  its way, and the app takes those answers over (`catalog/early.ts`). Asked for
+  by the app, each would be a round trip of its own. A page the worker answered
+  for asks for neither.
+- **Parts that come later** (`ui/later.ts`). Settings and the pages below About
+  are one part, with a script of its own. They are asked for when the page is
+  idle after its first view, within three seconds, so that opening one waits
+  for nothing. An address that opens one asks for it beside the catalog, and is
+  drawn whole. The worker's install stores them with the shell. Where one
+  cannot be had, the page says so and offers a reload, which also gets the
+  shell of a newer deploy.
+- **A press is answered first.** While the filter panel is open, a choice
+  changes the counts in one frame and the rows behind the panel in the next.
+
 ### Budgets
 
 Measured against gzip, the encoding static hosts reliably serve. The App
 JavaScript budget is enforced: `pnpm site` (`scripts/assemble-site.mjs`)
 prints the size and fails over the limit, which is kept in that script
 (`APP_JAVASCRIPT_BUDGET_KB`) and nowhere else in code. Its measure is zlib
-at the default level over every script in `assets/`; the figure `pnpm build`
-prints comes from the bundler's own compressor and runs about one percent
+at the default level over every script in `assets/`, the parts that come later
+included. The script of a first view has a limit of its own beside it
+(`FIRST_VIEW_JAVASCRIPT_BUDGET_KB`): the one the page names, with what it
+imports outright. The figure `pnpm build` prints
+comes from the bundler's own compressor and runs about one percent
 higher for the same file (79.46 against 78.67 kB on 2026-11-17).
 
 | | Budget |
 |---|---|
-| App JavaScript | 86 kB |
+| App JavaScript | 95 kB |
+| Of it, a first view | 84 kB |
 | `catalog.json` | 450 kB |
 | One details shard | 40 kB |
 | One icon | list size (192 px) 13 kB at most, 2.5 kB median; large size (384 px) 37 kB at most, 4.3 kB median; fetched as viewed, never prefetched |

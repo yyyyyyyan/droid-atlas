@@ -106,6 +106,10 @@
   touch-action: none;
 }
 .sheet-grab .bsheet-handle { opacity: 0.7; }
+/* In a narrow window the way to the next app reaches the middle, so the handle stands beside it. */
+@media (max-width: 359.98px) {
+  .sheet-grab .bsheet-handle { translate: 38px 0; }
+}
 .sheet-grab:focus-visible { outline-offset: -4px; border-radius: 28px 28px 0 0; }
 .sheet-close { position: relative; z-index: 2; }
 /* The strip's controls stand against the sheet's top edge, where a ring outside them would be cut off. */
@@ -195,6 +199,7 @@ html.has-keyboard .sheet-meta { display: none; }
 
 .credit, .credit-note {
   margin-top: 6px;
+  overflow-wrap: anywhere;
   font: 600 11.5px/1.4 var(--font-ui);
   letter-spacing: 0.02em;
   color: var(--text-3);
@@ -221,6 +226,8 @@ html.has-keyboard .sheet-meta { display: none; }
 .note-edit label { color: inherit; }
 
 .sheet-desc { margin-top: 14px; }
+/* As tall as a long description that is shown in part, with "Read more" and its credit. */
+.desc-room { display: flow-root; min-height: 220px; }
 /* The description is reading text: the size and contrast of the summary above it, in paragraphs and lists. */
 .sheet-desc .desc { font-size: 15.5px; line-height: 1.5; color: var(--text); }
 .desc-blocks { white-space: normal; }
@@ -308,11 +315,17 @@ html.has-keyboard .sheet-meta { display: none; }
 .fact-line + .fact-line { margin-top: 6px; }
 /* A value keeps its own width beside the sources that state it; the sources wrap in what is left. */
 .fact-line.has-source { grid-template-columns: fit-content(70%) minmax(0, 1fr); }
+/* Several links take the whole line, and the source stands under them. */
+.fact-line.has-list { grid-template-columns: minmax(0, 1fr); row-gap: 3px; }
+.has-list .fact-link { margin-right: 10px; }
+.has-list .fact-source { justify-self: start; text-align: start; }
 .fact-value { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 14.5px; font-weight: 500; overflow-wrap: anywhere; }
 .fact-caution .fact-value { color: var(--caution); }
 .fact-good .fact-value { color: var(--good); }
 .fact-place .fact-value { color: var(--p-text); }
-.fact-source { justify-self: end; text-align: right; font: 600 11.5px/1.4 var(--font-ui); letter-spacing: 0.02em; color: var(--text-3); }
+.fact-source { justify-self: end; min-width: 0; text-align: right; font: 600 11.5px/1.4 var(--font-ui); letter-spacing: 0.02em; color: var(--text-3); }
+/* A name goes to a line of its own before it breaks, and breaks only where a whole line cannot hold it. */
+.fact-source .whole { display: inline-block; max-width: 100%; overflow-wrap: anywhere; white-space: normal; }
 .fact-detail { grid-column: 1 / -1; margin-top: 2px; font-size: 12.5px; line-height: 1.4; color: var(--text-2); text-wrap: pretty; }
 .fact-quote { grid-column: 1 / -1; margin-top: 2px; font-size: 13px; line-height: 1.4; color: var(--text); overflow-wrap: anywhere; text-wrap: pretty; }
 .fact .desc-more { margin-top: -6px; margin-bottom: -10px; }
@@ -370,8 +383,14 @@ html.has-keyboard .sheet-meta { display: none; }
 .listing-aside { color: var(--text-2); }
 /* A fact that leads to the list of entries sharing it, with the size of that list outside the underline. Its box reaches 3 px above and below the words and no further: stacked lines are 6 px apart, so two links meet without overlapping, none reaches into the next row, and links side by side keep the space between them. */
 .facts .fact-link, .listing-facts .fact-link { display: inline-block; margin-block: -3px; padding-block: 3px; color: var(--p-text); text-underline-offset: 2px; }
+/* What a version can do: one line each, as tall as a finger, the detail under the words. */
+.can { display: grid; margin: 0; padding: 0; list-style: none; }
+.can li { display: flex; flex-wrap: wrap; align-items: center; column-gap: 10px; }
+.can .fact-link { padding-block: 12px; font: 600 15px/20px var(--font-ui); color: var(--p-text); text-underline-offset: 3px; }
+.can .fact-detail { margin: 0; }
 .fact-link:focus-visible { outline-offset: 1px; border-radius: 4px; }
-.fact-n { display: inline-block; margin-left: 6px; font-size: 12.5px; font-weight: 500; color: var(--text-3); font-variant-numeric: tabular-nums; }
+/* The space stands in the count, which has no underline. */
+.fact-n { display: inline-block; margin-left: 2px; white-space: pre; font-size: 12.5px; font-weight: 500; color: var(--text-3); font-variant-numeric: tabular-nums; }
 .fact-others { margin-top: 3px; }
 .fact-others a { color: var(--p-text); text-underline-offset: 2px; }
 

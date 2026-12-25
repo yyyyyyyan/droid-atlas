@@ -118,6 +118,12 @@
   font: 600 14.5px/1.2 var(--font-ui);
   text-decoration: none;
 }
+.guides-line.find-line { min-height: 64px; margin: 0 var(--gutter) 10px; padding-block: 10px; background: var(--text); color: var(--bg); }
+.guides-line.find-line:active { background: var(--text-2); }
+.guides-line.find-line .icon { color: inherit; }
+.find-line .guides-name { font: 700 18px/1.2 var(--font-display); }
+.find-such { display: block; margin-top: 3px; font: 500 13px/1.3 var(--font-ui); text-wrap: balance; }
+.find-line + .mosaic { height: clamp(340px, calc(100svh - 370px), 600px); }
 .guides-line:active { background: var(--surface-2); }
 .guides-name { flex: 1; min-width: 0; }
 .guides-line .icon { flex: none; color: var(--text-3); }
@@ -234,6 +240,7 @@
   .home-meta { font-size: 13.5px; }
   .wordmark { font-size: 22px; }
   .mosaic { height: clamp(440px, calc(100vh - 250px), 760px); }
+  .find-line + .mosaic { height: clamp(440px, calc(100vh - 322px), 760px); }
   .tile-name { font-stretch: 92%; }
   .tile-cats { font-size: 13px; line-height: 24px; }
   .tile-cats li { padding-block: 3px; line-height: 18px; }

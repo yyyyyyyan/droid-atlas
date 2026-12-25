@@ -9,7 +9,7 @@
  */
 import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
-import { PACKAGE_READING_FORMAT, type PackageReading } from "../../schema/package-reading.ts";
+import { PACKAGE_READING_FORMAT, type CurrentReading, type PackageReading } from "../../schema/package-reading.ts";
 import { packageHost } from "./http.ts";
 
 export const STORE_FORMAT = 1;
@@ -52,6 +52,8 @@ const VERSION_NAME_RE = /^[\x21-\x7e]([\x20-\x7e]{0,254}[\x21-\x7e])?$/;
 const COMPONENT_TYPES = new Set(["activity", "activity-alias", "service", "receiver"]);
 const TASKER_ROLES = new Set(["action-edit", "action-fire", "condition-edit", "condition-query", "event-edit"]);
 const FAILURE_KINDS = new Set<string>(["address", "http", "zip", "manifest", "unexpected", "release-lookup", "not-stored", "no-apk"]);
+/** The lists of a reading's `surfaces`. */
+const SURFACES = ["widgets", "shortcuts", "home", "wallpapers", "keyboards", "autofill", "television"];
 const READING_KEY_RE = /^(sha256:[0-9a-f]{64}|asset:https:\/\/[\x21-\x7e]+)$/;
 const WORK_KEY_RE = /^(sha256:[0-9a-f]{64}|asset:https:\/\/[\x21-\x7e]+|github:[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+@[\x21-\x7e]+)$/;
 
@@ -97,6 +99,10 @@ function component(value: unknown): boolean {
   );
 }
 
+function components(value: unknown): boolean {
+  return Array.isArray(value) && value.every(component);
+}
+
 function list(value: unknown, item: (entry: Json) => boolean): boolean {
   return Array.isArray(value) && value.every((entry) => isObject(entry) && item(entry));
 }
@@ -112,7 +118,8 @@ export function checkReading(value: unknown): string[] {
   const need = (ok: boolean, what: string): void => {
     if (!ok) problems.push(what);
   };
-  need(value["format"] === PACKAGE_READING_FORMAT, "format");
+  const current = value["format"] === PACKAGE_READING_FORMAT;
+  need(current || value["format"] === 1, "format");
   need(value["evidence"] === "statically-discovered", "evidence");
   const source = value["source"];
   const host = isObject(source) && typeof source["url"] === "string" ? packageHost(source["url"]) : null;
@@ -141,7 +148,7 @@ export function checkReading(value: unknown): string[] {
   need(isObject(transfer) && count(transfer["requests"]) && count(transfer["bytes"]), "transfer");
   const i = value["interfaces"];
   if (!isObject(i)) return [...problems, "interfaces"];
-  need(Array.isArray(i["tiles"]) && i["tiles"].every(component), "interfaces.tiles");
+  need(components(i["tiles"]), "interfaces.tiles");
   need(list(i["taskerPlugin"], (t) => typeof t["role"] === "string" && TASKER_ROLES.has(t["role"]) && component(t["component"])), "interfaces.taskerPlugin");
   need(
     list(i["shareTargets"], (s) => component(s["component"]) && typeof s["single"] === "boolean" && typeof s["multiple"] === "boolean" && texts(s["mimeTypes"])),
@@ -154,7 +161,27 @@ export function checkReading(value: unknown): string[] {
   need(list(i["actions"], (a) => declaredText(a["action"]) && component(a["component"])), "interfaces.actions");
   const shizuku = i["shizuku"];
   need(isObject(shizuku) && typeof shizuku["permission"] === "boolean" && typeof shizuku["provider"] === "boolean", "interfaces.shizuku");
+  if (!current || !Array.isArray(i["shareTargets"])) return problems;
+  need(value["applicationEnabled"] === null || declaredFlag(value["applicationEnabled"]), "applicationEnabled");
+  const surfaces = value["surfaces"];
+  need(
+    (i["shareTargets"] as Json[]).every((s) => isObject(s) && texts(s["schemes"]) && typeof s["byDefault"] === "boolean"),
+    "interfaces.shareTargets",
+  );
+  need(isObject(surfaces) && SURFACES.every((name) => components(surfaces[name])) && typeof surfaces["car"] === "boolean" && list(surfaces["textActions"], (t) => component(t["component"]) && texts(t["mimeTypes"]) && texts(t["schemes"])), "surfaces");
+  need(
+    list(
+      value["permissions"],
+      (p) => declaredText(p["name"]) && (p["maxSdkVersion"] === null || (count(p["maxSdkVersion"]) && (p["maxSdkVersion"] as number) <= 0x7fffffff) || unread(p["maxSdkVersion"])),
+    ),
+    "permissions",
+  );
   return problems;
+}
+
+/** Whether a reading holds everything the reader reads now. */
+export function isCurrent(reading: PackageReading): reading is CurrentReading {
+  return reading.format === PACKAGE_READING_FORMAT;
 }
 
 /** Whether a stored reading sits under the key its own file gives it. */

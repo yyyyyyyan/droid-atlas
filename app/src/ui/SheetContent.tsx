@@ -16,9 +16,9 @@
  */
 
 import type { ComponentChildren } from "preact";
-import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { iconOwner, iconSourceWords } from "../catalog/credits.ts";
-import { detailsSource, factLinkName, factsFor, hasStatistics, licenseLinks, ownerOthers, pricingLabel, privilegeWarning, statisticsFor, termChips, valueLink, type Fact, type FactLink, type Statistics } from "../catalog/facts.ts";
+import { abilitiesFor, detailsSource, factLinkName, factsFor, hasStatistics, licenseLinks, ownerOthers, pricingLabel, privilegeWarning, sheetChips, statisticsFor, type Fact, type FactLink, type Statistics, valueLink } from "../catalog/facts.ts";
 import type { DetailsRead, IconRecord } from "../catalog/load.ts";
 import { originName, type Entry } from "../catalog/model.ts";
 import type { Listing, ListingTag } from "../catalog/schema.ts";
@@ -176,11 +176,31 @@ function StatisticsBlock({ statistics, now }: { statistics: Statistics; now: num
   );
 }
 
+/** What the version of the package that was read can do, each with the list of the apps that can too. */
+function AbilitiesBlock({ entry }: { entry: Entry }) {
+  const { model } = useServices();
+  const abilities = abilitiesFor(model, entry);
+  const read = entry.can?.read;
+  const day = parseTime(read?.on);
+  if (!read || abilities.length === 0) return null;
+  return (
+    <section class="sheet-section" aria-labelledby="sheet-can">
+      <h3 class="overline" id="sheet-can">What it can do</h3>
+      <ul class="can">
+        {abilities.map(({ link, detail }) => (
+          <li key={link.key}><ListLink link={link} />{detail && <span class="fact-detail">{detail}</span>}</li>
+        ))}
+      </ul>
+      <p class="credit">{["Read from its package", read.version, read.from === "fdroid" ? "F-Droid" : "GitHub", day !== null && formatDate(day)].filter(Boolean).join(" · ")}</p>
+    </section>
+  );
+}
+
 /** A link to a list of entries, named by its words and the size of the list. */
 function ListLink({ link, words = link.label }: { link: FactLink; words?: string }) {
   return (
     <RouteLink route={filterRoute(link.key)} class="fact-link" aria-label={factLinkName(link, words)}>
-      {words}<span class="fact-n">{link.count.toLocaleString("en")}</span>
+      {words}<span class="fact-n"> {link.count.toLocaleString("en")}</span>
     </RouteLink>
   );
 }
@@ -220,7 +240,7 @@ function FactRow({ fact, shared, entry, children }: { fact: Fact; shared: string
           const sources = line.sources.join(", ");
           const own = sources !== "" && sources !== shared;
           return (
-            <div class={`fact-line fact-${line.tone}${own ? " has-source" : ""}`} key={`${line.value}-${at}`}>
+            <div class={`fact-line fact-${line.tone}${own ? " has-source" : ""}${(line.links?.length ?? 0) > 1 ? " has-list" : ""}`} key={`${line.value}-${at}`}>
               <span class="fact-value">
                 {line.tone === "caution" && <Icon name="warn" size={16} />}
                 {line.tone === "good" && <Icon name="check" size={16} />}
@@ -328,6 +348,9 @@ function ListingBlock({ listing, entry }: { listing: Listing; entry: Entry }) {
   );
 }
 
+/** A description here this soon has come with the details, and nobody has seen the room kept for it. */
+const AT_ONCE_MS = 200;
+
 /**
  * What the entry is: its summary and its long description, each with who it
  * is from. When both are from one source the name is said once, under the
@@ -345,20 +368,30 @@ function Described({ entry, actions, description }: { entry: Entry; actions: Act
   const creditFollows = summary !== null && (blocks.length > 0 ? first?.origin === summary.origin : description.state === "loading" && asked.some((origin) => origin === summary.origin));
   const page = first ? actions.find((action) => action.kind === "store" && action.id.startsWith(`${first.origin}:`))?.webHref ?? null : null;
   const name = first ? originName(model, first.origin) : "";
+  /* What stands under a description must not move when it arrives. Nine in ten are long and show the same height; under one that came at once, a short one takes the room it needs. */
+  const since = useRef(performance.now());
+  const [waited, setWaited] = useState(false);
+  useLayoutEffect(() => {
+    if (description.state === "loading") since.current = performance.now();
+    else setWaited(performance.now() - since.current > AT_ONCE_MS);
+  }, [description.state]);
+  const room = asked.length > 0 && (description.state === "loading" || waited);
   return (
     <>
       {summary && <p class="sheet-summary" dir="auto">{summary.value}</p>}
       {summary && !creditFollows && <p class="credit">From {originName(model, summary.origin)}</p>}
-      {asked.length > 0 && description.state === "loading" && <p class="credit-note" role="status">Loading…</p>}
-      {description.state === "failed" && <NotLoaded loaded={description} what="description" />}
-      {first && blocks.length > 0 && (
-        <div class="sheet-desc">
-          <Description blocks={blocks} />
-          <p class="credit">
-            From {page ? <a href={page} target="_blank" rel="noopener">{name}</a> : name}{isExcerpt(first.text) && " · excerpt"}
-          </p>
-        </div>
-      )}
+      <div class={room ? "desc-room" : undefined}>
+        {asked.length > 0 && description.state === "loading" && <p class="credit-note" role="status">Loading…</p>}
+        {description.state === "failed" && <NotLoaded loaded={description} what="description" />}
+        {first && blocks.length > 0 && (
+          <div class="sheet-desc">
+            <Description blocks={blocks} />
+            <p class="credit">
+              From {page ? <a href={page} target="_blank" rel="noopener">{name}</a> : name}{isExcerpt(first.text) && " · excerpt"}
+            </p>
+          </div>
+        )}
+      </div>
     </>
   );
 }
@@ -532,7 +565,7 @@ export function SheetContent({ entry }: { entry: Entry }) {
 
   const facts = factsFor(model, entry);
   const statistics = statisticsFor(model, entry);
-  const chips = termChips(entry);
+  const chips = sheetChips(entry);
   const warning = privilegeWarning(entry);
   const author = app.index.find((index) => index.author)?.author ?? null;
   const shared = detailsSource(facts);
@@ -565,6 +598,8 @@ export function SheetContent({ entry }: { entry: Entry }) {
       <NoteEditor entry={entry} />
 
       <ActionGroups entry={entry} actions={actions} />
+
+      <AbilitiesBlock entry={entry} />
 
       {hasStatistics(statistics) && <StatisticsBlock statistics={statistics} now={model.now} />}
 

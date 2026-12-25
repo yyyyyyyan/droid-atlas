@@ -144,3 +144,11 @@ export function fillTemplate(html: string): string {
     .replaceAll("%THEME_COLOR_DARK%", THEME_COLORS.dark)
     .replaceAll("%THEME_COLOR_LIGHT%", THEME_COLORS.light);
 }
+
+/** The page with the app's module script above `theme.js`. */
+export function moveScriptFirst(html: string): string {
+  const module = /[ \t]*<script type="module"[^>]*><\/script>\n?/.exec(html)?.[0];
+  const theme = /[ \t]*<script src="\.\/theme\.js">/;
+  if (!module || !theme.test(html)) throw new Error(`the page has ${module ? "no theme.js" : "no module script"}`);
+  return html.replace(module, "").replace(theme, (tag) => module + tag);
+}

@@ -1,6 +1,7 @@
 /**
  * Explore: the shape of the catalog. The number of apps, which leads to the
- * list of them all, a first-visit line saying what this is, the map of the
+ * list of them all, a first-visit line saying what this is, the question what
+ * an app should do with an example of an answer, the map of the
  * regions of apps, the quick filters (facts the sources state, each a way in)
  * and under them the guides and further reading, and what entered the catalogs
  * most recently.
@@ -11,6 +12,7 @@
  */
 
 import { useEffect, useMemo } from "preact/hooks";
+import type { AbilityId } from "../catalog/abilities.ts";
 import type { Entry } from "../catalog/model.ts";
 import { formatDay, licenseName, parseTime, plural, timeAgo } from "../lib/format.ts";
 import { safeWebUrl } from "../links.ts";
@@ -21,12 +23,17 @@ import { useServices } from "../services.ts";
 import { Icon, Mark } from "../ui/Icon.tsx";
 import { LensGlyph } from "../ui/LevelHead.tsx";
 import { RouteLink } from "../ui/Link.tsx";
+import { QUESTION } from "../ui/Lead.tsx";
 import { Mosaic } from "../ui/Mosaic.tsx";
+import { openFiltersOnArrival } from "../ui/AppList.tsx";
 import { resultSet } from "../ui/results.ts";
 import { Row } from "../ui/Row.tsx";
 
 /** Six in one column; where the newest entries have room for two columns, eight, four in each. */
+const WHAT = "Mostly open-source Android apps, from two lists people keep by hand. No account, no analytics.";
 const NEWEST_SHOWN = 8;
+/** What the example under the question asks for: it stands there only while both can be chosen. */
+const EXAMPLE_ASKS: readonly AbilityId[] = ["photo", "no-internet"];
 const NO_FACTS: ReadonlySet<string> = new Set();
 
 export function Explore() {
@@ -65,20 +72,28 @@ export function Explore() {
     <div class="view view-home">
       <header class="home-head">
         <h1 class="wordmark"><Mark />{PRODUCT_NAME}</h1>
-        <p class="home-tagline">Android apps from two curated catalogs. <RouteLink route={aboutRoute()}>How to use it</RouteLink></p>
+        <p class="home-tagline">{WHAT} <RouteLink route={aboutRoute()}>How to use it</RouteLink></p>
         <p class="home-meta"><RouteLink route={ALL_APPS}>All {plural(appCount, "app")}</RouteLink></p>
       </header>
 
       {!settings.value.value.introSeen && (
         <aside class="intro" aria-label={`What ${PRODUCT_NAME} is`}>
-          <p>
-            Android apps from two curated catalogs.
-          </p>
+          <p>{WHAT}</p>
           <div class="intro-actions">
             <RouteLink route={aboutRoute()} class="link-btn">How to use it</RouteLink>
             <button type="button" class="link-btn" onClick={() => settings.update((value) => ({ ...value, introSeen: true }))}>Got it</button>
           </div>
         </aside>
+      )}
+
+      {model.abilities && (
+        <RouteLink route={ALL_APPS} class="guides-line find-line" onFollow={openFiltersOnArrival}>
+          <span class="guides-name">
+            {QUESTION}{" "}
+            {EXAMPLE_ASKS.every((id) => vocabulary.def(id)) && <span class="find-such">“Accepts shared photos, never asks for the internet”</span>}
+          </span>
+          <Icon name="next" size={18} />
+        </RouteLink>
       )}
 
       <Mosaic regions={mapped} />

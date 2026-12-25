@@ -12,13 +12,14 @@
 
 import { signal } from "@preact/signals";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
-import { describeQuery, isEmptyQuery, parseQuery, queryId, queryParams, runQuery, storedQueryName, type Query } from "../catalog/filters.ts";
-import { announce, isWide, useServices } from "../services.ts";
-import { addPin, removePin, type Pin } from "../state/pins.ts";
+import { isEmptyQuery, parseQuery, type Query } from "../catalog/filters.ts";
+import { isWide, useServices } from "../services.ts";
+import type { Pin } from "../state/pins.ts";
 import { CategoryHits } from "../ui/CategoryHits.tsx";
 import { AppList, openFilters, useListQuery } from "../ui/AppList.tsx";
-import { ChipLine } from "../ui/ChipLine.tsx";
 import { Icon } from "../ui/Icon.tsx";
+import { Pins, usePins } from "../ui/Pins.tsx";
+import { PinToggle } from "../ui/PinToggle.tsx";
 import { Tip } from "../ui/Tip.tsx";
 import { resultSet } from "../ui/results.ts";
 import { StoreNotice } from "../ui/StoreNotice.tsx";
@@ -35,10 +36,6 @@ export function focusSearch(): void {
 
 /** The last request acted on. Arriving by Back, Forward or a reload makes no request, so the keyboard stays down. */
 let handledFocusRequest = 0;
-
-function pinQuery(pin: Pin): Record<string, string> {
-  return { q: pin.q, f: pin.f, sort: pin.sort };
-}
 
 /** The number of results, shown inside the field while typing. A component of its own so a new count redraws only itself. */
 function FoundCount() {
@@ -77,36 +74,10 @@ export function Search() {
     inputRef.current?.focus({ preventScroll: true });
   }, [request]);
 
-  const stored = pins.value.value.items;
-  const pinList = useMemo(
-    () => stored.flatMap((pin) => {
-      const name = storedQueryName(vocabulary, pinQuery(pin), pin.name);
-      return name === null ? [] : [{ ...pin, name }];
-    }),
-    [stored, vocabulary],
-  );
-  const pinned = useMemo(() => {
-    const id = queryId(query);
-    return pinList.find((pin) => queryId(parseQuery(vocabulary, pinQuery(pin))) === id) ?? null;
-  }, [pinList, query, vocabulary]);
-  const pinCounts = useMemo(
-    () => new Map(pinList.map((pin) => [pin.id, runQuery(vocabulary, model.entries, parseQuery(vocabulary, pinQuery(pin))).length])),
-    [pinList, model, vocabulary],
-  );
-
-  const togglePin = (): void => {
-    if (pinned) {
-      removePin(pins, pinned.id);
-      announce("Pin removed");
-      return;
-    }
-    const params = queryParams(query);
-    addPin(pins, { id: `pin-${Date.now().toString(36)}`, name: describeQuery(vocabulary, query), q: params.q ?? "", f: params.f ?? "", sort: params.sort ?? "" });
-    announce("Query pinned");
-  };
+  const pinList = usePins();
 
   const follow = (pin: Pin): void => {
-    const next: Query = parseQuery(vocabulary, pinQuery(pin));
+    const next: Query = parseQuery(vocabulary, { q: pin.q, f: pin.f, sort: pin.sort });
     apply(next);
     window.scrollTo(0, 0);
   };
@@ -171,33 +142,14 @@ export function Search() {
       </header>
 
       {idle && <StoreNotice store={pins} what="pinned queries" fresh="the starter pins" />}
-      {idle && pinList.length > 0 && (
-        <section class="pins" aria-labelledby="pins-title">
-          <h2 class="sr" id="pins-title">Pins</h2>
-          <ChipLine as="plain" class="pins-line" listClass="pins-list" more={`All ${pinList.length}`}>
-            {pinList.map((pin) => (
-              <li key={pin.id}>
-                <button type="button" class="pin" onClick={() => follow(pin)} disabled={(pinCounts.get(pin.id) ?? 0) === 0}>
-                  <Icon name="pin" size={16} />
-                  <span class="pin-name" dir="auto">{pin.name}</span>
-                  <span class="pin-count">{pinCounts.get(pin.id) ?? 0}</span>
-                </button>
-              </li>
-            ))}
-          </ChipLine>
-        </section>
-      )}
+      {idle && <Pins pins={pinList} onFollow={follow} />}
 
       <AppList
         label="Search results"
         scope={model.entries}
         mixed
         quiet={typing}
-        stripStart={!idle && (
-          <button type="button" class={`tchip tchip-pin${pinned ? " is-on" : ""}`} aria-pressed={pinned !== null} onClick={togglePin}>
-            <Icon name="pin" size={14} filled={pinned !== null} />{pinned ? "Pinned" : "Pin"}
-          </button>
-        )}
+        stripStart={!idle && <PinToggle query={query} />}
       >
         <CategoryHits text={query.text} />
       </AppList>

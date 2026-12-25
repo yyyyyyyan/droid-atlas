@@ -11,17 +11,21 @@
  * widen each other; everything else narrows. A fact that no
  * source states is never counted as "no": the tests below only ever match a
  * stated value. A list narrowed by such a fact says whose statement it is
- * and how many apps it leaves out for want of one (`antiFeatureNote`).
+ * and how many apps it leaves out for want of one (`antiFeatureNote`,
+ * `abilityNote`). The abilities (`abilities.ts`) are offered only by a build
+ * that says what the apps' packages declare.
  */
 
+import { PLACES, type PlaceId } from "../../../schema/abilities.ts";
 import { americanSpelling } from "../../../schema/join.ts";
 import { fold } from "../lib/format.ts";
+import { aboutCount, ABILITIES, ANSWERERS, PLACE_LABELS, abilityLabel, answerOf, answerersOf, choiceLabel, type AbilityId, type Answerer } from "./abilities.ts";
 import { LICENSE_PREFIX, OWNER_PREFIX } from "./fact-tokens.ts";
 import { formerCategory } from "./former.ts";
 import { originName, type CategoryView, type Entry, type Model } from "./model.ts";
 import type { AntiFeature, DownloadOrigin, SourceId } from "./schema.ts";
 
-export type GroupId = "access" | "terms" | "get" | "health" | "anti" | "time" | "region" | "category" | "source" | "owner" | "license";
+export type GroupId = "access" | "terms" | "get" | "health" | "anti" | "time" | "region" | "category" | "source" | "owner" | "license" | PlaceId;
 
 export interface FilterDef {
   key: string;
@@ -38,6 +42,8 @@ export interface FilterDef {
   lens: boolean;
   /** Set on the two tokens of one anti-feature: its key, and whether the token asks for the flag or for its stated absence. */
   antiFeature?: { id: string; polarity: "with" | "without" };
+  /** Set on a token about what the app's package declares, in a build that says. */
+  ability?: AbilityId;
 }
 
 export interface GroupDef {
@@ -47,8 +53,12 @@ export interface GroupDef {
   hint: string | null;
 }
 
-/** The filter panel's groups, in its order. The owner and license groups are not among them: their tokens are reached from an app. */
+/** Said once over the groups of abilities, whose choices all rest on the same statements. */
+export const ABILITY_HINT = "F-Droid, IzzyOnDroid and the apps’ packages state these, so apps without answers are left out.";
+
+/** The groups of filters, in the order an address and a pin name their tokens. The owner and license groups are not among them: their tokens are reached from an app. */
 export const GROUPS: GroupDef[] = [
+  ...PLACES.map((id) => ({ id, label: PLACE_LABELS[id], hint: null })),
   { id: "access", label: "Access", hint: null },
   { id: "terms", label: "Source and price", hint: null },
   { id: "get", label: "Where to get it", hint: null },
@@ -59,6 +69,10 @@ export const GROUPS: GroupDef[] = [
   { id: "region", label: "Region", hint: null },
   { id: "category", label: "Category", hint: null },
 ];
+
+/** The same groups as the filter panel shows them: what an app does, then what kind of app it is, then the rest. */
+export const PANEL_GROUPS: GroupDef[] = [...PLACES, "region", "category"].flatMap((id) => GROUPS.filter((group) => group.id === id));
+PANEL_GROUPS.push(...GROUPS.filter((group) => !PANEL_GROUPS.includes(group)));
 
 const DOWNLOAD_ORIGINS: DownloadOrigin[] = ["fdroid", "izzy", "github"];
 
@@ -269,10 +283,23 @@ function inOrder(vocabulary: Vocabulary, keys: readonly string[]): string[] {
   return [...new Set(facts), ...vocabulary.defs.filter((def) => keys.includes(def.key)).map((def) => def.key)];
 }
 
+/** The tokens of the abilities. "No internet permission" was a filter before there were abilities, and keeps its names and its place on Explore. */
+function abilityDefs(model: Model): FactSpec[] {
+  if (!model.abilities) return [];
+  return ABILITIES.map(({ id, place }) => {
+    const known = FACTS.find((fact) => fact.key === id);
+    return {
+      key: id, group: place, label: known?.label ?? abilityLabel(id), short: known?.short ?? abilityLabel(id), panel: choiceLabel(id),
+      ability: id, test: (e) => answerOf(e, id) === "yes", lens: known?.lens,
+    };
+  });
+}
+
 /** Facts are offered only when at least one entry carries them, so no filter exists for a claim the data never makes. */
 export function buildVocabulary(model: Model): Vocabulary {
   const defs: FilterDef[] = [];
-  for (const spec of FACTS) {
+  const abilities = abilityDefs(model);
+  for (const spec of [...abilities, ...FACTS.filter((fact) => !abilities.some((ability) => ability.key === fact.key))]) {
     if (!model.entries.some(spec.test)) continue;
     defs.push({ ...spec, choice: spec.choice ?? null, lens: spec.lens ?? false });
   }
@@ -325,7 +352,8 @@ export function buildVocabulary(model: Model): Vocabulary {
     made.set(key, fact);
     return fact;
   };
-  return { defs, def, lenses: defs.filter((def) => def.lens), sorts, former };
+  const lenses = FACTS.flatMap((fact) => defs.filter((candidate) => candidate.lens && candidate.key === fact.key));
+  return { defs, def, lenses, sorts, former };
 }
 
 /** The definition of a sort this catalog supports; a sort it does not support reads as the name sort. */
@@ -371,6 +399,24 @@ export function toggleFilter(vocabulary: Vocabulary, query: Query, key: string):
   const about = vocabulary.def(key)?.antiFeature?.id;
   const kept = query.filters.filter((other) => other !== key && (on || about === undefined || vocabulary.def(other)?.antiFeature?.id !== about));
   return { ...query, filters: inOrder(vocabulary, on ? kept : [...kept, key]) };
+}
+
+/**
+ * The query that holds in Search what a page shows under `query`. Two places
+ * in one query are alternatives, while a page narrowed to a place holds what
+ * is in both: of a category and its region that is the category. Null where
+ * the two share nothing, which no query says.
+ */
+export function pinnedQuery(model: Model, vocabulary: Vocabulary, query: Query, implied: readonly string[]): Query | null {
+  const isPlace = (key: string): boolean => vocabulary.def(key)?.choice === "place";
+  const within = (key: string, other: string): boolean => key === other || (key.startsWith("c:") && other === `r:${model.categoryById.get(key.slice(2))?.category.region}`);
+  const page = implied.filter(isPlace);
+  const chosen = query.filters.filter(isPlace);
+  const both = chosen.flatMap((key) => page.flatMap((own) => (within(key, own) ? key : within(own, key) ? own : [])));
+  if (page.length > 0 && chosen.length > 0 && both.length === 0) return null;
+  const places = both.length > 0 ? both : [...page, ...chosen];
+  const others = [...implied, ...query.filters].filter((key) => !isPlace(key));
+  return { ...query, filters: inOrder(vocabulary, [...places, ...others]) };
 }
 
 /** A stable identity for "the same question", used to match pins. Sort is part of it. */
@@ -648,6 +694,8 @@ function comparatorFor(sort: SortId): Comparator {
 export interface RunOptions {
   /** The order `scope` arrives in, when it is a sort choice of its own (the saved list's "recently saved"). */
   natural?: SortId;
+  /** The sort, where the list has settled it. */
+  sort?: SortId;
 }
 
 /** The sort a query ends up with: the chosen one, else best match while there is text, else the list's own default. */
@@ -663,13 +711,31 @@ export function runQuery(vocabulary: Vocabulary, scope: readonly Entry[], query:
   const words = searchWords(query.text);
   const passes = predicate(vocabulary, query.filters);
   const filtered = scope.filter((entry) => passes(entry) && (words.length === 0 || matchesText(entry, words)));
-  const sort = effectiveSort(query, options);
+  const sort = options.sort ?? effectiveSort(query, options);
   if (sort === options.natural) return filtered;
+  if (sort === "match" && words.length === 0) {
+    const asked = query.filters.flatMap((key) => vocabulary.def(key)?.ability ?? []);
+    const about = new Map(filtered.map((entry) => [entry, aboutCount(entry, asked)]));
+    const starred = comparatorFor("stars");
+    return filtered.sort((a, b) => (about.get(b) ?? 0) - (about.get(a) ?? 0) || starred(a, b));
+  }
   if (sort === "match") {
     const scores = new Map(filtered.map((entry) => [entry, matchScore(entry, words)]));
     return filtered.sort((a, b) => (scores.get(a) ?? 0) - (scores.get(b) ?? 0) || a.nameRank - b.nameRank);
   }
   return filtered.sort(comparatorFor(sort));
+}
+
+/**
+ * Whether a list would hold an entry but for the filters `about` picks out.
+ * The page's own filters and the query's are asked apart: a region's page
+ * narrowed to one of its categories holds what is in both, though the two are
+ * alternatives within one query.
+ */
+function heldBut(vocabulary: Vocabulary, query: Query, implied: readonly string[], about: (key: string) => boolean): (entry: Entry) => boolean {
+  const words = searchWords(query.text);
+  const passes = [implied, query.filters].map((keys) => predicate(vocabulary, keys.filter((key) => !about(key))));
+  return (entry) => !entry.resource && passes.every((test) => test(entry)) && (words.length === 0 || matchesText(entry, words));
 }
 
 /**
@@ -689,13 +755,62 @@ export function antiFeatureNote(model: Model, vocabulary: Vocabulary, base: read
   const stated = new Set(model.entries.flatMap((entry) => entry.app.index.map((index) => index.origin)));
   const names = (["fdroid", "izzy"] as const).filter((origin) => stated.has(origin)).map((origin) => originName(model, origin));
   if (names.length === 0) return null;
-  const words = searchWords(query.text);
-  const passes = predicate(vocabulary, keys.filter((key) => !about(key)));
-  const unknown = base.filter((entry) => !entry.resource && entry.app.index.length === 0 && passes(entry) && (words.length === 0 || matchesText(entry, words))).length;
+  const held = heldBut(vocabulary, query, implied, about);
+  const unknown = base.filter((entry) => entry.app.index.length === 0 && held(entry)).length;
   const who = `${names.join(" and ")} ${names.length === 1 ? "flags" : "flag"} anti-features`;
   if (unknown === 0) return `${who}.`;
   const apps = `${unknown.toLocaleString("en")} ${unknown === 1 ? "app" : "apps"} ${names.length === 1 ? "it does not list" : "listed by neither"}`;
   return `${who}, so ${apps} ${unknown === 1 ? "is" : "are"} left out.`;
+}
+
+/** How the line over a list names each of those who state an answer, inside a sentence. */
+const ANSWERER_NAMES: Readonly<Record<Answerer, string>> = { fdroid: "F-Droid", izzy: "IzzyOnDroid", packages: "the apps’ packages" };
+
+/** "F-Droid and the apps’ packages state this"; null when nobody does. */
+function whoState(named: ReadonlySet<Answerer>): string | null {
+  const names = ANSWERERS.filter((who) => named.has(who)).map((who) => ANSWERER_NAMES[who]);
+  if (names.length === 0) return null;
+  const all = names.join(", ").replace(/, ([^,]+)$/, " and $1");
+  return `${all.charAt(0).toUpperCase()}${all.slice(1)} ${names.length === 1 && !named.has("packages") ? "states" : "state"} this`;
+}
+
+/**
+ * What a list narrowed by an ability says above its rows: whose word the
+ * answers are, and how many apps are left out because nobody could answer
+ * for them. Those are the apps of `base` that pass the search text and every
+ * other filter, have a "no" to none of the abilities, and an unknown to at
+ * least one. Named is who states something of an app the list holds, or of
+ * one left out on a "no": for the choice it is the answer to. Null when no
+ * ability is in force, or when nobody states anything and no app is left out.
+ *
+ * @param base the list before the page's own filter (`implied`) cut it down
+ */
+export function abilityNote(vocabulary: Vocabulary, base: readonly Entry[], query: Query, implied: readonly string[] = []): string | null {
+  const keys = [...implied, ...query.filters];
+  const asked = keys.flatMap((key) => vocabulary.def(key)?.ability ?? []);
+  if (asked.length === 0) return null;
+  const held = heldBut(vocabulary, query, implied, (key) => vocabulary.def(key)?.ability !== undefined);
+  const named = new Set<Answerer>();
+  let unknown = 0;
+  for (const entry of base) {
+    if (!held(entry)) continue;
+    const answers = asked.map((id) => ({ id, answer: answerOf(entry, id) }));
+    const noes = answers.filter(({ answer }) => answer === "no");
+    if (noes.length === 0 && answers.some(({ answer }) => answer === "unknown")) unknown += 1;
+    else for (const { id } of noes.length > 0 ? noes : answers) for (const who of answerersOf(entry, id)) named.add(who);
+  }
+  const who = whoState(named);
+  if (unknown === 0) return who && `${who}.`;
+  return `${who ? `${who}. ` : ""}For ${unknown.toLocaleString("en")} ${who ? "other " : ""}${unknown === 1 ? "app" : "apps"} it is unknown.`;
+}
+
+/** How many entries each region and category token holds, in one pass: there are about a hundred of them, and an entry is in one of each. */
+function tally(entries: readonly Entry[]): Map<string, number> {
+  const found = new Map<string, number>();
+  for (const { app, category } of entries) {
+    for (const key of [`r:${app.region}`, category && `c:${category.id}`]) if (key) found.set(key, (found.get(key) ?? 0) + 1);
+  }
+  return found;
 }
 
 /**
@@ -711,6 +826,7 @@ export function countOptions(vocabulary: Vocabulary, scope: readonly Entry[], qu
   const current = textual.filter(predicate(vocabulary, query.filters));
   const bases = new Map<string, Entry[]>();
   const counts = new Map<string, number>();
+  let placed: Map<string, number> | null = null;
   for (const key of keys) {
     const def = vocabulary.def(key);
     if (!def) continue;
@@ -726,6 +842,11 @@ export function countOptions(vocabulary: Vocabulary, scope: readonly Entry[], qu
       const about = def.antiFeature.id;
       const others = query.filters.filter((other) => vocabulary.def(other)?.antiFeature?.id !== about);
       if (others.length !== query.filters.length) base = textual.filter(predicate(vocabulary, others));
+    }
+    if (def.group === "region" || def.group === "category") {
+      placed ??= tally(base);
+      counts.set(key, placed.get(def.key) ?? 0);
+      continue;
     }
     let count = 0;
     for (const entry of base) if (def.test(entry)) count += 1;

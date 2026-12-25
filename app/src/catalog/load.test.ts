@@ -69,7 +69,7 @@ function published(overrides: Overrides = {}): Site {
     ...overrides.replaced,
   };
   const roleOf = (path: string): ManifestFile["role"] => (
-    path === "atlas.json" ? "atlas" : path.endsWith("github.json") ? "github" : /(fdroid|izzy)\.json$/.test(path) ? "index" : "source"
+    path === "atlas.json" ? "atlas" : path.endsWith("github.json") ? "github" : path.endsWith("packages.json") ? "packages" : path.endsWith("tomorrow.json") ? ("tomorrow" as ManifestFile["role"]) : /(fdroid|izzy)\.json$/.test(path) ? "index" : "source"
   );
   const shard = detailsShard("example", 4);
   const fdroid = JSON.stringify({ example: { description: "From F-Droid…", permissions: ["android.permission.CAMERA", "android.permission.INTERNET"] } });
@@ -143,6 +143,25 @@ describe("loading a build", () => {
     ]);
     expect(loaded.base).toBe(`${ROOT}c/${HASH}/`);
     expect(loaded.verified).toBe(true);
+  });
+
+  test("what the packages declare is loaded beside the catalog, and is null in a build without it or in no known form", async () => {
+    const path = "sources/packages.json";
+    const load = (body?: string) => loadCatalog(ROOT, "version.json", published(body === undefined ? {} : { replaced: { [path]: body } }).fetcher, sha256);
+    const part = { header: {}, apps: [{ yes: ["tile"], unknown: ["widget"] }] };
+    const loaded = await load(JSON.stringify(part));
+    expect(loaded.packages).toEqual({ example: part.apps[0] });
+    expect(loaded.parts.map((one) => one.file.path)).toContain(path);
+    expect(loaded.catalog).toEqual((await load()).catalog);
+    expect((await load()).packages).toBeNull();
+    expect((await load("[]")).packages).toBeNull();
+  });
+
+  test("a part of a kind this version does not know is not fetched, and the catalog loads", async () => {
+    const source = published({ replaced: { "sources/tomorrow.json": "{}" } });
+    const loaded = await loadCatalog(ROOT, "version.json", source.fetcher, sha256);
+    expect(loaded.catalog.apps).toHaveLength(1);
+    expect(source.requests.some((request) => request.url.includes("tomorrow"))).toBe(false);
   });
 
   test("the parts are joined into the catalog they were split from", async () => {

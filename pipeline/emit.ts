@@ -5,6 +5,7 @@
  *   c/<digest>/manifest.json                    every file of the build with sha256 and license
  *   c/<digest>/atlas.json, sources/*.json, icons.json
  *   c/<digest>/sources/android-permissions.json  Android's statements about the permissions apps declare
+ *   c/<digest>/sources/packages.json            what the apps' packages declare, when the build was given readings
  *   c/<digest>/details/<origin>/<n>.json        long text and permission names, one origin per shard
  *   icons/<content-hash>.webp                   written by the icon stage
  *   upstream/<source>/<commit>…                 snapshot of the upstream files used
@@ -34,7 +35,7 @@ import {
   type SourceInfo,
 } from "../schema/catalog.ts";
 import type { CatalogParts } from "../schema/join.ts";
-import type { AndroidPermissionsPart, IconsPart, Manifest, ManifestFile, PartHeader } from "../schema/parts.ts";
+import type { AndroidPermissionsPart, IconsPart, Manifest, ManifestFile, PackageAnswers, PackagesPart, PartHeader } from "../schema/parts.ts";
 import { sha256, stableStringify } from "./lib/hash.ts";
 
 export interface CatalogFields {
@@ -59,23 +60,29 @@ const BUILD_DIR_RE = /^[0-9a-f]{16}$/;
 /** What of the Android part the catalog hash covers: everything but its header. */
 export type AndroidStatements = Omit<AndroidPermissionsPart, "header">;
 
+/** The parts published beside the catalog that its hash covers, without their headers. */
+export interface BesideCatalog {
+  android?: AndroidStatements;
+  packages?: { apps: PackageAnswers };
+}
+
 /**
  * Hash of everything a build publishes except `generatedAt` and the hash
- * itself: the catalog, the details text, the icon records and Android's
- * statements. Part headers
+ * itself: the catalog, the details text, the icon records, Android's
+ * statements and what the packages declare. Part headers
  * are excluded because their dates follow `generatedAt`, so two builds of
  * unchanged sources share this hash while their files differ; the directory
  * a build is published in is therefore named by `buildDirectory`, not by this.
  */
-export function catalogHash(fields: CatalogFields, details: DetailsByOrigin, icons: IconsPart["icons"], android?: AndroidStatements): string {
-  return sha256(stableStringify({ schema: CATALOG_SCHEMA_VERSION, ...fields, details, icons, android }));
+export function catalogHash(fields: CatalogFields, details: DetailsByOrigin, icons: IconsPart["icons"], beside: BesideCatalog = {}): string {
+  return sha256(stableStringify({ schema: CATALOG_SCHEMA_VERSION, ...fields, details, icons, android: beside.android, packages: beside.packages }));
 }
 
-export function assembleCatalog(fields: CatalogFields, details: DetailsByOrigin, icons: IconsPart["icons"], generatedAt: string, android?: AndroidStatements): Catalog {
+export function assembleCatalog(fields: CatalogFields, details: DetailsByOrigin, icons: IconsPart["icons"], generatedAt: string, beside: BesideCatalog = {}): Catalog {
   return {
     schema: CATALOG_SCHEMA_VERSION,
     generatedAt,
-    hash: catalogHash(fields, details, icons, android),
+    hash: catalogHash(fields, details, icons, beside),
     sources: fields.sources,
     enrichment: fields.enrichment,
     regions: fields.regions,
@@ -148,6 +155,8 @@ export interface BuildFiles {
   icons: IconsPart;
   /** Android's statements about the permissions apps declare; absent from a build made without them. */
   android: AndroidPermissionsPart | null;
+  /** What the apps' packages declare; absent from a build made without readings. */
+  packages: PackagesPart | null;
   details: DetailsByOrigin;
   upstream: UpstreamSnapshot[];
   /** SPDX id → license text. */
@@ -213,6 +222,7 @@ export function emit(outDir: string, build: BuildFiles): EmitResult {
   }
   put("sources/github.json", json(parts.github), { role: "github", origin: "github", ...header(parts.github.header) });
   if (build.android) put("sources/android-permissions.json", json(build.android), { role: "android", origin: "android", ...header(build.android.header) });
+  if (build.packages) put("sources/packages.json", json(build.packages), { role: "packages", origin: "packages", ...header(build.packages.header) });
   put("icons.json", json(build.icons), { role: "icons", origin: "droid-atlas", ...header(build.icons.header) });
 
   const count = shardCount(build.details);

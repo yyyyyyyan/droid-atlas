@@ -34,6 +34,7 @@
  *   repository slug, diacritics folded.
  * `Catalog.sources`, `sourceCategories` and `enrichment` are gathered from the parts.
  */
+import type { AbilityId, AbilityProof } from "./abilities.ts";
 import type {
   App,
   Category,
@@ -194,14 +195,51 @@ export interface AndroidPermissionsPart {
   permissions: Record<string, AndroidPermission>;
 }
 
-export type PartRole = "atlas" | "source" | "index" | "github" | "android" | "icons" | "details" | "upstream";
+/** The reading an app's answers follow from: the version, whose file it was, and the day it was read. */
+export interface PackageRead extends AbilityProof {
+  /** The version name the package states; null when it states none that can be read. */
+  version: string | null;
+  from: "fdroid" | "github";
+  /** ISO date of the reading. */
+  on: string;
+  /** Distinct permission names the package asks for; absent when they were not read, and then it is no source for "never asks for". */
+  permissions?: number;
+}
+
+/** What is known of one app's abilities. Every ability in neither list is answered "no". */
+export interface AppAbilities {
+  yes: AbilityId[];
+  unknown: AbilityId[];
+  /** Absent when no package of the app has been read; `yes` then holds only what the indexes' permission lists answer. */
+  read?: PackageRead;
+  /** The noes an index states although its list is not whole (`IndexFacts.noManifest`): it names a permission beside an entry nobody can read. Absent when there are none. */
+  named?: Partial<Record<"fdroid" | "izzy", AbilityId[]>>;
+}
+
+/**
+ * What the apps' packages declare (`abilities.ts`), read by Droid Atlas from
+ * the packages themselves. For the permission abilities the permissions F-Droid
+ * and IzzyOnDroid state count beside the package's own: "never asks for" is a
+ * yes only when all of them say so. An app with neither a reading nor an index
+ * entry is null: nothing is known. The answers stand in the order of the atlas
+ * part's apps, without their ids, which would be half of the compressed file.
+ */
+export interface PackagesPart {
+  header: PartHeader;
+  apps: (AppAbilities | null)[];
+}
+
+/** The same answers by app id, as the build makes them and the app keeps them. */
+export type PackageAnswers = Record<string, AppAbilities>;
+
+export type PartRole = "atlas" | "source" | "index" | "github" | "android" | "packages" | "icons" | "details" | "upstream";
 
 export interface ManifestFile {
   /** Path relative to the directory holding the manifest. */
   path: string;
   role: PartRole;
   /** The origin the file's content comes from. */
-  origin: SourceId | "fdroid" | "izzy" | "github" | "android" | "droid-atlas";
+  origin: SourceId | "fdroid" | "izzy" | "github" | "android" | "packages" | "droid-atlas";
   sha256: string;
   bytes: number;
   /** SPDX identifier, or `LicenseRef-per-record`. */
@@ -209,7 +247,7 @@ export interface ManifestFile {
   attribution: string;
 }
 
-/** Lists every file of one build. The app loads the atlas, source, index, github and android parts at start; the rest on demand. */
+/** Lists every file of one build. The app loads the atlas, source, index, github, android and packages parts at start; the rest on demand. */
 export interface Manifest {
   schema: typeof CATALOG_SCHEMA_VERSION;
   generatedAt: string;

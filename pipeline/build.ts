@@ -5,9 +5,14 @@
  *                 [--offline] [--out <dir>] [--cache <dir>] [--generated-at <iso>]
  *                 [--sources android-foss,awesome-shizuku] [--no-icons] [--project-url <url>]
  *                 [--project-contact <address>] [--icon-api-budget <n>] [--icon-web-budget <n>]
+ *                 [--readings <readings.json>]
  *
  * Without --previous or --bootstrap, the data directory's own version.json is
  * the previous build when it exists; otherwise the build refuses to guess.
+ *
+ * --readings is the package readings job's store (docs/ARCHITECTURE.md
+ * § Package readings). It is optional in every sense: without it, or with one
+ * that cannot be read, the build publishes no packages part and goes on.
  *
  * Stages: sources → enrichment → identity → icons → license texts → split
  * into per-origin parts → validate → emit. Nothing reaches the output
@@ -37,6 +42,7 @@ import { taxonomyReport, writeReport, type BuildReport, type SourceReport } from
 import { ANDROID_FOSS, parseAndroidFoss } from "./sources/android-foss.ts";
 import { AWESOME_SHIZUKU, parseAwesomeShizuku } from "./sources/awesome-shizuku.ts";
 import type { ParsedSource, SourceEntry } from "./sources/types.ts";
+import { packagesPart, readPackageStatements } from "./packages-part.ts";
 import { HEADER_LICENSES, partHeaders, splitCatalog } from "./split.ts";
 import { loadPrevious, readBaseline, validate } from "./validate.ts";
 
@@ -126,6 +132,7 @@ export async function build(argv: string[]): Promise<BuildOutcome> {
       "no-icons": { type: "boolean", default: false },
       "icon-api-budget": { type: "string" },
       "icon-web-budget": { type: "string" },
+      readings: { type: "string" },
     },
   });
   const offline = values.offline;
@@ -270,7 +277,9 @@ export async function build(argv: string[]): Promise<BuildOutcome> {
     entries: result.entries.length,
     anomalies: result.anomalies,
   }));
-  const { header: androidHeader, ...androidStatements } = androidPermissionsPart(readAndroidTable(), identity.details, generatedAt.slice(0, 10));
+  const androidTable = readAndroidTable();
+  const { header: androidHeader, ...androidStatements } = androidPermissionsPart(androidTable, identity.details, generatedAt.slice(0, 10));
+  const packages = await time("packages", () => readPackageStatements(values.readings, identity.apps, identity.details));
   const catalog: Catalog = assembleCatalog(
     {
       sources,
@@ -285,7 +294,7 @@ export async function build(argv: string[]): Promise<BuildOutcome> {
     identity.details,
     icons.records,
     generatedAt,
-    androidStatements,
+    { android: androidStatements, ...(packages.statements ? { packages: packages.statements } : {}) },
   );
 
   const headers = partHeaders({
@@ -327,6 +336,7 @@ export async function build(argv: string[]): Promise<BuildOutcome> {
         parts,
         icons: iconsPart,
         android: { header: androidHeader, ...androidStatements },
+        packages: packages.statements && packagesPart(packages.statements, parts.atlas.apps.map((app) => app.id), { url: values["project-url"], date: generatedAt.slice(0, 10) }),
         details: identity.details,
         upstream: parsed.map((p) => p.snapshot),
         licenses: licenses.texts,
@@ -359,6 +369,7 @@ export async function build(argv: string[]): Promise<BuildOutcome> {
     identity,
     taxonomy: taxonomyReport(catalog, identity.filing, placements),
     icons: icons.report,
+    packages: packages.report,
     licenses: { shipped: [...licenses.texts.keys()].sort(), missing: licenses.missing, list: `SPDX ${spdx.licenseListVersion}` },
     github: { fetched: github.fetched, fetchedAt: github.fetchedAt, unresolved: github.unresolved, queried: githubSlugs.length },
     indexes: { fdroid: { at: fdroid.timestamp, packages: fdroid.packages.size }, izzy: { at: izzy.timestamp, packages: izzy.packages.size } },

@@ -122,7 +122,7 @@ a { color: inherit; }
 /* A name or a figure with its unit: a line breaks around it, never inside it. */
 .whole { white-space: nowrap; }
 /* The interface, not its content: a long press on it starts no selection. App names, descriptions, package ids, versions and license texts stay selectable. */
-.home-head, .place-head, .plain-head, .overline, h2:not(#sheet-title), .nav, .bar, .strip, button, .chip, .tchip, .tile, .lens, .sheet-top, .bsheet-head {
+.home-head, .place-head, .plain-head, .overline, h2:not(#sheet-title), .nav, .bar, .say, .strip, button, .chip, .tchip, .tile, .lens, .sheet-top, .bsheet-head {
   -webkit-user-select: none;
   user-select: none;
 }

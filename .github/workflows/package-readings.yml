@@ -3,9 +3,10 @@ name: Package readings
 # Reads the manifests of package files no earlier run has read
 # (docs/ARCHITECTURE.md § Package readings). The schedule is off unless the
 # repository variable PACKAGE_READINGS_ENABLED is "true"; a run by hand always
-# runs. The readings are kept in the Actions cache between runs; they are
-# not published on the site, in an artifact or in a log, and the catalog
-# build reads nothing from them. docs/RELEASE.md lists every switch.
+# runs. The readings are kept in the Actions cache between runs, and this job
+# publishes nothing: not on the site, in an artifact or in a log. The daily
+# refresh reads the newest kept file and publishes the answers that follow
+# from it. docs/RELEASE.md lists every switch.
 
 on:
   schedule:

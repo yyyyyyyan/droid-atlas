@@ -7,7 +7,8 @@
 import { render } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { signal } from "@preact/signals";
-import { App, NavBar } from "./app.tsx";
+import { App, NavBar, partFor } from "./app.tsx";
+import { withEarly } from "./catalog/early.ts";
 import { buildVocabulary } from "./catalog/filters.ts";
 import { CatalogError, createOnDemand, sha256 } from "./catalog/load.ts";
 import { buildModel } from "./catalog/model.ts";
@@ -28,6 +29,7 @@ import { listenForStorageChanges } from "./state/storage.ts";
 import { createLastVisit, createVisitStore } from "./state/visit.ts";
 import { Mark } from "./ui/Icon.tsx";
 import { whenIdle } from "./ui/idle.ts";
+import { bringParts } from "./ui/later.ts";
 import { captureScroll } from "./ui/scroll.ts";
 import "./styles/index.css";
 
@@ -37,6 +39,8 @@ const savedStore = createSavedStore();
 const visit = createLastVisit(createVisitStore());
 /** How long after the first view the owner and license index waits for an idle moment before it is built anyway. */
 const FACT_INDEX_WITHIN_MS = 3000;
+/** The same for the parts of the app no first view needs (`ui/later.ts`). */
+const PARTS_WITHIN_MS = 3000;
 applySettings(settings);
 listenForStorageChanges();
 watchInstall();
@@ -47,9 +51,16 @@ function versionFile(): string {
   return /^[a-z0-9-]+$/.test(requested) ? `version.${requested}.json` : "version.json";
 }
 
+/** Waits for the part a place needs, as long as any request may stay silent. */
+async function partAt(place: Place): Promise<void> {
+  const part = partFor(place);
+  if (part) await Promise.race([part.bring(), new Promise((resolve) => setTimeout(resolve, QUIET_MS))]);
+}
+
 async function start(): Promise<Services> {
+  void partAt(placeOf(parseHash(window.location.hash)));
   const dataRoot = new URL("./data/", document.baseURI).href;
-  const fetcher = quietLimited((url, init) => fetch(url, init), QUIET_MS);
+  const fetcher = quietLimited(withEarly((url, init) => fetch(url, init)), QUIET_MS);
   const stored = await prepareLaunch(dataRoot);
   let build = stored ? await loadCatalog(dataRoot, versionFile(), storedFetch(dataRoot, stored) ?? fetcher, sha256, stored).catch(() => null) : null;
   if (!build) {
@@ -59,7 +70,7 @@ async function start(): Promise<Services> {
   /* Parsing, joining and indexing are each kept to a task of their own, so none of them blocks input for long. */
   await new Promise((resolve) => setTimeout(resolve, 0));
   performance.mark("atlas:catalog-loaded");
-  const model = buildModel(build.catalog, Date.now());
+  const model = buildModel(build.catalog, Date.now(), build.packages);
   const vocabulary = buildVocabulary(model);
   performance.measure("atlas:model-build", "atlas:catalog-loaded");
   const router = new Router(browserEnv(catalogPlaces(model, vocabulary), captureScroll, settings.value.peek().resume));
@@ -73,6 +84,7 @@ async function start(): Promise<Services> {
     noteVisit(next);
     navigation.value = next;
   });
+  await partAt(placeOf(first.route));
   return {
     model,
     vocabulary,
@@ -156,6 +168,17 @@ function Boot() {
     requestAnimationFrame(() => requestAnimationFrame(() => performance.mark("atlas:first-view")));
     afterLaunch(new URL("./data/", document.baseURI).href, shown);
   }, [shown]);
+  useEffect(() => {
+    if (!model) return undefined;
+    let cancel = (): void => undefined;
+    const frame = requestAnimationFrame(() => requestAnimationFrame(() => {
+      cancel = whenIdle(bringParts, PARTS_WITHIN_MS);
+    }));
+    return () => {
+      cancelAnimationFrame(frame);
+      cancel();
+    };
+  }, [model]);
   /* The owner and license index is built while the page is idle after the first view, so neither that view nor the first app opened waits for it; whatever needs it sooner builds it then. */
   useEffect(() => {
     if (!model) return undefined;

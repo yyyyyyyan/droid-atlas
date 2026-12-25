@@ -12,7 +12,8 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
 import { indexFacts } from "../src/catalog/fact-tokens.ts";
-import { buildVocabulary, countOptions, parseQuery, runQuery } from "../src/catalog/filters.ts";
+import { readPackages, sentenceFor } from "../src/catalog/abilities.ts";
+import { abilityNote, buildVocabulary, countOptions, parseQuery, runQuery } from "../src/catalog/filters.ts";
 import { buildModel } from "../src/catalog/model.ts";
 import type { CatalogVersion } from "../src/catalog/schema.ts";
 import { joinCatalog, type CatalogParts } from "../../schema/join.ts";
@@ -40,7 +41,7 @@ const base = join(dataDir, dirname(version.manifest));
 const manifest = JSON.parse(await readFile(join(dataDir, version.manifest), "utf8")) as Manifest;
 const texts = new Map<string, string>();
 for (const file of manifest.files) {
-  if (["atlas", "source", "index", "github"].includes(file.role)) texts.set(file.path, await readFile(join(base, file.path), "utf8"));
+  if (["atlas", "source", "index", "github", "packages"].includes(file.role)) texts.set(file.path, await readFile(join(base, file.path), "utf8"));
 }
 
 const parseAll = (): CatalogParts => {
@@ -62,7 +63,9 @@ console.log(`  ${"total".padEnd(30)} ${(raw / 1024).toFixed(0).padStart(5)} kB  
 
 const parts = parseAll();
 const catalog = joinCatalog(parts);
-const model = buildModel(catalog, Date.now());
+const packagesFile = manifest.files.find((file) => file.role === "packages");
+const packages = packagesFile ? readPackages(JSON.parse(texts.get(packagesFile.path) ?? "null"), parts.atlas.apps) : null;
+const model = buildModel(catalog, Date.now(), packages);
 const vocabulary = buildVocabulary(model);
 const typed = parseQuery(vocabulary, { q: "launcher", f: "no-internet" });
 const allKeys = vocabulary.defs.map((def) => def.key);
@@ -71,9 +74,18 @@ console.log(`${catalog.apps.length} apps, ${catalog.categories.length} categorie
 line("parse every part", timed(9, parseAll));
 line("joinCatalog", timed(9, () => joinCatalog(parseAll())));
 line("  of which parsing", timed(9, parseAll));
-line("model + vocabulary", timed(15, () => buildVocabulary(buildModel(catalog, Date.now()))));
+line("model + vocabulary", timed(15, () => buildVocabulary(buildModel(catalog, Date.now(), packages))));
 line("  of which vocabulary", timed(15, () => buildVocabulary(model)));
 line("owner and license index", timed(15, () => indexFacts(model.entries)));
 line("search text + one filter", timed(50, () => runQuery(vocabulary, model.entries, typed)));
 line("sort the whole catalog", timed(50, () => runQuery(vocabulary, model.entries, parseQuery(vocabulary, { sort: "stars" }))));
 line("counts for every filter option", timed(50, () => countOptions(vocabulary, model.entries, typed, allKeys)));
+if (packages) {
+  const asked = parseQuery(vocabulary, { f: "photo,no-internet,no-camera" });
+  line("three abilities: the whole list", timed(50, () => {
+    const results = runQuery(vocabulary, model.entries, asked);
+    sentenceFor(vocabulary, asked, results.length);
+    abilityNote(vocabulary, model.entries, asked);
+    countOptions(vocabulary, model.entries, asked, allKeys);
+  }));
+}

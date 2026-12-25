@@ -32,8 +32,9 @@ option.
 | **Android's permission statements** (`platform/frameworks/base` at a platform release tag: `core/res/AndroidManifest.xml`, `core/res/res/values/strings.xml`): each permission's name, protection level and English label | **Apache-2.0**. Both files carry "Copyright 2006, The Android Open Source Project" and the Apache License header; the repository's `NOTICE` file holds the attribution notice for Android's own code | A committed table, `pipeline/android/permissions.json` (Apache-2.0 in `REUSE.toml`), written by hand from a pinned tag. Each build ships the rows for the names apps declare as `sources/android-permissions.json` (§2.L) | The license text with the site and in `LICENSES/`. The files' copyright notices, the `NOTICE` attribution and a statement of changes in the table and in the part's header. A credit on the Sources page and, in the app, "Android 17" beside the groups and labels |
 | **App icons** | Each app author's work. F-Droid requires that "All assets need to have valid legal licenses". The `NonFreeAssets` anti-feature flags artwork under NC/ND licenses | Self-host 192 and 384 px WebP files from the sources and rules in §1.3, whatever the app's license; remove on request. Never hot-link | `icons.json` attribution records and a generated attribution page. License texts. A link to each app's source. A removal contact |
 | **GitHub** (GraphQL): stars, pushed-at, archived, renamed-to, topics, latest release, `.apk` asset, description | GitHub ToS §D/§H and the Acceptable Use Policies (AUP) §7–8. A description belongs to the repository owner | `sources/github.json`: facts. The description is shown only when no licensed description exists | The text label "GitHub" (no logo), a link to the repository, and no personal data |
+| **App packages** (APK files on F-Droid and in GitHub releases): what each manifest declares | Each app's own license for the file. What is taken is facts: which interfaces and permissions a version declares | Read the manifest by byte range, keep no file, and publish answers, counts, content types, the version name and the day in `sources/packages.json` (§2.M) | The part is Droid Atlas's own data, CC0-1.0. Its header says the facts were read from each app's package, by whom, and that permission answers also follow the indexes that list an app |
 | **Our code** (pipeline + app) | **GPL-3.0-or-later** (recommended, §2.H) | n/a | `LICENSES/`, SPDX headers / `REUSE.toml`. A "Source code" link in the app that gives the commit |
-| **Our own data**: region and category definitions, where each app is filed (the placements of single apps in `pipeline/placements.json` included), identity map, computed facets | **CC0-1.0** (recommended) | `atlas.json`. The mapping from a source's category to ours lives inside that source's file, so it carries that file's license (§2.B) | A REUSE annotation and a line on the Sources page |
+| **Our own data**: region and category definitions, where each app is filed (the placements of single apps in `pipeline/placements.json` included), identity map, computed facets, what the packages declare | **CC0-1.0** (recommended) | `atlas.json`, `sources/packages.json`. The mapping from a source's category to ours lives inside that source's file, so it carries that file's license (§2.B) | A REUSE annotation and a line on the Sources page |
 | Bundled npm dependencies (Preact, signals, …) | Mostly MIT. Verify each one | Bundled into the app JS | A generated `third-party-licenses.txt` deployed next to the bundle |
 | Self-hosted fonts | Usually OFL-1.1 (verify per font) | Served from our origin | The font license text and copyright lines in `LICENSES/` and on the Sources page |
 | Third-party names: Android, F-Droid, IzzyOnDroid, Google Play, GitHub, GitLab, Codeberg, Shizuku, Obtainium | Trademarks / names | Used as words, to identify the thing named | "Android is a trademark of Google LLC.", a non-affiliation statement, and no third-party logos, except a mark redrawn where its license allows it, which is F-Droid's alone (§2.G) |
@@ -54,6 +55,7 @@ data/c/<hash>/sources/fdroid.json               per-record license (app license)
 data/c/<hash>/sources/izzy.json                 per-record license (app license) + AGPL-3.0-or-later notice
 data/c/<hash>/sources/github.json               facts; descriptions © their repository owners
 data/c/<hash>/sources/android-permissions.json  Apache-2.0: Android's statements about the permissions apps declare
+data/c/<hash>/sources/packages.json             CC0-1.0: what the apps' packages declare, read by Droid Atlas
 data/c/<hash>/details/<source>/<n>.json         long-text and permission-name shards, one source per shard
 data/c/<hash>/icons.json                        one attribution record per shipped icon
 data/icons/<content-hash>.webp                  icons (license per record in icons.json)
@@ -994,19 +996,18 @@ own answer.
 | Screenshot | What it shows | License stated in `REUSE.toml` |
 |---|---|---|
 | `explore-*.webp` | Our interface, our regions and their counts. No source's text, no app's icon | GPL-3.0-or-later |
-| `category-*.webp`, `app-*.webp` | Our interface; six Android FOSS entries (names, membership of the list); for each, the summary and icon the F-Droid index carries, and for one the description | GPL-3.0-or-later AND GPL-3.0-only AND AGPL-3.0-only |
+| `category-*.webp`, `app-*.webp` | Our interface; five Android FOSS entries (names, membership of the list); for each, the summary and icon the F-Droid index carries, and for one the description | GPL-3.0-or-later AND GPL-3.0-only AND AGPL-3.0-only |
 
-**Why those six apps (JUDGMENT).** The screens were chosen so that every
+**Why those apps (JUDGMENT).** The screens were chosen so that every
 license on them is one the repository already ships and one that combines with
 the others:
 
-- All six apps are listed by Android FOSS only, so no awesome-shizuku text is
+- All of them are listed by Android FOSS only, so no awesome-shizuku text is
   on screen. CC-BY-SA-3.0 text in the same image as GPL material is the
   combination §2.C avoids, and this project does not use the CC-to-GPL bridge
   for it (§2.H).
-- Each app's F-Droid record states GPL-3.0-only (Auxio, Booming Music,
-  CuteMusic, Dialog Music Player, Fossify Music Player) or GPL-3.0-or-later
-  (Gramophone). Summaries, descriptions and icons are the app's own material
+- The F-Droid record of each (Auxio, Booming Music, CuteMusic, Dialog Music
+  Player, Fossify Music Player) states GPL-3.0-only. Summaries, descriptions and icons are the app's own material
   under that license (§2.D), so nothing on screen needs a license text the
   repository lacks.
 - F-Droid index text "may also be under AGPL-3.0" (§1.1, §2.D). The
@@ -1017,13 +1018,13 @@ the others:
   (§1.3).
 
 **What is done for it.** `REUSE.toml` names the license expression and each
-copyright holder, with the app each one wrote. `NOTICE.md` lists the six apps,
+copyright holder, with the app each one wrote. `NOTICE.md` lists the apps,
 the sources and the date the screenshots were captured, which is the notice of
 modification GPLv3 §5(a) asks for. The license texts are in `LICENSES/`.
 
 **Removal.** The daily build drops a removed icon from the site (§1.3), but a
-screenshot is a committed file. A removal request for one of the six apps is
-met by retaking the two screenshots without that app.
+screenshot is a committed file. A removal request for one of the apps is
+met by retaking the screenshots it is on without it.
 
 **Rule for a new screenshot.** Show our own screens where they tell the story.
 Where apps must be on screen, choose apps listed by Android FOSS only, with
@@ -1067,6 +1068,32 @@ leaves its terms plain and the part replaceable. Short labels such as "record
 audio" may not be protected at all; they are handled as if they were. The
 build never fetches Android: a person regenerates the table from a newer tag
 by hand (`pipeline/NOTES.md`).
+
+### M. What the apps' packages declare
+
+**What is used.** The package readings job requests the part of an APK that
+holds `AndroidManifest.xml` and keeps what it declares (`ARCHITECTURE.md`,
+"Package readings"). The build reduces that to answers ("declares a home
+screen widget"), counts, content types such as `image/*`, Tasker roles, the
+version name, the host and the day of the reading. No file, icon, label, description or other text of an
+app is taken from a package.
+
+**Facts (SETTLED as to copyright).** Action names, permission names and content
+types are API identifiers, and that a version declares one is a fact, as in
+§2.D. The app's license covers the file, which is not redistributed.
+
+**The part's license (JUDGMENT).** Droid Atlas reads the packages and makes the
+selection, so `sources/packages.json` is its own data and CC0-1.0, like
+`atlas.json`. Permission answers for apps F-Droid or IzzyOnDroid lists are
+derived from the permission names those indexes state beside the package's own.
+They are the same kind
+of derived boolean as the facets in `atlas.json` (§2.D), and the header says
+whose lists they follow. The conservative alternative, a part per index under
+that index's license, would protect no text, because there is none.
+
+**Etiquette.** One request at a time to a host, a second apart, at most 200
+packages a scheduled run, and a file read once is read again only when what the reader
+reads has changed.
 
 ## 3. Things to ask upstream
 
