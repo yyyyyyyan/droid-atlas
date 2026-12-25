@@ -106,12 +106,12 @@ describe("what an app should do", () => {
   test("an ability's page has its sentence, the number and names of its apps, whose word it is and how many have no answer, and no source's text", () => {
     const page = pageOf(from, "can/tile");
     expect(page.title).toBe("Apps that put a switch in the quick settings · Droid Atlas");
-    expect(page.description).toBe("2 apps · The apps’ packages state this, so 1 app with no answer is left out.");
+    expect(page.description).toBe("2 apps · The apps’ packages state this. For 1 other app it is unknown.");
     expect(page.card).toEqual({ over: "In the quick settings", title: "Apps that put a switch in the quick settings", corner: null, region: null });
     const html = render(from, "can/tile");
     expect(html).toContain("<h1>Apps that put a switch in the quick settings</h1>");
     expect(html).toContain('<ul class="entry-list"><li dir="auto"><a href="../app/org.a">Alpha</a></li><li dir="auto"><a href="../app/org.b">Beta &lt;b&gt;</a></li></ul>');
-    expect(html).toContain("The apps’ packages state this, so 1 app with no answer is left out.</p>");
+    expect(html).toContain("The apps’ packages state this. For 1 other app it is unknown.</p>");
     expect(html).not.toContain("Text of the index.");
     expect(html).toContain('<a href="../phone">What should the app do?</a>');
     expect(pageOf(from, "can/no-camera").description).toMatch(/^1 app · F-Droid, IzzyOnDroid and the apps’ packages state this/);

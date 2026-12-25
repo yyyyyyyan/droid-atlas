@@ -13,7 +13,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { servable } from "../../../app/src/router/address.ts";
 import { expect, test } from "../lib/fixtures.ts";
-import { back, closeSheetButton, launch, ready, resultList, rowOf, sheet, snapshot, typeHash } from "../lib/app.ts";
+import { back, closeSheetButton, isWide, launch, ready, resultList, rowOf, sheet, snapshot, typeHash } from "../lib/app.ts";
 import { ABILITY_TOKENS, hasAbility, packagesOf, sheetHash } from "../lib/catalog.ts";
 import { appsInCategory, build, featuredApp, regionName, requireShape, TALL_LIST } from "../lib/pick.ts";
 import { siteDir } from "../site.ts";
@@ -139,7 +139,7 @@ test("an ability's page names every app that has it and says how many have no an
     const note = attribute(text, /<p class="credit">([^<]+)<\/p>/) ?? "";
     expect(note, id).toMatch(/packages state this/);
     if (silent > 0) expect(note, id).toContain(`For ${silent.toLocaleString("en")} other ${silent === 1 ? "app" : "apps"} it is unknown.`);
-    else expect(note, id).not.toContain("no answer");
+    else expect(note, id).not.toContain("unknown");
     expect(phone, id).toContain(`href="./can/${id}"`);
   }
   expect((await request.get("/can/none")).status()).toBe(404);
@@ -320,6 +320,14 @@ test("Copy, Share and the title's canonical address follow the app on screen, wi
     await closeSheetButton(page).click();
     await expect(page.locator("link[rel=canonical]")).toHaveAttribute("href", `${SITE}cat/${APP.atlas.category}`);
   }
+});
+
+test("details opened by a link stand without a ring nobody's keyboard asked for", async ({ page }) => {
+  test.skip(!isWide(page), "the panel of the wide layout");
+  await page.goto(PAGE);
+  await ready(page);
+  await expect(sheet(page, APP.name)).toBeFocused();
+  expect(await sheet(page, APP.name).evaluate((panel) => panel.matches(":focus-visible"))).toBe(false);
 });
 
 test("where the browser has no share sheet, the control at the top of the details copies the app's address", async ({ page, context, baseURL }) => {
