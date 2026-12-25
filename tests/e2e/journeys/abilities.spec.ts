@@ -442,6 +442,39 @@ test("wherever a list is asked what an app should do, the question can be pinned
   }
 });
 
+test("over a list the regions count what each would show, and a category's button has no number that could be taken for the answer", async ({ page }) => {
+  const token = ABILITY_TOKENS.find((one) => {
+    const regions = regionsBySize().filter(({ id }) => APPS.some((app) => app.regions.has(id)));
+    const held = regions.map(({ id }) => matchingApps(build, "", [one, `r:${id}`]).length);
+    return held.some((count) => count > 0) && held.some((count, at) => count !== (regions[at]?.size ?? 0));
+  });
+  needs(token !== undefined, "ability only some apps of a region have");
+  if (!token) return;
+  const count = (text: string, filters: string[]): string => matchingApps(build, text, filters).filter((app) => !isLink(app)).length.toLocaleString("en");
+  const word = matchingApps(build, "", [token])[0]?.name.split(/\s+/).at(-1) ?? "";
+  for (const [text, filters] of [["", [token]], ["", ["fdroid"]], [word, [token]]] as [string, string[]][]) {
+    await launch(page, `#/all?${text ? `q=${encodeURIComponent(text)}&` : ""}f=${filters.join(",")}`);
+    const regions = page.getByRole("group", { name: "Narrow to regions" });
+    await expect(regions.getByRole("button", { name: `All regions ${count(text, filters)}`, exact: true })).toBeVisible();
+    for (const region of build.atlas.regions.filter(({ id }) => APPS.some((app) => app.regions.has(id)))) {
+      const chip = regions.getByRole("button", { name: new RegExp(`^${region.name} [\\d,]+$`), includeHidden: true });
+      await expect(chip).toHaveText(`${region.name}${count(text, [...filters, `r:${region.id}`])}`);
+    }
+  }
+  const region = regionsBySize().find(({ id }) => categoriesIn(id).length > 1 && matchingApps(build, "", [token, `r:${id}`]).length > 0);
+  needs(region !== undefined, "region of several categories with the ability");
+  if (!region) return;
+  const [category] = categoriesIn(region.id);
+  for (const hash of [`#/region/${region.id}`, `#/cat/${category?.id}`]) {
+    const chips = page.getByRole("main").getByRole("navigation").getByRole("link");
+    await launch(page, hash);
+    await expect(chips.first()).toHaveText(/\d$/);
+    await launch(page, `${hash}?f=${token}`);
+    await expect(chips.first()).toBeVisible();
+    for (const text of await chips.allTextContents()) expect(text).not.toMatch(/\d$/);
+  }
+});
+
 test("a pinned question stands in Saved too, where kept things are looked for, and leads to its apps", async ({ page }) => {
   needs(holding("no-camera").length > 0, "app that never asks for the camera");
   await launch(page, "#/saved");
