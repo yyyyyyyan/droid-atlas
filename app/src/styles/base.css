@@ -561,6 +561,8 @@ noscript .entry-list { text-align: center; }
  * read, under the header.
  */
 @media (scripting: enabled) {
+  /* The display typeface is a fifth of all a first visit loads. It comes with the app and not ahead of the catalog. */
+  .entry .sheet-title h1, .entry-place { font-family: var(--font-ui); }
   .entry article {
     position: fixed;
     inset: auto 0 0 0;
