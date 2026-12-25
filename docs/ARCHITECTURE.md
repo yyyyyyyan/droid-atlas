@@ -836,7 +836,12 @@ by a direct tap. Actions are not rendered when the app is framed
    to the stored `index.html`, ignoring the query, online and offline. Its
    links are written for the root, so the worker rewrites them for an address
    that is deeper. Entry pages and preview cards are never stored: the shell
-   and the stored catalog draw the same place.
+   and the stored catalog draw the same place. `/app/<id>.html`, which the host
+   redirects to `/app/<id>`, opens the app too. The worker cannot tell an
+   address nothing stands at without asking the site, so to a returning
+   visitor it answers one with the app and status 200, and the app says "Not
+   found". The host answers 404 to everybody else, crawlers and chat apps
+   included.
 
 ### Origin
 
