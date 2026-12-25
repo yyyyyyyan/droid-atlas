@@ -293,7 +293,7 @@ describe("what a row and the details say", () => {
     expect(details(own(2))).toEqual([["2", "All the app’s own"]]);
     expect(details(own(0))).toEqual([["0", null]]);
     const all: AbilityId[] = ["no-internet", "no-location", "no-camera", "no-microphone", "no-contacts", "no-permissions"];
-    expect(factsFor(model, own(0, all)).find((fact) => fact.key === "never")?.lines[0]?.links?.map((link) => link.label)).toEqual(["Internet", "Location", "Camera", "Microphone", "Contacts", "Anything else but its own"]);
+    expect(factsFor(model, own(0, all)).find((fact) => fact.key === "never")?.lines[0]?.links?.map((link) => link.label)).toEqual(["Internet", "Your location", "Camera", "Microphone", "Contacts", "Anything else but its own"]);
     expect(abilitiesFor(model, own(0, all)).map(({ link }) => link.label)).toEqual(["Never asks for the internet"]);
     expect(details(own(1, []))).toEqual([["1", null]]);
     expect(onRow(own(1), ["no-permissions"])).toBe("No permissions but its own");
@@ -312,6 +312,7 @@ describe("what a row and the details say", () => {
     expect(labels([])).toEqual([]);
     expect(labels([], ["no-internet"])).toEqual([]);
     expect(sheetChips({ ...entry("b"), releasedAt: Date.UTC(2026, 10, 13) }).at(-1)).toMatchObject({ text: "Updated Nov 13, 2026", tone: "neutral" });
+    expect(sheetChips({ ...entry("a"), app: app({ id: "a", index: [facts({ minSdk: 24 })] }) }).at(-1)).toMatchObject({ key: "android", text: "Android 7.0+" });
     expect(sheetChips({ ...entry("b"), releasedAt: null }).some(({ key }) => key === "released")).toBe(false);
   });
 
