@@ -21,7 +21,9 @@
  * name); a mismatch, a missing file or an unexpected path fails. The pipeline
  * then runs with `--previous <data dir>`, compares against exactly what users
  * have, and keeps that build's directory beside the new one so a client still
- * reading it is not left with dead links.
+ * reading it is not left with dead links. The entry pages, their cards and the
+ * sitemap are not copied: every run writes them again from the catalog, and a
+ * card is named by its content, so one that is unchanged keeps its address.
  *
  * The site must serve a catalog unless `--bootstrap` is given, and must not
  * serve one when it is: bootstrapping over a live catalog would discard every

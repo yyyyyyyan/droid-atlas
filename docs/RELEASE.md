@@ -48,7 +48,7 @@ Every job is skipped unless `REFRESH_ENABLED` is `true`.
 
 | Job | Token | Does |
 |---|---|---|
-| `build` | `contents: read` | 1. Checks the switches (`scripts/refresh-config.mjs`): a mistyped value fails the run instead of being read as "off". 2. Unit tests, while the checkout holds no catalog and no upstream cache: they test the code, as in CI, and the tests that read a stored catalog or a filled cache skip. Whether the day's catalog is good is for the validation gates to say. 3. Restores the upstream cache (clones, indexes with their ETags, license texts, icon originals). 4. Mirrors the live build (§5). 5. Runs `node pipeline/build.ts --previous app/public/data`; the pipeline retries each fetch with backoff and its validation gates decide. 6. Saves the cache (also after a failed build, so a retry does not download 85 MB again) and uploads the build report. 7. Builds the app; generates `third-party-licenses.txt` (fails on a license that is unknown or off the allowlist, or on a bundled package that is not a production dependency); assembles the site and checks it is complete. 8. Scans the site for leaks. 9. End-to-end suite against the built site. 10. Uploads the site as an artifact (7 days). |
+| `build` | `contents: read` | 1. Checks the switches (`scripts/refresh-config.mjs`): a mistyped value fails the run instead of being read as "off". 2. Unit tests, while the checkout holds no catalog and no upstream cache: they test the code, as in CI, and the tests that read a stored catalog or a filled cache skip. Whether the day's catalog is good is for the validation gates to say. 3. Restores the upstream cache (clones, indexes with their ETags, license texts, icon originals, preview cards) and the newest package readings, when a run has kept some. 4. Mirrors the live build (§5). 5. Runs `node pipeline/build.ts --previous app/public/data`, with `--readings` when they were restored; the pipeline retries each fetch with backoff and its validation gates decide. 6. Uploads the build report. 7. Builds the app; generates `third-party-licenses.txt` (fails on a license that is unknown or off the allowlist, or on a bundled package that is not a production dependency); assembles the site, writes the entry pages, their preview cards and the sitemap with `SITE_URL` as their address, and checks that all of it is complete; scans the site for leaks. 8. Saves the cache with the preview cards in it (also after a failed build, so a retry does not download 85 MB again). 9. End-to-end suite against the built site. 10. Uploads the site as an artifact (7 days). |
 | `deploy-github-pages` / `deploy-cloudflare-workers` | see §6 | Publishes the artifact. Runs only when `build` succeeded, `DEPLOY_TARGET` names it, and the run is on the default branch |
 | `freshness` | `contents: read` | Fails when the live `version.json` is more than 3 days old, or absent |
 | `report` | `issues: write` | Opens or updates one issue labeled `refresh-failure`, titled for the failing gate (`Daily refresh failing: validation entries:android-foss`), with the report excerpt; closes it on the next successful run |
@@ -79,10 +79,10 @@ offers Pages only as the legacy workflow.
 | | GitHub Pages | Cloudflare Workers (static assets) |
 |---|---|---|
 | Dedicated origin | Only with a custom domain, or an organization whose `<org>.github.io` site is this one. A project site lives at "`http(s)://<owner>.github.io/<repositoryname>`", sharing the owner's origin (Documented, https://docs.github.com/en/pages/getting-started-with-github-pages/about-github-pages) | A custom domain, which the first deploy creates with its DNS record and certificate: "Cloudflare will create DNS records and issue necessary certificates on your behalf" (Documented, https://developers.cloudflare.com/workers/configuration/routing/custom-domains/). The domain's zone must be on Cloudflare: "Unlike Pages, Workers does not support any domain whose nameservers are not managed by Cloudflare" (Documented, https://developers.cloudflare.com/workers/static-assets/migration-guides/migrate-from-pages/). The Worker's `workers.dev` address is switched off, so the site has one origin (§6) |
-| Custom headers, `_headers` | Not offered; the documentation describes none. The app's `_headers` file would be served as a plain file. The CSP is a `<meta>` tag, so it still applies | "You may define up to 100 header rules. Each line in the `_headers` file has a 2,000 character limit" (Documented, https://developers.cloudflare.com/workers/static-assets/headers/). The app writes 10 rules, the longest line 148 characters (Measured 2026-11-16), in the syntax the page documents, and nothing Pages-only. Wrangler does not upload `_headers` as a file: it is in its default ignore list with `_redirects` and `.assetsignore` (Measured in `wrangler@4.152.0`'s source; `/_headers` answers 404 under `wrangler dev`) |
-| Cache-Control | `cache-control: max-age=600` on every file, with a weak ETag (Measured 2026-11-11 on three Pages sites). `version.json` can therefore be served up to 10 minutes stale; the app's `cache: "no-cache"` revalidates against that | Without a rule, `Cache-Control: public, max-age=0, must-revalidate` and an `ETag` that "is a hash of the static asset file" (Documented, https://developers.cloudflare.com/workers/static-assets/headers/). The app's `_headers` decides instead: `no-cache` for `/`, `version.json`, `sw.js` and the manifest, a year and `immutable` for hashed assets and catalog parts (Measured 2026-11-16 under `wrangler dev` 4.152.0, which runs Cloudflare's asset server locally; the real host is checked as in §4.2) |
+| Custom headers, `_headers` | Not offered; the documentation describes none. The app's `_headers` file would be served as a plain file. The CSP is a `<meta>` tag, so it still applies | "You may define up to 100 header rules. Each line in the `_headers` file has a 2,000 character limit" (Documented, https://developers.cloudflare.com/workers/static-assets/headers/). The app writes 14 rules, the longest line 148 characters (Measured 2026-12-24), in the syntax the page documents, and nothing Pages-only. Wrangler does not upload `_headers` as a file: it is in its default ignore list with `_redirects` and `.assetsignore` (Measured in `wrangler@4.152.0`'s source; `/_headers` answers 404 under `wrangler dev`) |
+| Cache-Control | `cache-control: max-age=600` on every file, with a weak ETag (Measured 2026-11-11 on three Pages sites). `version.json` can therefore be served up to 10 minutes stale; the app's `cache: "no-cache"` revalidates against that | Without a rule, `Cache-Control: public, max-age=0, must-revalidate` and an `ETag` that "is a hash of the static asset file" (Documented, https://developers.cloudflare.com/workers/static-assets/headers/). The app's `_headers` decides instead: `no-cache` for `/`, the entry pages, `version.json`, `sw.js` and the manifest, a year and `immutable` for hashed assets and catalog parts, a day for preview cards (Measured 2026-11-16 under `wrangler dev` 4.152.0, which runs Cloudflare's asset server locally; the real host is checked as in §4.2) |
 | Compression | gzip only; a request offering only Brotli got an uncompressed response (Measured 2026-11-11) | Not described in the static-assets documentation. Brotli under `wrangler dev` (Measured 2026-11-16, locally); on the real host, Expected, unverified |
-| Limits | "no larger than 1 GB"; "a *soft* bandwidth limit of 100 GB per month"; "deployments will timeout if they take longer than 10 minutes" (Documented, https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits) | 20,000 files per Worker version on the Free plan, 25 MiB per file; "To use the increased file count limits in Wrangler, you must use version 4.34.0 or higher" (Documented, https://developers.cloudflare.com/workers/platform/limits/). The workflow pins 4.152.0. The real build with its predecessor is about 2,300 files. Requests for static assets are free, as on Pages |
+| Limits | "no larger than 1 GB"; "a *soft* bandwidth limit of 100 GB per month"; "deployments will timeout if they take longer than 10 minutes" (Documented, https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits) | 20,000 files per Worker version on the Free plan, 25 MiB per file; "To use the increased file count limits in Wrangler, you must use version 4.34.0 or higher" (Documented, https://developers.cloudflare.com/workers/platform/limits/). The workflow pins 4.152.0. The real build with its predecessor was about 2,300 files before the entry pages, which add two files an app: a page and a card (2,740 files and 34 MB for 1,306 invented apps, Measured 2026-12-24). `scripts/assemble-site.mjs` refuses a site over either limit. Requests for static assets are free, as on Pages |
 | Accounts and secrets | None beyond GitHub. Repository Settings → Pages → Source: "GitHub Actions" | A Cloudflare account with the site's domain as a zone; an account API token with Workers Admin (Editor after the first release) and, for the site's zone, Workers Routes Write (§4.1) stored as the repository secret `CLOUDFLARE_API_TOKEN`; the account id as a secret too, the Worker name as a variable |
 | Rollback | No built-in rollback: re-run an earlier run's deploy job (§9) | "You can roll back to a previously deployed version of your Worker using Wrangler or the Cloudflare dashboard"; "You can only roll back to the 100 most recently published versions" (Documented, https://developers.cloudflare.com/workers/configuration/versions-and-deployments/rollbacks/) |
 
@@ -134,14 +134,14 @@ Variables) unless marked secret.
 | Switch | Values | Effect |
 |---|---|---|
 | `REFRESH_ENABLED` | `true` / unset | The daily refresh runs at all. Anything but `true` skips every job |
-| `SITE_URL` | `https://…/` | The live site. Required: the refresh mirrors its build and checks its age |
+| `SITE_URL` | `https://…/` | The live site. Required: the refresh mirrors its build and checks its age, and the entry pages' canonical addresses, preview pictures and sitemap are written with it |
 | `REFRESH_BOOTSTRAP` | `true` / `false` / unset | `true` for the first build only: the pipeline runs `--bootstrap`. Refused while the site already serves a catalog, so it cannot reset permanent ids by accident; remove it after the first deploy |
 | `PROJECT_URL` | `https://…` | Passed as `--project-url`. Required before any deploy |
 | `DEPLOY_TARGET` | unset / `github-pages` / `cloudflare-workers` | Unset: build, check and upload the site artifact only. Otherwise the named deploy job publishes it |
 | `CLOUDFLARE_ACCOUNT_ID` | **secret** | Required with `cloudflare-workers`: the account the Worker lives in. Cloudflare doesn't treat the id as a credential; it is a secret here so that the workflow's public logs mask it |
 | `CLOUDFLARE_WORKER_NAME` | lowercase letters, digits, inner dashes; at most 55 | Required with `cloudflare-workers`: the Worker's name, which the first deploy creates. With this target `SITE_URL` must have no path (`https://<domain>/`): its host becomes the Worker's custom domain |
 | `CLOUDFLARE_API_TOKEN` | **secret** | Required with `cloudflare-workers`; the only credential anything reads. The build job never sees it |
-| `PACKAGE_READINGS_ENABLED` | `true` / unset | The package readings workflow runs on its daily schedule. A run started by hand runs whatever this says. Needs `SITE_URL` |
+| `PACKAGE_READINGS_ENABLED` | `true` / unset | The package readings workflow runs on its daily schedule. A run started by hand runs whatever this says. Needs `SITE_URL`. The refresh uses the newest readings kept, whatever this says; until a run has kept some, the site offers no abilities |
 | `PACKAGE_READINGS_CLOSED` | `true` / unset | Package readings also cover apps whose openness facet is not "open-source". Off unless `true` |
 | `PACKAGE_READINGS_IZZY` | `true` / unset | On its own it reads nothing: the reader has no host rule for IzzyOnDroid, so IzzyOnDroid packages stay skipped (rule `izzy-no-host`) whatever this says |
 
@@ -310,14 +310,20 @@ for p in / data/version.json sw.js manifest.webmanifest; do curl -sI -H 'Accept-
 ```
 
 and once more for one file under `assets/` and one under `data/c/`. Expected,
-as measured under `wrangler dev` on 2026-11-16:
+as measured under `wrangler dev` on 2026-11-16, and for the entry pages, the
+cards and unknown addresses on 2026-12-24:
 
 | Path | Status | `Cache-Control` |
 |---|---|---|
 | `/`, `/data/version.json`, `/sw.js`, `/manifest.webmanifest` | 200 | `no-cache` |
 | `/assets/…`, `/data/c/…` | 200 | `public, max-age=31536000, immutable` |
+| `/cards/…` | 200 | `public, max-age=86400` |
+| `/app/<id>`, `/cat/<id>`, `/region/<id>`, with or without a query | 200 | `no-cache` |
+| `/can/<id>`, `/phone` (not measured; expected, by the same rules) | 200 | `no-cache` |
+| the same with a slash behind it, with `.html`, or with `%2E` for a dot | 307 to the address without | `no-cache` |
+| `/app/<unknown id>`, or an id in other letter case | 404 with `404.html` | `no-cache` |
 | `/index.html` | 307 to `/` | `no-cache` |
-| `/_headers`, any missing file | 404 | none |
+| `/_headers`, any missing file | 404 with `404.html` | that of the rule its path falls under, else the host's own |
 
 Every response also carries the `Content-Security-Policy` (ending
 `frame-ancestors 'none'`), `X-Content-Type-Options: nosniff` and
@@ -348,6 +354,11 @@ measured; it does not prove what the real host adds.
   one and removes anything older. A client still reading yesterday's details
   shards or icons is not left with dead links. Builds older than that are gone
   after the next deploy; license texts of both builds are kept.
+- **Entry pages and cards are not mirrored.** Every run writes them again from
+  its catalog; the pictures that did not change come from the run's cache. A
+  card is named by its content, so an unchanged one keeps its
+  address; a card that changed is gone after the deploy, and the page that
+  names the new one is there with it.
 - **Nothing partial is published.** A failed fetch, parse, gate, test or check
   fails `build`; the deploy jobs only run after a successful `build`, so the
   live catalog does not change. The failure opens the issue (§1) and the
@@ -403,7 +414,7 @@ where the secret can be scoped. The configuration:
 | `compatibility_date` | `2026-10-01` | Required for every Worker; it picks the runtime version (same configuration page). No later than the pinned Wrangler's release, 2026-10-22 |
 | `assets.directory` | the downloaded site | `pages_build_output_dir` becomes `assets.directory` (Documented, https://developers.cloudflare.com/workers/static-assets/migration-guides/migrate-from-pages/) |
 | `assets.html_handling` | `auto-trailing-slash` | The default, stated explicitly. `/index.html` answers 307 to `/` (Documented for subdirectories at https://developers.cloudflare.com/workers/static-assets/routing/advanced/html-handling/; Measured for the root under `wrangler dev`). The service worker already asks for the page by its directory and strips a redirect's flag (`app/src/sw/sw.ts`) |
-| `assets.not_found_handling` | `none` | A missing file is a 404. `single-page-application` would answer every missing path, `data/version.json` included, with `index.html` and status 200, which would fool the mirror's "the site has no catalog yet" check and serve HTML where JSON is expected. The app routes in the hash, so it needs no fallback |
+| `assets.not_found_handling` | `404-page` | A missing file is a 404, with the site's `404.html` as its body. `single-page-application` would answer every missing path, `data/version.json` included, with `index.html` and status 200, which would fool the mirror's "the site has no catalog yet" check and serve HTML where JSON is expected. Every address the app shows has a file, so it needs no fallback |
 | `routes` | `[{ "pattern": "<SITE_URL's host>", "custom_domain": true }]` | The custom domain, created with its DNS record and certificate by the first deploy (https://developers.cloudflare.com/workers/configuration/routing/custom-domains/). A custom domain is a whole host, with no path or wildcard, hence `SITE_URL` without a path |
 | `workers_dev` | `false` | The site is served on its own domain only. A second origin would serve the same app with its own storage and its own install, and could be found and saved by people. The first headers check uses a separate throwaway Worker instead (§4.2) |
 | `preview_urls` | `false` | Version URLs are `workers.dev` addresses: "You cannot configure Version URLs to run on a subdomain other than `workers.dev`", and "When enabled, Version URLs are publicly available" (Documented, https://developers.cloudflare.com/workers/versions-and-deployments/version-urls/) |
@@ -494,7 +505,7 @@ Stop further refreshes first if the problem is the data: set
 
 ## 10. Not verified
 
-As of 2026-11-17:
+As of 2026-12-24:
 
 - No workflow has run on GitHub: both pass `actionlint` and their policy tests,
   and every script they call has run locally, but GitHub's runners, caches,
@@ -509,5 +520,11 @@ As of 2026-11-17:
   record and its certificate are attached with no dashboard step, that the
   §4.1 token is enough, that `workers.dev` stays off, and what the real host
   adds (compression, `CF-Cache-Status`).
+- A preview in a real chat app. The tags and the pictures are checked in the
+  built site; what WhatsApp, Telegram, Signal, Slack, Discord, iMessage and X
+  draw from them is not. After the first deploy with entry pages, send one
+  app's address in each.
+- GitHub Pages serving `/app/<id>` from `app/<id>.html`. Expected; a slash
+  behind the address is expected to answer 404 there.
 - Response headers of the chosen host for this site (§2.1 measured other
   GitHub Pages sites, and Cloudflare's asset server locally).

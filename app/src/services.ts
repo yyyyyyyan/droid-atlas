@@ -10,7 +10,7 @@ import type { Vocabulary } from "./catalog/filters.ts";
 import type { LoadedCatalog, OnDemand } from "./catalog/load.ts";
 import type { Model } from "./catalog/model.ts";
 import type { Platform } from "./links.ts";
-import type { Navigation, Router } from "./router/router.ts";
+import type { Navigation, PlaceResolver, Router } from "./router/router.ts";
 import type { PinsData } from "./state/pins.ts";
 import type { Saved } from "./state/saved.ts";
 import type { Settings } from "./state/settings.ts";
@@ -24,6 +24,7 @@ export interface Services {
   build: LoadedCatalog;
   onDemand: OnDemand;
   router: Router;
+  places: PlaceResolver;
   navigation: ReadonlySignal<Navigation>;
   saved: Saved;
   /** The date of the catalog Saved was last opened with, which its release marks are measured from. */

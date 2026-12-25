@@ -1,0 +1,278 @@
+import { describe, expect, test } from "vitest";
+import type { AbilityId } from "../../../schema/abilities.ts";
+import type { AppAbilities, PackagesPart } from "../../../schema/parts.ts";
+import { ABILITIES, abilityLabel, declaredWords, readPackages, rowWords, sentenceFor } from "./abilities.ts";
+import { abilitiesFor, factsFor, fitWords, rowChips } from "./facts.ts";
+import { abilityNote, buildVocabulary, countOptions, describeQuery, parseQuery, queryParams, runQuery, toggleFilter } from "./filters.ts";
+import { app, catalog, listing } from "./fixtures.ts";
+import { buildModel, type Entry, type Model } from "./model.ts";
+import type { IndexFacts } from "./schema.ts";
+
+const NOW = Date.parse("2026-11-11T00:00:00Z");
+
+function facts(more: Partial<IndexFacts> = {}): IndexFacts {
+  return {
+    origin: "fdroid", pkg: "org.example.a", version: "2.0", updatedAt: null, addedAt: null, minSdk: null, targetSdk: null, sizeBytes: null, author: null,
+    antiFeatures: [], antiFeatureReasons: {}, permissionCount: 0, declaresShizuku: false, declaresInternet: false, ...more,
+  };
+}
+
+function can(yes: AbilityId[], unknown: AbilityId[] = [], read: Partial<NonNullable<AppAbilities["read"]>> | null = {}): AppAbilities {
+  return { yes, unknown, ...(read ? { read: { version: "1.0", from: "github", on: "2026-11-10", ...read } } : {}) };
+}
+
+const APPS = [
+  app({ id: "a", name: "Alpha", search: "alpha", index: [facts()], facets: { noInternet: true, onFdroid: true } }),
+  app({ id: "b", name: "Beta", search: "beta", facets: { onFdroid: false } }),
+  app({ id: "c", name: "Gamma", search: "gamma", category: "system-tools", region: "system", index: [facts({ declaresInternet: true })], facets: { noInternet: false } }),
+  app({ id: "d", name: "Delta", search: "delta" }),
+  app({ id: "e", name: "Epsilon", search: "epsilon" }),
+  app({ id: "guide", name: "Guide", search: "guide", listings: [listing({ kind: "resource", name: "Guide" })] }),
+];
+
+const PACKAGES: PackagesPart["apps"] = {
+  a: can(["tile", "photo", "no-internet", "no-camera"], [], { from: "fdroid", tiles: 9, types: { photo: "image/*" } }),
+  b: can(["photo", "no-internet"], ["tile"], { types: { photo: "image/png" }, permissions: 4 }),
+  c: can(["tile", "no-camera"], [], { tiles: 1 }),
+  d: can(["no-camera"], ["photo"], { permissions: 1 }),
+};
+
+const model = buildModel(catalog({ apps: APPS }), NOW, PACKAGES);
+const vocabulary = buildVocabulary(model);
+const ask = (f: string, q = "") => parseQuery(vocabulary, { f, q });
+const ids = (f: string, q = "", from: Model = model): string[] => runQuery(buildVocabulary(from), from.entries, parseQuery(buildVocabulary(from), { f, q })).map((entry) => entry.app.id);
+const say = (f: string, count: number, q = "", implied: string[] = []): string | null => sentenceFor(vocabulary, ask(f, q), count, implied)?.map((part) => part.text).join("") ?? null;
+const entry = (id: string) => {
+  const found = model.byId.get(id);
+  if (!found) throw new Error(id);
+  return found;
+};
+
+describe("the sentence", () => {
+  test("no choice, no sentence, whatever else is in force", () => {
+    expect(say("", 5)).toBeNull();
+    expect(say("fdroid,r:system", 5, "alpha")).toBeNull();
+  });
+
+  test("one, two and three choices are joined as in running text", () => {
+    expect(say("photo", 23)).toBe("23 apps that accept a photo you share");
+    expect(say("photo,no-internet", 23)).toBe("23 apps that accept a photo you share and never ask for the internet");
+    expect(say("no-internet,photo,tile", 1234)).toBe("1,234 apps that put a switch in the quick settings, accept a photo you share and never ask for the internet");
+  });
+
+  test("one app takes the verbs in the singular, and none is said as none", () => {
+    expect(say("tile,no-internet", 1)).toBe("1 app that puts a switch in the quick settings and never asks for the internet");
+    expect(say("photo", 0)).toBe("No apps that accept a photo you share");
+  });
+
+  test("every ability has a phrase that reads in both numbers", () => {
+    const odd = ABILITIES.map(({ id }) => abilityLabel(id)).filter((label) => !/^(Can be|Has|Never asks|[A-Z][a-z]+s) /.test(label) || /their/.test(label));
+    expect(odd).toEqual([]);
+    expect(abilityLabel("shortcuts")).toBe("Shows shortcuts when you hold its icon");
+    expect(abilityLabel("wallpaper")).toBe("Has a live wallpaper");
+  });
+
+  test("a place and a search belong in it, other filters do not, and what can be taken away says which filter it is", () => {
+    expect(say("photo,r:system", 2)).toBe("2 apps in System & Power Tools that accept a photo you share");
+    expect(say("photo,c:launchers", 1, "alpha")).toBe("1 app in Launchers matching “alpha” that accepts a photo you share");
+    expect(say("photo,r:system,r:personal", 2)).toBe("2 apps in Personalization or System & Power Tools that accept a photo you share");
+    expect(say("photo,fdroid", 2)).toBe("2 apps that accept a photo you share");
+    expect(sentenceFor(vocabulary, ask("photo,no-internet,c:launchers,fdroid", "x"), 2)?.flatMap((part) => part.key ?? [])).toEqual(["c:launchers", "photo", "no-internet"]);
+  });
+
+  test("more than three places stay chips", () => {
+    expect(say("photo,r:system,r:personal,c:launchers,c:system-tools", 2)).toBe("2 apps that accept a photo you share");
+  });
+
+  test("what the page itself stands for is a choice like the others, in the same order", () => {
+    const parts = sentenceFor(vocabulary, parseQuery(vocabulary, { f: "photo" }), 2, ["no-internet"]);
+    expect(parts?.map((part) => part.text).join("")).toBe("2 apps that accept a photo you share and never ask for the internet");
+    expect(parts?.flatMap((part) => part.key ?? [])).toEqual(["photo", "no-internet"]);
+    expect(say("no-camera", 2, "", ["no-internet"])).toBe("2 apps that never ask for the internet and never ask for the camera");
+    expect(say("", 2, "", ["no-internet"])).toBeNull();
+  });
+});
+
+describe("the filters", () => {
+  test("a yes alone matches, and choices narrow each other and combine with every other filter", () => {
+    expect(ids("photo")).toEqual(["a", "b"]);
+    expect(ids("photo,tile")).toEqual(["a"]);
+    expect(ids("tile,r:system")).toEqual(["c"]);
+    expect(ids("photo,fdroid")).toEqual(["a"]);
+    expect(ids("photo", "beta")).toEqual(["b"]);
+  });
+
+  test("the internet is one filter: the part answers for every app it knows, the index's facet for one it does not", () => {
+    expect(ids("no-internet")).toEqual(["a", "b"]);
+    const contradicting = buildModel(catalog({ apps: APPS }), NOW, { ...PACKAGES, a: can(["tile"]), c: can(["no-internet", "tile"]) });
+    expect(ids("no-internet", "", contradicting)).toEqual(["b", "c"]);
+    expect(rowChips(contradicting, contradicting.byId.get("a") ?? entry("a"), new Set()).map((chip) => chip.key)).not.toContain("no-internet");
+    const { a: _a, ...rest } = PACKAGES;
+    expect(ids("no-internet", "", buildModel(catalog({ apps: APPS }), NOW, rest))).toEqual(["a", "b"]);
+    expect(vocabulary.defs.filter((def) => def.key === "no-internet")).toHaveLength(1);
+    expect(vocabulary.lenses.map((lens) => lens.key)).toContain("no-internet");
+  });
+
+  test("each choice is counted as switched on beside the ones in force", () => {
+    expect(Object.fromEntries(countOptions(vocabulary, model.entries, ask("photo"), ["photo", "tile", "no-internet", "no-camera"]))).toEqual({ photo: 2, tile: 1, "no-internet": 2, "no-camera": 1 });
+  });
+
+  test("they round-trip through the address, name a pin, and one no app has is not offered", () => {
+    expect(queryParams(ask("no-internet,photo")).f).toBe("photo,no-internet");
+    expect(queryParams(toggleFilter(vocabulary, ask("photo"), "tile")).f).toBe("tile,photo");
+    expect(describeQuery(vocabulary, ask("photo,no-internet"))).toBe("Accepts a photo you share · No internet");
+    expect(ask("car,photo").filters).toEqual(["photo"]);
+  });
+});
+
+describe("the line above the rows", () => {
+  const note = (f: string, q = "", implied: string[] = []) => abilityNote(vocabulary, model.entries, ask(f, q), implied);
+
+  test("counts the apps nobody could answer for, not the noes, and no guide", () => {
+    expect(note("")).toBeNull();
+    expect(note("photo")).toBe("The apps’ packages state this, so 2 apps with no answer are left out.");
+    expect(note("no-internet")).toBe("F-Droid, IzzyOnDroid and the apps’ packages state this, so 1 app with no answer is left out.");
+  });
+
+  test("follows the other filters and the search, and a no to one choice settles an app", () => {
+    expect(note("photo,r:system")).toBe("The apps’ packages state this.");
+    expect(note("photo", "epsilon")).toBe("The apps’ packages state this, so 1 app with no answer is left out.");
+    expect(note("tile,photo")).toBe("The apps’ packages state this, so 2 apps with no answer are left out.");
+    expect(note("tile,no-camera")).toBe("F-Droid, IzzyOnDroid and the apps’ packages state this, so 1 app with no answer is left out.");
+  });
+
+  test("a page that stands for an ability says it too", () => {
+    expect(note("", "", ["no-internet"])).toBe("F-Droid, IzzyOnDroid and the apps’ packages state this, so 1 app with no answer is left out.");
+  });
+});
+
+const onRow = (from: Entry, asked: AbilityId[]): string => rowWords(from, asked).map(({ text }) => text).join(" · ");
+
+describe("what a row and the details say", () => {
+  test("a row says what is so of the app, in a person's words, without a version, a source or a type", () => {
+    expect(onRow(entry("a"), ["tile"])).toBe("9 switches");
+    expect(onRow(entry("c"), ["tile"])).toBe("1 switch");
+    expect(onRow(entry("b"), ["photo", "no-internet"])).toBe("Accepts photos · No internet permission");
+    expect(onRow(entry("a"), ["tile", "no-camera"])).toBe("9 switches · No camera permission");
+    expect(onRow(entry("d"), ["photo"])).toBe("");
+  });
+
+  test("every ability has words for a row, and shorter ones that two of fit a phone's row", () => {
+    for (const { id } of ABILITIES) {
+      const [words] = rowWords({ ...entry("b"), can: can([id]) }, [id]);
+      expect(words?.text, id).toMatch(/^[A-Z1]/);
+      expect(words?.text, id).not.toMatch(/declares|\(|tile/);
+    }
+    const kept = (one: AbilityId, two: AbilityId, room: number) => fitWords(rowWords({ ...entry("b"), can: can([one, two], [], { tasker: ["action-fire", "condition-query"] }) }, [one, two]), room);
+    for (const { id: one } of ABILITIES) {
+      for (const { id: two } of ABILITIES) {
+        if (one !== two) expect(kept(one, two, 390 - 126), `${one}, ${two}`).toContain(" · ");
+      }
+    }
+  });
+
+  test("what does not fit a row is said shorter, then left out whole", () => {
+    const words = rowWords({ ...entry("b"), can: can(["tasker", "no-microphone"], [], { tasker: ["action-edit", "condition-query"] }) }, ["tasker", "no-microphone"]);
+    expect(fitWords(words, 600)).toBe("Works with Tasker: actions and conditions · No microphone permission");
+    expect(fitWords(words, 264)).toBe("Works with Tasker · No microphone");
+    expect(fitWords(words, 150)).toBe("Works with Tasker");
+    expect(fitWords(words, 40)).toBe("");
+    expect(fitWords(words.slice(0, 1), 320)).toBe("Works with Tasker: actions and conditions");
+  });
+
+  test("a package whose permissions were read is quoted itself, with its version, whoever else lists the app", () => {
+    const read = { ...entry("a"), can: can(["tile", "no-camera"], [], { from: "fdroid", tiles: 9, permissions: 2 }) };
+    const facts = factsFor(model, read);
+    expect(facts.find((fact) => fact.key === "never")?.lines[0]?.sources).toEqual(["Its package (1.0)"]);
+    expect(facts.find((fact) => fact.key === "permissions")?.lines.map((line) => [line.value, line.sources])).toEqual([["0", ["F-Droid"]], ["2", ["Its package (1.0)"]]]);
+    const agreeing = { ...read, can: can(["no-camera"], [], { permissions: 0 }) };
+    expect(factsFor(model, agreeing).find((fact) => fact.key === "permissions")?.lines.map((line) => [line.value, line.sources])).toEqual([["0", ["F-Droid"]]]);
+  });
+
+  test("an app that asks for nothing but its own permission has the claim and the figure agree", () => {
+    const own = (count: number, yes: AbilityId[] = ["no-permissions"]) => ({ ...entry("b"), can: can(yes, [], { permissions: count }) });
+    const details = (from: Entry) => factsFor(model, from).find((fact) => fact.key === "permissions")?.lines.map((line) => [line.value, line.detail]);
+    expect(details(own(1))).toEqual([["1", "The app’s own"]]);
+    expect(details(own(2))).toEqual([["2", "All the app’s own"]]);
+    expect(details(own(0))).toEqual([["0", null]]);
+    expect(details(own(1, []))).toEqual([["1", null]]);
+    expect(onRow(own(1), ["no-permissions"])).toBe("No permissions but its own");
+    expect(onRow(own(0), ["no-permissions"])).toBe("No permissions");
+    const listed = { ...entry("a"), app: app({ id: "a", index: [facts({ permissionCount: 1 })] }), can: can(["no-permissions"], [], null) };
+    expect(factsFor(model, listed).find((fact) => fact.key === "permissions")?.lines).toMatchObject([{ value: "1", detail: "The app’s own", sources: ["F-Droid"] }]);
+    expect(onRow(listed, ["no-permissions"])).toBe("No permissions but its own");
+  });
+
+  test("a permission still declared for earlier versions is said to be, on the row and in the details", () => {
+    const older = { ...entry("d"), can: { ...can(["no-camera"]), until: { "no-camera": 30 } } };
+    expect(onRow(older, ["no-camera"])).toBe("Camera permission up to Android 11");
+    expect(rowWords(older, ["no-camera"])[0]?.brief).toBe("Camera up to Android 11");
+    expect(factsFor(model, older).find((fact) => fact.key === "never")?.lines[0]?.links?.map((link) => link.label)).toEqual(["Camera (declared up to Android 11)"]);
+  });
+
+  test("Tasker roles, and any file, said once for two kinds of it", () => {
+    const of = (read: Parameters<typeof can>[2]) => ({ ...entry("b"), can: can(["tasker", "photo", "text"], [], read) });
+    expect(declaredWords(of({ tasker: ["action-edit", "action-fire", "event-edit"] }), "tasker")).toBe("Tasker actions and events");
+    expect(onRow(of({ types: { photo: "*/*", text: "*/*" } }), ["photo", "text"])).toBe("Accepts any file");
+    expect(onRow(of({ tasker: ["action-edit", "condition-query"] }), ["tasker"])).toBe("Works with Tasker: actions and conditions");
+    expect(onRow(of({}), ["tasker"])).toBe("Works with Tasker");
+  });
+
+  test("the details list each ability with the size of its list, and what is never asked for beside the permissions", () => {
+    expect(abilitiesFor(model, entry("a")).map(({ link, detail }) => [link.key, link.label, link.count, detail])).toEqual([
+      ["tile", "Puts a switch in the quick settings", 2, "9 switches (tiles)"],
+      ["photo", "Accepts a photo you share", 2, "photo sharing (image/*)"],
+    ]);
+    expect(abilitiesFor(model, entry("e"))).toEqual([]);
+    const never = factsFor(model, entry("b")).find((fact) => fact.key === "never");
+    expect(never?.lines[0]?.sources).toEqual(["Its package (1.0)"]);
+    expect(never?.lines[0]?.links?.map((link) => link.label)).toEqual(["Internet"]);
+    expect(factsFor(model, entry("a")).find((fact) => fact.key === "never")?.lines[0]?.sources).toEqual(["F-Droid"]);
+    expect(factsFor(model, entry("b")).find((fact) => fact.key === "permissions")?.lines[0]).toMatchObject({ value: "4", sources: ["Its package (1.0)"] });
+    expect(factsFor(model, entry("e")).find((fact) => fact.key === "permissions")?.lines[0]?.value).toBe("Unknown");
+  });
+
+  test("the row's chip follows the widened answer", () => {
+    expect(rowChips(model, entry("b"), new Set()).map((chip) => chip.key)).toContain("no-internet");
+  });
+});
+
+describe("a build that does not say what the packages declare", () => {
+  const without = buildModel(catalog({ apps: APPS }), NOW);
+  const plain = buildVocabulary(without);
+
+  test("offers no ability, and the internet filter is what it was", () => {
+    expect(plain.defs.filter((def) => def.ability)).toEqual([]);
+    expect(plain.def("no-internet")).toMatchObject({ group: "access", label: "No internet permission" });
+    expect(ids("no-internet", "", without)).toEqual(["a"]);
+    const query = parseQuery(plain, { f: "photo,no-internet" });
+    expect(query.filters).toEqual(["no-internet"]);
+    expect(sentenceFor(plain, query, 1)).toBeNull();
+    expect(abilityNote(plain, without.entries, query)).toBeNull();
+    const [first] = without.entries;
+    if (!first) throw new Error("no entry");
+    expect(factsFor(without, first).find((fact) => fact.key === "no-internet" || fact.key === "never")?.key).not.toBe("never");
+  });
+});
+
+describe("reading the part", () => {
+  test("keeps what it knows and leaves out what it does not", () => {
+    const read = readPackages({
+      apiLevel: 37,
+      apps: {
+        good: { yes: ["tile", "teleport", 4], unknown: ["photo"], until: { "no-camera": 30, "no-location": "x" }, read: { version: 7, from: "github", on: "2026-11-10", tiles: "many", types: { photo: 3, text: "text/*" }, tasker: "x" } },
+        elsewhere: { yes: ["tile"], unknown: [], read: { version: "1", from: "elsewhere", on: "2026-11-10" } },
+        bad: { yes: "tile" },
+        worse: null,
+      },
+    });
+    expect(read).toEqual({
+      good: { yes: ["tile"], unknown: ["photo"], until: { "no-camera": 30 }, read: { version: null, from: "github", on: "2026-11-10", types: { text: "text/*" }, tasker: [] } },
+      elsewhere: { yes: ["tile"], unknown: [] },
+    });
+  });
+
+  test("a part in no known form is no part", () => {
+    for (const value of [null, [], "x", {}, { apps: [] }, { apps: "x" }]) expect(readPackages(value)).toBeNull();
+  });
+});

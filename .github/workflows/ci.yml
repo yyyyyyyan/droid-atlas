@@ -69,6 +69,7 @@ jobs:
           node scripts/fixture/upstream-cache.mjs --out "$RUNNER_TEMP/upstream"
           node pipeline/build.ts --offline --bootstrap \
             --cache "$RUNNER_TEMP/upstream" --generated-at "$FIXTURE_GENERATED_AT" \
+            --readings "$RUNNER_TEMP/upstream/package-readings/readings.json" \
             --out app/public/data
 
       - name: Build the app
@@ -81,7 +82,8 @@ jobs:
           node scripts/third-party-licenses.mjs --filter ./app --dist app/dist \
             --out "$RUNNER_TEMP/third-party-licenses.txt"
           node scripts/assemble-site.mjs --app-dist app/dist \
-            --third-party "$RUNNER_TEMP/third-party-licenses.txt" --out "$RUNNER_TEMP/site"
+            --third-party "$RUNNER_TEMP/third-party-licenses.txt" --out "$RUNNER_TEMP/site" \
+            --site-url https://atlas.example/
           node scripts/leak-scan.mjs --root "$RUNNER_TEMP/site" --site
 
       - name: End-to-end journeys

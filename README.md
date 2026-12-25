@@ -69,6 +69,10 @@ names its source, and every app links to its own pages there.
 - **Search and filter.** Search by name, package or what an app does. Narrow
   the results by facts such as open source, no internet permission, on F-Droid
   or works with Shizuku, and pin a search to keep it.
+- **Say what the app should do.** Choose from what shows on a phone: a switch in
+  the quick settings, a widget, a photo it accepts when you share one, a camera
+  it never asks for. Press the place on a drawn phone, or pick from a list. A
+  sentence with a live count answers.
 - **Check an app before you get it.** An app's details show its description,
   statistics and who lists it, each with its source. They also show the
   permissions its index lists, grouped by how Android grants them, and the
@@ -79,6 +83,9 @@ names its source, and every app links to its own pages there.
 - **Get the app.** Buttons open the app's page on F-Droid or IzzyOnDroid, add
   it to Obtainium, or open its source code. Droid Atlas links to apps. It
   doesn't host, download or install them.
+- **Share an app.** Each app has an address of its own. A chat app shows the
+  app's name and category with the link where it can. The page can be read
+  without JavaScript. Its text comes from one source, named with its license.
 - **Save apps for later.** Add notes, and export your list to a file, or to
   one that Obtainium, an app that updates apps from their source, can import.
   Saved shows which apps had a release since you last opened it, and which are
@@ -106,6 +113,7 @@ If Settings shows no install button, open the browser's menu and select
 | [awesome-shizuku](https://github.com/timschneeb/awesome-shizuku) | Names, links, descriptions and tags |
 | [F-Droid](https://f-droid.org) and [IzzyOnDroid](https://apt.izzysoft.de/fdroid/) | Summaries, descriptions, licenses, versions, permissions, icons and download figures. Anti-features: their flags for things you may not want, such as ads or tracking, with the reason they give |
 | GitHub | Stars, activity, archived and moved repositories, latest releases |
+| The apps' own packages | What each declares: widgets, switches, what it accepts when you share, the permissions it asks for. Droid Atlas reads the declaration from the file on F-Droid or in the project's GitHub release, and doesn't run the app |
 | [Android](https://source.android.com) | How each permission is granted, and its label, as one Android release states them. Read from that release once, not daily |
 
 The catalog is rebuilt every day from these sources. A build is published only
@@ -122,6 +130,9 @@ are archived.
   lists list. No app here has been checked for security.
 - **Its labels aren't its own judgments.** Closed source, paid, uses root and
   works with Shizuku are what the lists and the indexes state.
+- **What a package declares isn't a test.** An app that declares a widget may
+  have a poor one. Apps with no answer are left out of such a list, and the
+  list says how many.
 - **It doesn't merge apps by name.** Two entries count as the same app only
   when a verified identifier matches, such as the app's Android package name.
   An app made from another app's code, a fork, stays a separate app.

@@ -39,6 +39,9 @@
  *  9. What does not hold the purge: a window that shows a file of the site
  *     and not the app, and, after a day, a window of the app that never said
  *     what it shows.
+ * 10. Entry addresses: opened offline and online through the worker, one never
+ *     visited included, each shows its own app at its own address, and no
+ *     entry page is ever stored.
  *
  * Exits 0 when every check passes, 1 otherwise. What it cannot show is what
  * only a phone shows: the installed app, the system Back gesture, a process
@@ -48,8 +51,9 @@
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
-import { extname, join, normalize, resolve } from "node:path";
+import { extname, join, normalize, relative, resolve } from "node:path";
 import { parseArgs } from "node:util";
+import { hostAnswer } from "../build/static-host.ts";
 
 const { values, positionals } = parseArgs({
   options: { dist: { type: "string", default: "dist" }, port: { type: "string", default: "4321" }, patience: { type: "string", default: "1" }, only: { type: "string" }, shots: { type: "string" } },
@@ -93,7 +97,10 @@ function startServer(): Promise<Server> {
     }
     const path = decodeURIComponent((request.url ?? "/").split("?")[0] ?? "/");
     requested.push(path);
-    const local = path.endsWith("/") ? `${path}index.html` : path;
+    const listed = path.endsWith("/") ? `${path}index.html` : path;
+    const page = hostAnswer(dist, request.url ?? "/");
+    /* An address that stands for a page (an entry address) is looked up as that page's file, so an overlay can replace it. */
+    const local = page.status === 200 && page.file ? `/${relative(dist, page.file)}` : listed;
     let body: Buffer | null | undefined = [...withdrawn].some((prefix) => local.startsWith(prefix)) ? null : overlay.get(local);
     if (body === undefined) {
       const file = normalize(join(dist, local));
@@ -274,11 +281,11 @@ const CONTROLLED = "navigator.serviceWorker.controller !== null";
 const LOADED_THROUGH_WORKER = "performance.getEntriesByType('navigation')[0].workerStart > 0";
 const WORKER_ACTIVE = "navigator.serviceWorker.getRegistration().then((r) => Boolean(r && r.active && !r.installing))";
 const WORKER_WAITING = "navigator.serviceWorker.getRegistration().then((r) => Boolean(r && r.waiting))";
-const POINTER = (key: string): string => `caches.open('droid-atlas:pointer').then((c) => c.match(new URL('./data/pointer/${key}.json', document.baseURI).href)).then((r) => (r ? r.json() : null)).then((v) => (v ? v.hash : null))`;
+const POINTER = (key: string): string => `caches.open('droid-atlas:pointer').then((c) => c.match(location.origin + '/data/pointer/${key}.json')).then((r) => (r ? r.json() : null)).then((v) => (v ? v.hash : null))`;
 const CACHE_NAMES = "caches.keys().then((names) => names.sort().join(' '))";
 /** The stored builds and shells, by cache name. */
 const STORED = (kind: "build" | "shell"): string => `caches.keys().then((names) => names.filter((name) => name.startsWith('droid-atlas:${kind}:')).sort().join(' '))`;
-const ICON_URL = (name: string): string => `new URL('./data/icons/${name}.webp', document.baseURI).href`;
+const ICON_URL = (name: string): string => `location.origin + '/data/icons/${name}.webp'`;
 const STORED_ICONS = "caches.open('droid-atlas:icons').then((cache) => cache.keys()).then((requests) => requests.map((request) => request.url))";
 const ROWS = "document.querySelectorAll('.rows > .row').length";
 const SHEET_ICON = "(() => { const img = document.querySelector('.sheet-head .ico img'); return Boolean(img && img.complete && img.naturalWidth > 0); })()";
@@ -509,7 +516,7 @@ try {
     overlay.set("/index.html", Buffer.from(html.replace("<head>", '<head>\n  <meta name="e2e-shell" content="second">')));
   };
   const SHELL = "document.querySelector('meta[name=\"e2e-shell\"]')?.getAttribute('content') ?? 'first'";
-  const RENDERED = "document.querySelector('.nav') !== null && sessionStorage.getItem('e2e-loads') !== '0'";
+  const RENDERED = "document.querySelector('.nav') !== null && document.querySelector('div.main[aria-busy]') === null && sessionStorage.getItem('e2e-loads') !== '0'";
 
   await scenario("5. A newer worker waits through the session and takes over at the next launch when alone", async (window) => {
     await settled(window);
@@ -580,7 +587,7 @@ try {
     unreachable = true;
     await second.evaluate("location.hash = '#/region/media'");
     await second.until(`${ROWS} > 0`, "a list in the other window, with the site unreachable");
-    check(await second.evaluate("fetch(document.querySelector('script[type=\"module\"]').src).then((r) => r.ok, () => false)"), "the other window can still load its own shell's script, from the device");
+    check(await second.evaluate("fetch(new URL(document.querySelector('script[type=\"module\"]').getAttribute('src'), location.origin)).then((r) => r.ok, () => false)"), "the other window can still load its own shell's script, from the device");
     unreachable = false;
 
     await second.reload();
@@ -599,7 +606,7 @@ try {
 
     /* A file the worker fetches from the network before it answers, held back by the server for longer than any launch should take. */
     delays.set("/third-party-licenses.txt", 120_000);
-    await window.evaluate("void fetch('./third-party-licenses.txt').catch(() => undefined)");
+    await window.evaluate("void fetch('/third-party-licenses.txt').catch(() => undefined)");
     await pause(400);
     await window.evaluate("sessionStorage.setItem('e2e-loads', '0')");
     const started = Date.now();
@@ -826,6 +833,50 @@ try {
     check(await window.evaluate(STORED("build")) === thirdBuild, "a day after it was first seen, the silent window no longer holds anything", await window.evaluate(STORED("build")));
     const entries = await window.evaluate("caches.open('droid-atlas:pointer').then((cache) => cache.keys()).then((keys) => keys.filter((request) => request.url.includes('/pointer/window/')).length)");
     check(entries === 2, "the worker keeps an entry for each open window of the app and none for the text file or for windows that are gone", entries);
+  });
+
+  await scenario("10. Entry addresses open the right app from the stored shell, and are never stored themselves", async (window) => {
+    const idOf = (route: string): string => new URLSearchParams(route.split("?")[1]).get("app") ?? "";
+    const names = JSON.parse(readFileSync(join(dist, "data/c", liveDir, "atlas.json"), "utf8")) as { apps: { id: string; category: string }[] };
+    const open = async (path: string, title: string): Promise<void> => {
+      await send("Page.navigate", { url: `${origin}/${path}` }, window.sessionId);
+      await window.until(title, `/${path} to open`);
+    };
+    const opened = (id: string): string => `location.pathname === '/app/${id}' && location.hash.endsWith('?app=${id}') && Boolean(document.querySelector('#sheet-title')?.textContent)`;
+    await settled(window);
+    const visited = idOf(VIEWED);
+    const never = idOf(NOT_VIEWED);
+
+    requested.length = 0;
+    await open(`app/${visited}?utm_source=chat`, opened(visited));
+    check(await window.evaluate(LOADED_THROUGH_WORKER), "online, the worker answers an app's address with the stored shell, and the app opens");
+    check(!requested.some((path) => path.startsWith("/app/")), "without asking the site for the page", requested);
+    check(!requested.some((path) => path.startsWith("/app/assets") || path.startsWith("/app/theme")), "the shell's files are asked for at the site's root", requested);
+
+    unreachable = true;
+    await open(`app/${never}`, opened(never));
+    check(await window.evaluate("getComputedStyle(document.querySelector('.nav')).position") === "fixed", "offline, an app never visited opens, with its styles");
+    await open(`app/${never}/`, opened(never));
+    check(true, "and with a slash behind its address");
+    const category = names.apps.find((app) => app.id === never)?.category ?? "";
+    await open(`cat/${category}`, `location.pathname === '/cat/${category}' && location.hash === '#/cat/${category}' && ${ROWS} > 0`);
+    check(true, "offline, a category's address opens its list");
+    await window.launch("/");
+    await open(`app/${never}.html`, opened(never));
+    check(true, "an address with .html behind it, which the host would redirect, opens the app");
+    const packages = join(dist, "data/c", liveDir, "sources/packages.json");
+    if (existsSync(packages)) {
+      const answers = Object.values((JSON.parse(readFileSync(packages, "utf8")) as { apps: Record<string, { yes: string[] }> }).apps);
+      const ability = answers.flatMap((answer) => answer.yes)[0] ?? "";
+      await open(`can/${ability}`, `location.pathname === '/can/${ability}' && location.hash === '#/all?f=${ability}' && ${ROWS} > 0`);
+      check(true, "offline, an ability's address opens the list of its apps");
+      await open("phone", "location.pathname === '/phone' && location.hash === '#/phone' && Boolean(document.querySelector('.view-phone'))");
+      check(await window.evaluate("getComputedStyle(document.querySelector('.nav')).position") === "fixed", "offline, the drawn phone's address opens it, with its styles");
+    }
+    await open("app/org.example.none", "document.title.startsWith('Not found')");
+    check(await window.evaluate("performance.getEntriesByType('navigation')[0].responseStatus") === 200, "an address nothing stands at is answered with the app, which says Not found");
+    const stored = await window.evaluate("caches.keys().then((names) => Promise.all(names.map((name) => caches.open(name).then((cache) => cache.keys())))).then((all) => all.flat().map((request) => new URL(request.url).pathname).filter((path) => /^\\/(phone$|(app|cat|region|can|cards)\\/)/.test(path)))");
+    check((stored as string[]).length === 0, "no entry page and no card is stored", stored);
   });
 } finally {
   socket.close();

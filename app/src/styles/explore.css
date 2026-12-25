@@ -118,6 +118,7 @@
   font: 600 14.5px/1.2 var(--font-ui);
   text-decoration: none;
 }
+.find-line { margin: 10px var(--gutter) 12px; }
 .guides-line:active { background: var(--surface-2); }
 .guides-name { flex: 1; min-width: 0; }
 .guides-line .icon { flex: none; color: var(--text-3); }

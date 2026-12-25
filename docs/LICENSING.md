@@ -32,8 +32,9 @@ option.
 | **Android's permission statements** (`platform/frameworks/base` at a platform release tag: `core/res/AndroidManifest.xml`, `core/res/res/values/strings.xml`): each permission's name, protection level and English label | **Apache-2.0**. Both files carry "Copyright 2006, The Android Open Source Project" and the Apache License header; the repository's `NOTICE` file holds the attribution notice for Android's own code | A committed table, `pipeline/android/permissions.json` (Apache-2.0 in `REUSE.toml`), written by hand from a pinned tag. Each build ships the rows for the names apps declare as `sources/android-permissions.json` (§2.L) | The license text with the site and in `LICENSES/`. The files' copyright notices, the `NOTICE` attribution and a statement of changes in the table and in the part's header. A credit on the Sources page and, in the app, "Android 17" beside the groups and labels |
 | **App icons** | Each app author's work. F-Droid requires that "All assets need to have valid legal licenses". The `NonFreeAssets` anti-feature flags artwork under NC/ND licenses | Self-host 192 and 384 px WebP files from the sources and rules in §1.3, whatever the app's license; remove on request. Never hot-link | `icons.json` attribution records and a generated attribution page. License texts. A link to each app's source. A removal contact |
 | **GitHub** (GraphQL): stars, pushed-at, archived, renamed-to, topics, latest release, `.apk` asset, description | GitHub ToS §D/§H and the Acceptable Use Policies (AUP) §7–8. A description belongs to the repository owner | `sources/github.json`: facts. The description is shown only when no licensed description exists | The text label "GitHub" (no logo), a link to the repository, and no personal data |
+| **App packages** (APK files on F-Droid and in GitHub releases): what each manifest declares | Each app's own license for the file. What is taken is facts: which interfaces and permissions a version declares | Read the manifest by byte range, keep no file, and publish answers, counts, content types, the version name and the day in `sources/packages.json` (§2.M) | The part is Droid Atlas's own data, CC0-1.0. Its header says the facts were read from each app's package, by whom, and that permission answers also follow the indexes that list an app |
 | **Our code** (pipeline + app) | **GPL-3.0-or-later** (recommended, §2.H) | n/a | `LICENSES/`, SPDX headers / `REUSE.toml`. A "Source code" link in the app that gives the commit |
-| **Our own data**: region and category definitions, where each app is filed (the placements of single apps in `pipeline/placements.json` included), identity map, computed facets | **CC0-1.0** (recommended) | `atlas.json`. The mapping from a source's category to ours lives inside that source's file, so it carries that file's license (§2.B) | A REUSE annotation and a line on the Sources page |
+| **Our own data**: region and category definitions, where each app is filed (the placements of single apps in `pipeline/placements.json` included), identity map, computed facets, what the packages declare | **CC0-1.0** (recommended) | `atlas.json`, `sources/packages.json`. The mapping from a source's category to ours lives inside that source's file, so it carries that file's license (§2.B) | A REUSE annotation and a line on the Sources page |
 | Bundled npm dependencies (Preact, signals, …) | Mostly MIT. Verify each one | Bundled into the app JS | A generated `third-party-licenses.txt` deployed next to the bundle |
 | Self-hosted fonts | Usually OFL-1.1 (verify per font) | Served from our origin | The font license text and copyright lines in `LICENSES/` and on the Sources page |
 | Third-party names: Android, F-Droid, IzzyOnDroid, Google Play, GitHub, GitLab, Codeberg, Shizuku, Obtainium | Trademarks / names | Used as words, to identify the thing named | "Android is a trademark of Google LLC.", a non-affiliation statement, and no third-party logos, except a mark redrawn where its license allows it, which is F-Droid's alone (§2.G) |
@@ -54,9 +55,14 @@ data/c/<hash>/sources/fdroid.json               per-record license (app license)
 data/c/<hash>/sources/izzy.json                 per-record license (app license) + AGPL-3.0-or-later notice
 data/c/<hash>/sources/github.json               facts; descriptions © their repository owners
 data/c/<hash>/sources/android-permissions.json  Apache-2.0: Android's statements about the permissions apps declare
+data/c/<hash>/sources/packages.json             CC0-1.0: what the apps' packages declare, read by Droid Atlas
 data/c/<hash>/details/<source>/<n>.json         long-text and permission-name shards, one source per shard
 data/c/<hash>/icons.json                        one attribution record per shipped icon
 data/icons/<content-hash>.webp                  icons (license per record in icons.json)
+app/<id>.html                                   an app's page: facts, and the text of one source with its credit and license (§2.C)
+cat/<id>.html, region/<id>.html                 names and counts, with the names of the catalogs that list them
+can/<id>.html, phone.html                       what an app can do in Droid Atlas's own words, names and counts (§2.C, §2.M)
+cards/<content-hash>.png                        preview pictures: a name with its category and region, or what an app can do, drawn by Droid Atlas (GPL-3.0-or-later, as the code)
 data/upstream/android-foss/<commit>.md          README snapshot used for the build (GPL source, see §2.A)
 data/upstream/awesome-shizuku/<commit>/…        README + pages snapshot (not required; cheap, aids audit)
 licenses/<SPDX-id>.txt                          full text of every license referenced by manifest.json or icons.json
@@ -201,7 +207,9 @@ applies these rules on every build.
    shipped when the SPDX list has them. Validation fails the build if an icon
    has no record or a record no icon.
 8. **Display.** The app sheet says where the icon came from; the Sources page
-   links to an icon credits page generated from `icons.json`.
+   links to an icon credits page generated from `icons.json`. An app's own page
+   shows the list-size file as it is, with its credit from the same record.
+   Preview cards show no app's icon: a card would be an overlay (rule 6).
 9. **Re-evaluation and caching.** Index icons are decided afresh on every build.
    Lookups under 1.2–1.5 are cached per app and repeated only for new apps,
    apps whose repository, website or store link changed, apps with no
@@ -524,6 +532,28 @@ aggregate/collection.**
   separate files are fine.
 - Any terms of use, DRM, or "all rights reserved" notice over the data.
 - Presenting the whole as our work under one license.
+
+**Pages written at build time.** An app's page (`app/<id>.html`) is one file, so
+it carries the text of one source only: the summary the F-Droid index has, else
+IzzyOnDroid's, else awesome-shizuku's description, else no text. The text is
+verbatim. Under it stand the source, linked, and its license:
+
+- an index's summary: the app's license as that index states it, and the
+  index's own (AGPL-3.0-only for F-Droid, AGPL-3.0-or-later for IzzyOnDroid),
+  each linked to its text on the site where the site ships it (§2.D);
+- awesome-shizuku's description: "awesome-shizuku by timschneeb and
+  contributors" and CC BY-SA 3.0, both linked, and "Excerpt" where the
+  description ends in an ellipsis (§2.B).
+
+The same text, cut to one line of at most 200 characters and marked with an
+ellipsis where it is cut, is the page's description and preview text. The rest
+of the page is facts: names, the category and region Droid Atlas files the app
+under, the author an index names, links, and the icon's credit. GitHub's
+descriptions are not used (§2.F), and neither are the names a list gives its
+further links and an app's variants, which are that list's wording. A page of a category, a region
+or an ability and the drawn phone's page hold names and counts and no source's
+text. Which apps an ability's page names follows from `sources/packages.json`
+(§2.M), and the page says whose word that is.
 
 **Notices.** Each file carries its own header (§1.2). `manifest.json` lists
 each file's SPDX license. The Sources page shows one block per source (§2.H).
@@ -1068,7 +1098,34 @@ audio" may not be protected at all; they are handled as if they were. The
 build never fetches Android: a person regenerates the table from a newer tag
 by hand (`pipeline/NOTES.md`).
 
-### M. The file for Obtainium
+### M. What the apps' packages declare
+
+**What is used.** The package readings job requests the part of an APK that
+holds `AndroidManifest.xml` and keeps what it declares (`ARCHITECTURE.md`,
+"Package readings"). The build reduces that to answers ("declares a home
+screen widget"), counts, content types such as `image/*`, Tasker roles, the
+Android version a permission is declared up to, the version name, the host and
+the day of the reading. No file, icon, label, description or other text of an
+app is taken from a package.
+
+**Facts (SETTLED as to copyright).** Action names, permission names and content
+types are API identifiers, and that a version declares one is a fact, as in
+§2.D. The app's license covers the file, which is not redistributed.
+
+**The part's license (JUDGMENT).** Droid Atlas reads the packages and makes the
+selection, so `sources/packages.json` is its own data and CC0-1.0, like
+`atlas.json`. Permission answers for apps F-Droid or IzzyOnDroid lists are
+derived from the permission names those indexes state beside the package's own.
+They are the same kind
+of derived boolean as the facets in `atlas.json` (§2.D), and the header says
+whose lists they follow. The conservative alternative, a part per index under
+that index's license, would protect no text, because there is none.
+
+**Etiquette.** One request at a time to a host, a second apart, at most 200
+packages a scheduled run, and a file read once is read again only when what the reader
+reads has changed.
+
+### N. The file for Obtainium
 
 The app writes a file with the package id, source address, author and name of
 the apps a person saved, in the shape Obtainium imports. It is made on the
@@ -1203,6 +1260,8 @@ things, this project included. Each follows from a section above.
   the address with `--project-url`, and the daily refresh refuses to deploy
   without one (`scripts/refresh-config.mjs`).
 - A contact for corrections and for the removal of an icon (§1.3).
+- On each app's page, the credit and license of the one source whose text it
+  carries, and the icon's credit (§2.C, §1.3).
 
 **In each data file**
 

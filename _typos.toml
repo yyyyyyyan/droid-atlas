@@ -23,6 +23,8 @@ extend-ignore-re = ['\w+…']
 alls = "alls"
 iz = "iz"
 froms = "froms"
+# The width axis of a variable font, as OpenType names it.
+wdth = "wdth"
 # Spellings in the sources that the pipeline must match: the NoDerivatives
 # license suffix and a misspelled "Proprietary".
 nd = "nd"

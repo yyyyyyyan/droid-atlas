@@ -122,7 +122,7 @@ a { color: inherit; }
 /* A name or a figure with its unit: a line breaks around it, never inside it. */
 .whole { white-space: nowrap; }
 /* The interface, not its content: a long press on it starts no selection. App names, descriptions, package ids, versions and license texts stay selectable. */
-.home-head, .place-head, .plain-head, .overline, h2:not(#sheet-title), .nav, .bar, .strip, button, .chip, .tchip, .tile, .lens, .sheet-top, .bsheet-head {
+.home-head, .place-head, .plain-head, .overline, h2:not(#sheet-title), .nav, .bar, .say, .strip, button, .chip, .tchip, .tile, .lens, .sheet-top, .bsheet-head {
   -webkit-user-select: none;
   user-select: none;
 }
@@ -512,6 +512,67 @@ html.has-keyboard .undo-bar { bottom: 10px; }
 
 .noscript { padding: 48px 24px; text-align: center; }
 
+/*
+ * An entry page's own text (app/build/entry-pages.ts), on screen until the
+ * app draws. The page's policy allows no inline style, so each region's tone,
+ * the one `placeStyle` sets in the app, is written out here.
+ */
+[data-elsewhere] .entry { display: none; }
+.entry .view { min-height: 0; padding-bottom: 24px; }
+.entry [data-tone="media"] { --h: 25; --cs: 1; }
+.entry [data-tone="games"] { --h: 58; --cs: 1; }
+.entry [data-tone="work"] { --h: 98; --cs: 1; }
+.entry [data-tone="files"] { --h: 128; --cs: 0.72; }
+.entry [data-tone="privacy"] { --h: 156; --cs: 1; }
+.entry [data-tone="automation"] { --h: 186; --cs: 0.78; }
+.entry [data-tone="world"] { --h: 214; --cs: 1; }
+.entry [data-tone="comms"] { --h: 244; --cs: 0.8; }
+.entry [data-tone="device"] { --h: 268; --cs: 0.58; }
+.entry [data-tone="system"] { --h: 292; --cs: 1; }
+.entry [data-tone="apps"] { --h: 320; --cs: 0.8; }
+.entry [data-tone="personal"] { --h: 350; --cs: 1; }
+.entry .ico { --ico: 56px; }
+.entry .sheet-head { margin: 10px var(--gutter) 0; padding: 0; background: none; color: var(--text); }
+.entry .sheet-title h1 { font: 700 21px/1.14 var(--font-display); letter-spacing: -0.01em; overflow-wrap: anywhere; }
+.entry .sheet-meta { color: var(--text-2); }
+.entry .sheet-section { margin: 0 var(--gutter); }
+.entry .sheet-section > .entry-list { margin-inline: calc(var(--gutter) * -1); }
+.entry article > .credit { margin: 14px var(--gutter) 0; }
+.entry .view > .credit { margin: 12px var(--gutter) 0; }
+.entry .view > .overline { margin: 18px var(--gutter) 0; }
+.entry-place { font: 700 22px/1.12 var(--font-display); letter-spacing: -0.015em; text-wrap: balance; }
+/* The region's link above reaches down over this line; the category's own link lies on top of it. */
+.entry-place a { position: relative; z-index: 2; text-decoration: none; }
+.entry-list { padding: 6px var(--gutter); }
+.entry-list a { display: inline-block; min-width: 44px; padding: 11px 0; text-underline-offset: 3px; }
+.entry-list span { color: var(--text-2); font-size: 13px; overflow-wrap: anywhere; }
+noscript .entry-list { text-align: center; }
+
+/*
+ * Where the app is on its way, an app's text stands where its details will:
+ * in the half-height sheet on a phone and in the panel on a wide screen, so
+ * nothing moves when the app takes its place. Without script it is a page to
+ * read, under the header.
+ */
+@media (scripting: enabled) {
+  .entry article {
+    position: fixed;
+    inset: auto 0 0 0;
+    z-index: 21;
+    height: 64dvh;
+    padding-bottom: 20px;
+    border-radius: 28px 28px 0 0;
+    background: var(--surface);
+    overflow-y: auto;
+  }
+  .entry .sheet-head { margin: 0; padding: 46px var(--sheet-pad, 16px) 14px; background: var(--p-container); color: var(--p-on); }
+  .entry .sheet-meta { color: var(--p-on-2); }
+  .entry .sheet-section { margin-inline: var(--sheet-pad, 16px); }
+  .entry .sheet-section > .entry-list { margin-inline: 0; padding-inline: 0; }
+  .entry article > .credit { margin-inline: var(--sheet-pad, 16px); }
+  .from-entry :is(.bsheet, .sheet.is-panel, .bsheet::backdrop) { animation: none; }
+}
+
 /* ---------- Pages: settings, about ---------- */
 
 .plain-head {
@@ -691,6 +752,11 @@ html.has-keyboard .undo-bar { bottom: 10px; }
   .view { min-height: 100dvh; }
   .view-list { width: min(920px, 100% - 48px); margin: 0 auto; }
   .view-list.view-reading { width: min(720px, 100% - 48px); }
+  .entry-place { margin-top: 2px; font-size: 32px; }
+  @media (scripting: enabled) {
+    .entry:has(article) { margin-right: var(--panel-w); }
+    .entry article { --sheet-pad: 24px; inset: 0 0 0 auto; z-index: 10; width: var(--panel-w); height: auto; border-left: 1px solid var(--line); border-radius: 0; }
+  }
 
   .nav {
     inset: 0 auto 0 0;

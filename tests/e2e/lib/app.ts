@@ -48,7 +48,7 @@ function watchConsole(page: Page): string[] {
 }
 
 /**
- * Waits until the catalog has loaded and a view is on screen; if it does not,
+ * Waits until the catalog has loaded and the app's own view is on screen; if it does not,
  * says what the page showed instead.
  *
  * One case is retried: Chromium aborts in-flight requests with
@@ -68,6 +68,8 @@ export async function ready(page: Page): Promise<void> {
     await page.getByRole("button", { name: "Try again" }).click();
   }
   try {
+    /* An entry page's own text is a main region too, until the app has drawn. */
+    await expect(page.locator("#entry")).toHaveCount(0, { timeout: 15_000 });
     await expect(main).toBeVisible({ timeout: 15_000 });
   } catch (error) {
     const shown = await page.evaluate(() => `${document.readyState} | ${location.href} | ${document.body?.innerText.replace(/\s+/g, " ").slice(0, 300)}`).catch((cause: unknown) => String(cause));

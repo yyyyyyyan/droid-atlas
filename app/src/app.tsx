@@ -7,8 +7,10 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef } from "preact/hooks";
 import { buildHash, destinationOf, destinationRoot, levelKey, placeOf, sheetOf, type Destination, type Route } from "./router/route.ts";
+import { abilityTitle, isAbility, QUESTION } from "./catalog/abilities.ts";
 import { nameInId } from "./lib/format.ts";
 import { PRODUCT_NAME } from "./product.ts";
+import { canonicalPath } from "./router/address.ts";
 import { announce, announcement, isWide, prefersReducedMotion, useServices, type Services } from "./services.ts";
 import { Icon, Mark, type IconName } from "./ui/Icon.tsx";
 import { asksForKeyboardHelp, KeyboardHelp, openKeyboardHelp } from "./ui/KeyboardHelp.tsx";
@@ -28,6 +30,7 @@ import { DataHealth } from "./views/Health.tsx";
 import { IconCredits } from "./views/IconCredits.tsx";
 import { AllLevel, CategoryLevel, LensLevel, RegionLevel } from "./views/Levels.tsx";
 import { NotFound } from "./views/NotFound.tsx";
+import { PhoneLevel } from "./views/Phone.tsx";
 import { Saved } from "./views/Saved.tsx";
 import { focusSearch, Search } from "./views/Search.tsx";
 import { SettingsView } from "./views/Settings.tsx";
@@ -72,6 +75,8 @@ function resolveView(services: Services, route: Route): Resolved {
     }
     case "all":
       return { view: <AllLevel />, title: "All apps", list: true };
+    case "phone":
+      return { view: <PhoneLevel />, title: QUESTION, list: true };
     case "search":
       return { view: <Search />, title: "Search", list: true };
     case "saved":
@@ -135,7 +140,7 @@ function Nav() {
 
 export function App() {
   const services = useServices();
-  const { router, navigation, model } = services;
+  const { router, navigation, model, places } = services;
   const nav = navigation.value;
   const mainRef = useRef<HTMLElement>(null);
   const seen = useRef({ seq: 0, level: "" });
@@ -157,7 +162,12 @@ export function App() {
     }
     const app = sheetOf(nav.route);
     const appName = app ? model.resolve(app)?.app.name ?? null : null;
-    document.title = [appName, resolved.title, PRODUCT_NAME].filter(Boolean).join(" · ");
+    /* A browser's own Share hands out the title with the canonical address: where that is an ability's page, the title is the page's. */
+    const canonicalTo = canonicalPath(nav.route, places);
+    const ability = canonicalTo.replace(/^can\//, "");
+    document.title = [appName, ability !== canonicalTo && isAbility(ability) ? abilityTitle(ability) : resolved.title, PRODUCT_NAME].filter(Boolean).join(" · ");
+    const canonical = document.querySelector<HTMLLinkElement>("link[data-site]");
+    if (canonical) canonical.href = canonical.dataset.site + canonicalTo;
   }, [nav.seq]);
 
   /* "/" goes to the search field from anywhere and "?" shows the keyboard shortcuts, unless something is being typed or a dialog is open. */

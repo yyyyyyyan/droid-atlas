@@ -4,13 +4,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import type { App, Catalog, Openness } from "../../schema/catalog.ts";
-import type { PackageReading } from "../../schema/package-reading.ts";
+import type { EarlierReading, PackageReading } from "../../schema/package-reading.ts";
 import { chooseApk, type ReleaseAsset } from "../apk/choose.ts";
 import { main, type CliDeps } from "../apk/cli.ts";
 import { FAILURE_KINDS, JOB_DEFAULTS, plan, runJob, SKIP_RULES, summary, type JobCounts, type JobOptions } from "../apk/job.ts";
 import { Pacer, type Clock } from "../apk/pace.ts";
 import { latestFiles } from "../enrich/index-v2.ts";
-import { checkStore, emptyStore, loadStore, saveStore, type ReadingStore } from "../apk/store.ts";
+import { checkReading, checkStore, emptyStore, loadStore, saveStore, type ReadingStore } from "../apk/store.ts";
 import { buildZip, el, encodeAxml, rangeServer } from "./apk-fixtures.ts";
 
 /** A virtual clock: sleeping moves time forward at once. */
@@ -396,7 +396,7 @@ test("time runs out: no package starts after the limit", async () => {
   assert.ok(counts.skipped["time-limit"] >= 1);
 });
 
-function goodReading(key: number): PackageReading {
+function goodReading(key: number): EarlierReading {
   return {
     format: 1,
     evidence: "statically-discovered",
@@ -448,10 +448,11 @@ test("the summary states counts only", () => {
   const skipped = Object.fromEntries(SKIP_RULES.map((rule) => [rule, 0])) as JobCounts["skipped"];
   const failed = Object.fromEntries(FAILURE_KINDS.map((kind) => [kind, 0])) as JobCounts["failed"];
   const text = summary(
-    { read: 3, skipped: { ...skipped, "over-cap": 6 }, failed: { ...failed, "release-lookup": 2 }, carriedOver: 7, dropped: 1 },
+    { read: 3, readAgain: 1, skipped: { ...skipped, "over-cap": 6 }, failed: { ...failed, "release-lookup": 2 }, carriedOver: 7, dropped: 1 },
     "read",
   );
   assert.match(text, /\| Read \| 3 \|/);
+  assert.match(text, /read again in the current format \| 1 \|/);
   assert.match(text, /\| Skipped: over-cap \| 6 \|/);
   assert.match(text, /\| Failed: release-lookup \| 2 \|/);
   assert.match(text, /\| Carried over \| 7 \|/);
@@ -606,6 +607,52 @@ test("the command prints nothing derived from its input when a stage fails", asy
   assert.ok(!ok.lines.join("\n").includes(mark));
 });
 
+/** A virtual clock for lanes that run side by side: the sleeper due first wakes first. */
+function sharedClock(start = Date.parse("2026-11-23T08:00:00Z")): Clock {
+  let now = start;
+  const sleepers: { at: number; wake: () => void }[] = [];
+  const next = (): void => {
+    const [first] = sleepers.sort((a, b) => a.at - b.at).splice(0, 1);
+    if (!first) return;
+    now = Math.max(now, first.at);
+    first.wake();
+  };
+  return {
+    now: () => now,
+    sleep: (ms) => new Promise((wake) => {
+      sleepers.push({ at: now + ms, wake });
+      setImmediate(next);
+    }),
+  };
+}
+
+test("the command takes a cap of 1,200, and a package costs each host five seconds at most, so 40 minutes hold 480 of each", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "cli-"));
+  const each = 110;
+  const onFdroid = Array.from({ length: each }, (_, i) => `org.example.f${i}`);
+  const onGithub = Array.from({ length: each }, (_, i) => `r${i}`);
+  const file = (pkg: string): string => `https://f-droid.org/repo/${pkg}_2.apk`;
+  const asset = (repo: string): string => `https://github.com/o/${repo}/releases/download/v1/a.apk`;
+  const apk = packageZip("org.example.a");
+  const clock = sharedClock();
+  const net = web(
+    Object.fromEntries([...onFdroid.map((pkg) => [file(pkg), packageZip(pkg)]), ...onGithub.map((repo) => [asset(repo), apk])]),
+    Object.fromEntries(onGithub.map((repo) => [`o/${repo}`, { assets: [{ name: "a.apk", size: apk.length, browser_download_url: asset(repo), updated_at: "2026-11-01T00:00:00Z" }] }])),
+    clock,
+  );
+  mkdirSync(join(dir, "cache"));
+  writeFileSync(join(dir, "cache", "fdroid-index-v2.json"), JSON.stringify(index(Object.fromEntries(onFdroid.map((pkg, i) => [pkg, { code: 2, sha256: sha(i + 100) }])))));
+  const apps = [...onFdroid.map((pkg) => app({ id: pkg, fdroid: pkg })), ...onGithub.map((repo) => app({ id: repo, github: { slug: `o/${repo}`, tag: "v1" } }))];
+  const path = join(dir, "store", "readings.json");
+  const started = clock.now();
+  const code = await main(["--catalog", "c", "--store", path, "--cache", join(dir, "cache"), "--cap", "1200", "--stop-after-minutes", "40"], {
+    loadCatalog: async () => catalog(apps), fetch: net.fetch, clock, env: {}, out: () => {}, err: () => {},
+  });
+  assert.equal(code, 0);
+  assert.equal(Object.keys(loadStore(path, clock.now()).store.readings).length, 2 * each, "more than the scheduled 200");
+  assert.ok((clock.now() - started) / each <= 5000, `${(clock.now() - started) / each} ms a package`);
+});
+
 test("a release with no APK the rule accepts is not looked up again for a week, and takes no cap slot meanwhile", async () => {
   const apps = [app({ id: "a", github: { slug: "o/r", tag: "v1" } }), app({ id: "b", github: { slug: "o/s", tag: "v1" } })];
   const looked: string[] = [];
@@ -751,4 +798,83 @@ test("one repository failing for now does not stop the others, and a 403 that is
   const blocked = await runJob({ catalog: catalog(apps), fdroidIndex: null, izzyIndex: null }, emptyStore(), options({ fetch: forbidden, clock: fakeClock() }));
   assert.equal(blocked.failed["release-lookup"], 3);
   assert.equal(blocked.skipped["api-unavailable"], 0);
+});
+
+/** A reading of the earlier format under a file's key, as a store of an earlier job holds it. */
+function earlier(url: string, pkg: string, sha256: string): EarlierReading {
+  const base = goodReading(2);
+  return { ...base, source: { host: url.startsWith("https://github.com/") ? "github" : "fdroid", url }, file: { ...base.file, name: url.split("/").at(-1) as string, sha256 }, package: pkg };
+}
+
+test("files read in the earlier format are read again after every new file, under the same cap, and kept until then", async () => {
+  const clock = fakeClock();
+  const pkgs = ["org.example.a", "org.example.b", "org.example.c"];
+  const url = (pkg: string): string => `https://f-droid.org/repo/${pkg}_2.apk`;
+  const net = web(Object.fromEntries(pkgs.map((pkg) => [url(pkg), packageZip(pkg)])), {}, clock);
+  const input = {
+    catalog: catalog(pkgs.map((pkg, i) => app({ id: `app-${i}`, fdroid: pkg }))),
+    fdroidIndex: index(Object.fromEntries(pkgs.map((pkg, i) => [pkg, { code: 2, sha256: sha(60 + i) }]))),
+    izzyIndex: null,
+  };
+  const store = emptyStore();
+  for (const i of [0, 1]) store.readings[`sha256:${sha(60 + i)}`] = earlier(url(pkgs[i] as string), pkgs[i] as string, sha(60 + i));
+  const formats = (): Record<string, number> => Object.fromEntries(Object.values(store.readings).map((reading) => [reading.package, reading.format]));
+
+  const first = await runJob(input, store, options({ cap: 1, fetch: net.fetch, clock }));
+  assert.deepEqual([first.read, first.readAgain, first.skipped["over-cap"], first.carriedOver], [1, 0, 2, 2]);
+  assert.deepEqual(formats(), { "org.example.a": 1, "org.example.b": 1, "org.example.c": 2 }, "the new file came first and the earlier readings stay");
+
+  const second = await runJob(input, store, options({ fetch: net.fetch, clock }));
+  assert.deepEqual([second.read, second.readAgain, second.skipped["already-read"], second.carriedOver, second.dropped], [2, 2, 1, 1, 0]);
+  assert.deepEqual(formats(), { "org.example.a": 2, "org.example.b": 2, "org.example.c": 2 });
+  assert.equal(checkStore(store, clock.now()), 0);
+
+  const third = await runJob(input, store, options({ fetch: net.fetch, clock }));
+  assert.deepEqual([third.read, third.skipped["already-read"]], [0, 3]);
+});
+
+test("a re-read that fails keeps the earlier reading and waits a week like any other", async () => {
+  const clock = fakeClock();
+  const pkg = "org.example.a";
+  const net = web({}, {}, clock);
+  const input = { catalog: catalog([app({ id: "a", fdroid: pkg })]), fdroidIndex: index({ [pkg]: { code: 2, sha256: sha(60) } }), izzyIndex: null };
+  const store = emptyStore();
+  store.readings[`sha256:${sha(60)}`] = earlier(`https://f-droid.org/repo/${pkg}_2.apk`, pkg, sha(60));
+  assert.equal((await runJob(input, store, options({ fetch: net.fetch, clock }))).failed.http, 1);
+  assert.equal(Object.values(store.readings)[0]?.format, 1);
+  assert.equal((await runJob(input, store, options({ fetch: net.fetch, clock }))).skipped["failed-recently"], 1);
+});
+
+test("a GitHub release read in the earlier format is read again, and a file replaced since leaves one reading", async () => {
+  const clock = fakeClock();
+  const address = "https://github.com/o/r/releases/download/v1/app.apk";
+  const zip = packageZip("org.example.r");
+  const input = { catalog: catalog([app({ id: "r", github: { slug: "o/r", tag: "v1" } })]), fdroidIndex: null, izzyIndex: null };
+  for (const served of [sha(70), sha(71)]) {
+    const net = web({ [address]: zip }, { "o/r": release([{ name: "app.apk", size: zip.length, url: address, digest: `sha256:${served}` }]) }, clock);
+    const store = emptyStore();
+    store.readings[`sha256:${sha(70)}`] = earlier(address, "org.example.r", sha(70));
+    const counts = await runJob(input, store, options({ fetch: net.fetch, clock }));
+    assert.deepEqual([counts.read, counts.readAgain], [1, 1]);
+    assert.deepEqual(Object.entries(store.readings).map(([key, reading]) => [key, reading.format]), [[`sha256:${served}`, 2]]);
+  }
+});
+
+test("a stored reading of the current format needs its surfaces and permissions in shape; the earlier format needs neither", () => {
+  const surfaces = { widgets: [], shortcuts: [], home: [], wallpapers: [], keyboards: [], autofill: [], textActions: [], television: [], car: false };
+  const current = { ...goodReading(2), format: 2, surfaces, permissions: [{ name: "android.permission.CAMERA", maxSdkVersion: 28 }] };
+  assert.deepEqual(checkReading(goodReading(2)), []);
+  assert.deepEqual(checkReading(current), []);
+  assert.deepEqual(checkReading({ ...goodReading(2), format: 2 }), ["surfaces", "permissions"]);
+  assert.deepEqual(checkReading({ ...current, surfaces: { ...surfaces, car: "yes" } }), ["surfaces"]);
+  assert.deepEqual(checkReading({ ...current, surfaces: { ...surfaces, home: [{ type: "activity" }] } }), ["surfaces"]);
+  assert.deepEqual(checkReading({ ...current, permissions: [{ name: "two words", maxSdkVersion: null }] }), ["permissions"]);
+  assert.deepEqual(checkReading({ ...current, permissions: [{ name: "a.B", maxSdkVersion: -1 }] }), ["permissions"]);
+  assert.deepEqual(checkReading({ ...current, format: 3 }), ["format"]);
+  const target = { component: { type: "activity", name: "a.B", exported: null, enabled: null, permission: null }, single: true, multiple: false, mimeTypes: [] };
+  const sharing = (shareTargets: unknown[]) => ({ ...current, interfaces: { ...current.interfaces, shareTargets } });
+  assert.deepEqual(checkReading(sharing([target])), ["interfaces.shareTargets"]);
+  assert.deepEqual(checkReading(sharing([{ ...target, schemes: [], byDefault: true }])), []);
+  assert.deepEqual(checkReading(sharing([null])), ["interfaces.shareTargets", "interfaces.shareTargets"]);
+  assert.deepEqual(checkReading({ ...current, surfaces: { ...surfaces, textActions: [target.component] } }), ["surfaces"]);
 });

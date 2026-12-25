@@ -11,7 +11,9 @@
  * default.
  *
  * An app keeps its last reading until a newer file of it is read. A reading
- * is dropped when its app is no longer one the job may read.
+ * is dropped when its app is no longer one the job may read. A reading of an
+ * earlier format is kept and its file is read again, after every file no run
+ * has read and under the same cap.
  */
 import type { App, Catalog } from "../../schema/catalog.ts";
 import type { PackageReading } from "../../schema/package-reading.ts";
@@ -20,7 +22,7 @@ import { chooseApk, type ReleaseAsset } from "./choose.ts";
 import { packageHost } from "./http.ts";
 import { Pacer, type Clock } from "./pace.ts";
 import { PackageReadError, readPackage } from "./read.ts";
-import { dropInvalid, readingKey, readingProblems, type FailureKind, type ReadingStore, type RecordKind } from "./store.ts";
+import { dropInvalid, isCurrent, readingKey, readingProblems, type FailureKind, type ReadingStore, type RecordKind } from "./store.ts";
 
 export type SkipRule =
   | "not-an-app"
@@ -55,6 +57,8 @@ export const FAILURE_KINDS: readonly FailureKind[] = ["address", "http", "zip", 
 
 export interface JobCounts {
   read: number;
+  /** Of `read`, the files read before in an earlier format. */
+  readAgain: number;
   skipped: Record<SkipRule, number>;
   failed: Record<FailureKind, number>;
   /** Readings kept from earlier runs. */
@@ -111,7 +115,7 @@ type Lane = "fdroid" | "izzy" | "github";
 
 type Work =
   | { lane: "fdroid" | "izzy"; app: string; owner: string; workKey: string; url: string; sha256: string }
-  | { lane: "github"; app: string; owner: string; workKey: string; slug: string };
+  | { lane: "github"; app: string; owner: string; workKey: string; slug: string; before: string | null };
 
 export interface Plan {
   work: Work[];
@@ -153,7 +157,23 @@ function recentRecord(store: ReadingStore, key: string, now: number, retryAfterM
   return failure !== undefined && now - Date.parse(failure.at) < retryAfterMs ? failure.kind : null;
 }
 
-function githubSlug(app: App): string | null {
+/**
+ * The owner (`ownerOf`) whose reading an app takes: its package in the
+ * F-Droid index, else, with the IzzyOnDroid switch, in IzzyOnDroid's, else its
+ * repository when the latest release there carries an APK. Null when there is
+ * no file the job would read for it.
+ */
+export function readingOwner(app: App, izzy = false): string | null {
+  for (const origin of izzy ? (["fdroid", "izzy"] as const) : (["fdroid"] as const)) {
+    const pkg = app.index.find((i) => i.origin === origin)?.pkg;
+    if (pkg !== undefined) return `${origin}:${pkg}`;
+  }
+  const slug = githubSlug(app);
+  return slug && app.github?.release?.hasApk ? `github:${slug}` : null;
+}
+
+/** The GitHub repository an app's releases are looked up in, under its current name, in lower case. */
+export function githubSlug(app: App): string | null {
   const slug = app.repo?.host === "github" ? (app.github?.movedTo ?? app.repo.slug) : null;
   return slug && SLUG_RE.test(slug) && slug.split("/").every((part) => part !== "." && part !== "..") ? slug.toLowerCase() : null;
 }
@@ -164,6 +184,8 @@ export function plan(input: JobInput, store: ReadingStore, options: Pick<JobOpti
   const owners = new Set<string>();
   const current = new Set<string>();
   const candidates: Work[] = [];
+  /** Files read before in an earlier format; they wait for every new file. */
+  const again: Work[] = [];
   const apps = [...input.catalog.apps].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   const pkgsOf = (origin: "fdroid" | "izzy"): string[] => apps.flatMap((app) => app.index.filter((i) => i.origin === origin).map((i) => i.pkg));
   const fdroidFiles = input.fdroidIndex ? latestFiles(input.fdroidIndex, pkgsOf("fdroid")) : null;
@@ -195,9 +217,10 @@ export function plan(input: JobInput, store: ReadingStore, options: Pick<JobOpti
     }
     const key = readingKey({ sha256: file.sha256, url: "", size: 0 });
     current.add(key);
-    if (store.readings[key]) skipped["already-read"]++;
+    const before = store.readings[key];
+    if (before && isCurrent(before)) skipped["already-read"]++;
     else if (recentRecord(store, key, now, options.retryAfterMs)) skipped["failed-recently"]++;
-    else candidates.push({ lane, app: app.id, owner, workKey: key, url, sha256: file.sha256 });
+    else (before ? again : candidates).push({ lane, app: app.id, owner, workKey: key, url, sha256: file.sha256 });
   };
 
   for (const app of apps) {
@@ -222,15 +245,16 @@ export function plan(input: JobInput, store: ReadingStore, options: Pick<JobOpti
       owners.add(owner);
       const workKey = `github:${slug}@${encodeURIComponent(release.tag)}`;
       const done = readByRelease.get(`${slug}@${release.tag}`);
-      if (done) {
-        current.add(done);
+      if (done) current.add(done);
+      const before = done ? store.readings[done] : undefined;
+      if (before && isCurrent(before)) {
         skipped["already-read"]++;
       } else if (recentRecord(store, workKey, now, options.retryAfterMs) === "no-apk") {
         skipped["no-apk-by-rule"]++;
       } else if (recentRecord(store, workKey, now, options.retryAfterMs)) {
         skipped["failed-recently"]++;
       } else {
-        candidates.push({ lane: "github", app: app.id, owner, workKey, slug });
+        (done ? again : candidates).push({ lane: "github", app: app.id, owner, workKey, slug, before: done ?? null });
       }
     } else if (onIzzy) {
       skipped["izzy-off"]++;
@@ -238,6 +262,7 @@ export function plan(input: JobInput, store: ReadingStore, options: Pick<JobOpti
       skipped["no-package"]++;
     }
   }
+  candidates.push(...again);
   skipped["over-cap"] += Math.max(0, candidates.length - options.cap);
   return { work: candidates.slice(0, Math.max(0, options.cap)), skipped, owners, current };
 }
@@ -351,7 +376,8 @@ export async function runJob(input: JobInput, store: ReadingStore, options: JobO
   const before = new Set(Object.keys(store.readings));
   const { work, skipped, owners, current } = plan(input, store, options, started);
   const failed = zeroFailures();
-  let read = 0;
+  const fresh = new Set<string>();
+  let readAgain = 0;
   const pacer = new Pacer(options.intervalMs, options.clock);
   const paced = pacer.fetch(options.fetch);
   const at = (): string => new Date(options.clock.now()).toISOString();
@@ -360,12 +386,16 @@ export async function runJob(input: JobInput, store: ReadingStore, options: JobO
     store.failures[workKey] = { at: at(), kind };
     failed[kind]++;
   };
-  const record = (reading: PackageReading, key: string, workKey: string): void => {
+  const record = (reading: PackageReading, key: string, workKey: string, earlier: string | null = store.readings[key] ? key : null): void => {
     if (readingProblems(key, reading).length) return fail(workKey, "not-stored");
+    if (earlier !== null) {
+      readAgain++;
+      current.delete(earlier);
+    }
     store.readings[key] = reading;
     current.add(key);
     delete store.failures[workKey];
-    read++;
+    fresh.add(key);
   };
   const attempt = async (address: string, sha256: string | null, workKey: string): Promise<PackageReading | null> => {
     try {
@@ -417,7 +447,8 @@ export async function runJob(input: JobInput, store: ReadingStore, options: JobO
       return;
     }
     const key = readingKey({ sha256: chosen.sha256, url: chosen.url, size: chosen.size, updatedAt: chosen.updatedAt });
-    if (store.readings[key]) {
+    const kept = store.readings[key];
+    if (kept && isCurrent(kept)) {
       current.add(key);
       skipped["already-read"]++;
       return;
@@ -425,7 +456,7 @@ export async function runJob(input: JobInput, store: ReadingStore, options: JobO
     const reading = await attempt(chosen.url, chosen.sha256, item.workKey);
     if (!reading) return;
     if (reading.file.sizeBytes !== chosen.size) return fail(item.workKey, "http");
-    record(reading, key, item.workKey);
+    record(reading, key, item.workKey, item.before);
   };
 
   const lanes = new Map<Lane, Work[]>();
@@ -444,14 +475,15 @@ export async function runJob(input: JobInput, store: ReadingStore, options: JobO
   );
 
   const dropped = prune(store, owners, current, options.clock.now(), options.retryAfterMs);
-  const carriedOver = Object.keys(store.readings).filter((key) => before.has(key)).length;
-  return { read, skipped, failed, carriedOver, dropped };
+  const carriedOver = Object.keys(store.readings).filter((key) => before.has(key) && !fresh.has(key)).length;
+  return { read: fresh.size, readAgain, skipped, failed, carriedOver, dropped };
 }
 
 /** The run's summary: counts only, never a package's name or interfaces. */
 export function summary(counts: JobCounts, storeStatus: string): string {
   const rows: [string, number][] = [
     ["Read", counts.read],
+    ["Of these, read again in the current format", counts.readAgain],
     ...SKIP_RULES.map((rule): [string, number] => [`Skipped: ${rule}`, counts.skipped[rule]]),
     ...FAILURE_KINDS.map((kind): [string, number] => [`Failed: ${kind}`, counts.failed[kind]]),
     ["Carried over", counts.carriedOver],

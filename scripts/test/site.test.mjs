@@ -1,11 +1,13 @@
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
-import { readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, symlinkSync, truncateSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { APP_JAVASCRIPT_BUDGET_KB, appJavaScriptKb, assembleSite, checkSite } from "../assemble-site.mjs";
+import { APP_JAVASCRIPT_BUDGET_KB, appJavaScriptKb, assembleSite, checkSite, HOST_FILE_BYTES, NO_ADDRESS } from "../assemble-site.mjs";
+import { writeEntryPages } from "../../app/build/entry-pages.ts";
 import { writeUpstreamCache } from "../fixture/upstream-cache.mjs";
 import { buildNotice, bundledPackages, licenseAllowed, packagesFrom } from "../third-party-licenses.mjs";
+import { fillTemplate } from "../../app/build/site-files.ts";
 import { digest, fixtureBuild, quietStderr, ROOT, tempDir, writeTree } from "./helpers.mjs";
 
 async function builtApp(t) {
@@ -14,7 +16,7 @@ async function builtApp(t) {
   const { outcome } = await fixtureBuild(t, join(dist, "data"));
   assert.equal(outcome.code, 0);
   rmSync(join(dist, "data", "report.json"));
-  writeTree(dist, { "index.html": "<!doctype html>", "assets/app.js": "" });
+  writeTree(dist, { "index.html": fillTemplate(readFileSync(join(ROOT, "app", "index.html"), "utf8")), "assets/app.js": "" });
   const notice = join(tempDir(t), "third-party-licenses.txt");
   writeFileSync(notice, "notice");
   return { dist, notice };
@@ -44,14 +46,14 @@ test("the synthetic upstream cache is deterministic and the pipeline builds it w
 test("an assembled fixture site is complete", async (t) => {
   const { dist, notice } = await builtApp(t);
   const out = join(tempDir(t), "site");
-  assert.deepEqual(assembleSite({ appDist: dist, thirdParty: notice, out }), []);
+  assert.deepEqual(await assembleSite({ appDist: dist, thirdParty: notice, out }), []);
   assert.equal(readFileSync(join(out, "third-party-licenses.txt"), "utf8"), "notice");
 });
 
 test("a site with a missing or altered part, license text or icon is refused", async (t) => {
   const { dist, notice } = await builtApp(t);
   const out = join(tempDir(t), "site");
-  assembleSite({ appDist: dist, thirdParty: notice, out });
+  await assembleSite({ appDist: dist, thirdParty: notice, out });
   const { version, manifest } = manifestOf(out);
   const dir = join(out, "data", version.manifest.replace(/manifest\.json$/, ""));
 
@@ -68,7 +70,7 @@ test("a site with a missing or altered part, license text or icon is refused", a
 test("an atlas icon that is not in the site is refused", async (t) => {
   const { dist, notice } = await builtApp(t);
   const out = join(tempDir(t), "site");
-  assembleSite({ appDist: dist, thirdParty: notice, out });
+  await assembleSite({ appDist: dist, thirdParty: notice, out });
   const { version, manifest } = manifestOf(out);
   const dir = version.manifest.replace(/manifest\.json$/, "");
   const atlasPath = join(out, "data", dir, "atlas.json");
@@ -82,10 +84,80 @@ test("an atlas icon that is not in the site is refused", async (t) => {
   assert.deepEqual(checkSite(out), ["data/icons/0123456789abcdef.webp: named by the atlas but missing"]);
 });
 
+test("the entry pages are written again byte for byte, and one that is missing, altered or unlisted is refused", async (t) => {
+  const { dist, notice } = await builtApp(t);
+  const out = join(tempDir(t), "site");
+  const siteUrl = "https://atlas.example/";
+  assert.deepEqual(await assembleSite({ appDist: dist, thirdParty: notice, out, siteUrl }), []);
+  const before = digest(out);
+  await writeEntryPages(out, siteUrl);
+  assert.deepEqual(digest(out), before);
+
+  const page = "app/org.fixture.browser.html";
+  const html = readFileSync(join(out, page), "utf8");
+  const card = /cards\/[0-9a-f]{16}\.png/.exec(html)[0];
+  const refused = (path, content, expected) => {
+    const kept = readFileSync(join(out, path));
+    if (content === null) rmSync(join(out, path));
+    else writeFileSync(join(out, path), content);
+    assert.match(checkSite(out).join("\n"), expected);
+    writeFileSync(join(out, path), kept);
+  };
+  refused(page, null, /app\/org\.fixture\.browser\.html: .* page is missing/);
+  refused(page, html.replaceAll("atlas.example/app/", "other.example/app/"), /org\.fixture\.browser\.html: does not name its canonical address/);
+  refused(card, null, /org\.fixture\.browser\.html: names no card/);
+  refused(card, "x", /cards\/.*: does not match the hash in its name/);
+  refused("sitemap.xml", readFileSync(join(out, "sitemap.xml"), "utf8").replace(/<url>.*browser<.*\n/, ""), /sitemap\.xml: does not list the entry pages/);
+  for (const file of ["sitemap.xml", "robots.txt", "404.html"]) refused(file, null, new RegExp(`${file.replace(".", "\\.")}: missing`));
+  assert.deepEqual(checkSite(out), []);
+});
+
+test("a site built without its address is complete but for a release, which says what is missing", async (t) => {
+  const { dist, notice } = await builtApp(t);
+  const out = join(tempDir(t), "site");
+  assert.deepEqual(await assembleSite({ appDist: dist, thirdParty: notice, out }), []);
+  assert.equal(existsSync(join(out, "sitemap.xml")), false);
+  assert.equal(existsSync(join(out, "cards")), false);
+  process.env.DROID_ATLAS_RELEASE = "1";
+  t.after(() => delete process.env.DROID_ATLAS_RELEASE);
+  assert.ok(checkSite(out).includes(NO_ADDRESS));
+});
+
+test("a file larger than the host takes is refused by name, and one of exactly that size is not", async (t) => {
+  const { dist, notice } = await builtApp(t);
+  const out = join(tempDir(t), "site");
+  await assembleSite({ appDist: dist, thirdParty: notice, out });
+  const large = join(out, "assets", "large.bin");
+  writeFileSync(large, "");
+  truncateSync(large, HOST_FILE_BYTES);
+  assert.deepEqual(checkSite(out), []);
+  truncateSync(large, HOST_FILE_BYTES + 1);
+  assert.deepEqual(checkSite(out), ["assets/large.bin: over the 25 MiB its host takes"]);
+  assert.match(readFileSync(join(ROOT, "docs", "RELEASE.md"), "utf8"), / 25 MiB per file;/);
+});
+
+test("a site assembled with kept cards is the one assembled without them", async (t) => {
+  const { dist, notice } = await builtApp(t);
+  const cardStore = tempDir(t);
+  const assemble = async (options) => {
+    const out = join(tempDir(t), "site");
+    const lines = [];
+    assert.deepEqual(await assembleSite({ appDist: dist, thirdParty: notice, out, siteUrl: "https://atlas.example/", log: (line) => lines.push(line), ...options }), []);
+    return { files: digest(out), said: lines.join("\n") };
+  };
+  const plain = await assemble({});
+  const filled = await assemble({ cardStore });
+  const reused = await assemble({ cardStore });
+  assert.deepEqual(filled.files, plain.files);
+  assert.deepEqual(reused.files, plain.files);
+  assert.match(filled.said, /, 0 pictures kept/);
+  assert.doesNotMatch(reused.said, /, 0 pictures kept/);
+});
+
 test("required files, forbidden files and symbolic links", async (t) => {
   const { dist, notice } = await builtApp(t);
   const out = join(tempDir(t), "site");
-  assembleSite({ appDist: dist, thirdParty: notice, out });
+  await assembleSite({ appDist: dist, thirdParty: notice, out });
   writeTree(out, { ".env": "TOKEN=x", "assets/report.json": "{}", "debug.log": "" });
   symlinkSync("/etc/hostname", join(out, "assets", "link"));
   rmSync(join(out, "third-party-licenses.txt"));
@@ -98,7 +170,7 @@ test("required files, forbidden files and symbolic links", async (t) => {
 test("a site whose JavaScript is over its budget is refused, with the size and the limit", async (t) => {
   const { dist, notice } = await builtApp(t);
   const out = join(tempDir(t), "site");
-  assembleSite({ appDist: dist, thirdParty: notice, out });
+  await assembleSite({ appDist: dist, thirdParty: notice, out });
   const incompressible = (kB) => randomBytes(kB * 1000);
 
   writeTree(out, { "assets/index.js": incompressible(APP_JAVASCRIPT_BUDGET_KB - 1), "assets/index.js.map": incompressible(300), "sw.js": incompressible(300) });
@@ -122,7 +194,7 @@ test("ARCHITECTURE.md states the JavaScript budget the site check enforces", () 
 test("the build kept beside the current one is checked too", async (t) => {
   const { dist, notice } = await builtApp(t);
   writeTree(dist, { "data/c/00000000000000aa/manifest.json": JSON.stringify({ files: [{ path: "atlas.json", role: "atlas", sha256: "0".repeat(64), license: "CC0-1.0" }] }) });
-  const problems = assembleSite({ appDist: dist, thirdParty: notice, out: join(tempDir(t), "site") });
+  const problems = await assembleSite({ appDist: dist, thirdParty: notice, out: join(tempDir(t), "site") });
   assert.ok(problems.some((p) => p.startsWith("data/c/00000000000000aa/atlas.json: listed")), problems.join("\n"));
 });
 

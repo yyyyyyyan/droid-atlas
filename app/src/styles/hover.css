@@ -145,6 +145,14 @@
   /* The row of the app on show keeps its region's tint and deepens it, across the whole row. */
   .row:has(> .row-link[aria-current="true"]):hover { background: color-mix(in oklch, var(--p-dim), var(--p-container) 45%); }
 
+  /* ---------- The drawn phone ---------- */
+
+  .ph-at > button:hover:not(:disabled) + .ph-draw { filter: brightness(1.12); }
+  :root[data-theme="light"] .ph-at > button:hover:not(:disabled) + .ph-draw { filter: brightness(0.95); }
+  .ph-choice:hover:not([aria-disabled="true"]), .is-tiles .ph-app:hover, .is-banners .ph-app:hover { background: color-mix(in oklch, var(--p-container-hi) 86%, var(--p-on)); }
+  .ph-choice[aria-pressed="true"]:hover { background: color-mix(in oklch, var(--p-accent) 88%, var(--p-on-accent)); }
+  .is-grid .ph-app:hover, .is-widget .ph-app:hover { text-decoration: underline; }
+
   /* ---------- The map ---------- */
 
   /*

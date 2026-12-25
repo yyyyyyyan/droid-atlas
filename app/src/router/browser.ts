@@ -1,10 +1,12 @@
 /** The router's environment in a real browser, and the catalog-aware answers it asks for. */
 
-import type { Vocabulary } from "../catalog/filters.ts";
+import { offeredAbilities, type Vocabulary } from "../catalog/filters.ts";
 import { formerCategory } from "../catalog/former.ts";
 import type { Model } from "../catalog/model.ts";
-import type { LoadType, PlaceResolver, RouterEnv, ScrollMemo } from "./router.ts";
-import { categoryRoute, placeOf, regionRoute, sheetOf, withParams, type Route } from "./route.ts";
+import { SITE_ROOT } from "../site.ts";
+import { hashAt, pathFor } from "./address.ts";
+import type { HistoryLike, LoadType, PlaceResolver, RouterEnv, ScrollMemo } from "./router.ts";
+import { ALL_APPS, categoryRoute, placeOf, regionRoute, sheetOf, withParams, type Route } from "./route.ts";
 
 /** How the router's questions about places are answered from the catalog. */
 export function catalogPlaces(model: Model, vocabulary: Vocabulary): PlaceResolver {
@@ -15,7 +17,9 @@ export function catalogPlaces(model: Model, vocabulary: Vocabulary): PlaceResolv
     const appId = sheetOf(route);
     return appId ? model.resolve(appId)?.app.region ?? null : null;
   };
+  const abilities: ReadonlySet<string> = new Set(offeredAbilities(model, vocabulary));
   return {
+    abilities,
     normalize(route) {
       const place = placeOf(route);
       if (place.kind === "share") {
@@ -25,6 +29,7 @@ export function catalogPlaces(model: Model, vocabulary: Vocabulary): PlaceResolv
       }
       const appId = sheetOf(route);
       const [head, a, b, more] = route.path;
+      if (head === "can" && a && b === undefined && abilities.has(a)) return withParams(ALL_APPS, { ...route.params, f: a });
       if (head === "cat" && a && more === undefined && (b !== undefined || !model.categoryById.has(a))) {
         const entry = appId ? model.resolve(appId) : null;
         if (entry?.category) return withParams(categoryRoute(entry.category.id), { app: entry.app.id });
@@ -96,10 +101,29 @@ function safeStorage(read: () => Storage): Pick<Storage, "getItem" | "setItem"> 
   }
 }
 
+/** The hash of the page's address; an entry address without one stands for its own route. */
+export function currentHash(): string {
+  return hashAt(window.location.href.slice(SITE_ROOT.length).split(/[?#]/)[0] ?? "", window.location.hash);
+}
+
+/** The browser's history, with the path in front of each hash the router writes. */
+function addressedHistory(places: PlaceResolver): HistoryLike {
+  const { history, location } = window;
+  const at = (hash: string): string => SITE_ROOT + pathFor(hash, places) + location.search + hash;
+  return {
+    get state() { return history.state as unknown; },
+    get scrollRestoration() { return history.scrollRestoration; },
+    set scrollRestoration(mode) { history.scrollRestoration = mode; },
+    pushState: (state, unused, hash) => history.pushState(state, unused, at(hash)),
+    replaceState: (state, unused, hash) => history.replaceState(state, unused, at(hash)),
+    go: (delta) => history.go(delta),
+  };
+}
+
 export function browserEnv(places: PlaceResolver, capture: () => ScrollMemo | null, resume: boolean): RouterEnv {
   return {
-    history: window.history,
-    getHash: () => window.location.hash,
+    history: addressedHistory(places),
+    getHash: currentHash,
     session: safeStorage(() => window.sessionStorage),
     local: safeStorage(() => window.localStorage),
     now: () => Date.now(),

@@ -10,6 +10,7 @@ import { figuresAgeDays, STALE_FIGURES_DAYS } from "./enrich/downloads.ts";
 import type { EmitResult } from "./emit.ts";
 import { ICON_RULES, ruleText, type IconReport } from "./icons.ts";
 import type { EntryRef, IdentityResult } from "./identity.ts";
+import type { PackagesReport } from "./packages-part.ts";
 import type { LooseNote, SkippedSection } from "./sources/types.ts";
 import { describeTaxonomy, type Placement, type Resolution, type TaxonomyDescription } from "./taxonomy.ts";
 import type { ValidationResult } from "./validate.ts";
@@ -40,6 +41,7 @@ export interface BuildReport {
   identity: IdentityResult;
   taxonomy: TaxonomyDescription;
   icons: IconReport;
+  packages: PackagesReport;
   licenses: { shipped: string[]; missing: string[]; list: string };
   github: { fetched: boolean; fetchedAt: string; unresolved: string[]; queried: number };
   indexes: { fdroid: { at: string; packages: number }; izzy: { at: string; packages: number } };
@@ -63,6 +65,24 @@ function table(head: string[], rows: string[][]): string {
   return [`| ${head.join(" | ")} |`, `|${head.map(() => "---").join("|")}|`, ...rows.map((r) => `| ${r.map(cell).join(" | ")} |`)].join("\n") + "\n";
 }
 
+const PACKAGES_STATUS: Record<PackagesReport["status"], string> = {
+  "not-given": "No readings were given to this build, so it has no `sources/packages.json`.",
+  missing: "The readings file is missing, so this build has no `sources/packages.json`.",
+  unreadable: "The readings file could not be read, so this build has no `sources/packages.json`.",
+  failed: "The readings were read and no part could be made of them, so this build has no `sources/packages.json`.",
+  read: "",
+};
+
+function packagesSection(packages: PackagesReport): string[] {
+  const out = [`## What the packages declare\n`];
+  if (packages.status !== "read") return [...out, `${PACKAGES_STATUS[packages.status]}\n`];
+  out.push(
+    `${packages.readings} readings (${packages.earlier} in an earlier format), ${packages.dropped} entries dropped by the store's check; ${packages.apps} apps answered from a reading, ${packages.unused} readings no app takes.${packages.readings === 0 ? " Without a reading this build has no `sources/packages.json`." : ""}\n`,
+  );
+  out.push(table(["Ability", "Yes", "No", "Unknown"], Object.entries(packages.answers).map(([id, n]) => [id, String(n.yes), String(n.no), String(n.unknown)])));
+  return out;
+}
+
 function counts(catalog: Catalog): string[][] {
   const apps = catalog.apps;
   const n = (test: (app: Catalog["apps"][number]) => boolean): string => String(apps.filter(test).length);
@@ -77,7 +97,7 @@ function counts(catalog: Catalog): string[][] {
     ["With a self-hosted icon", n((a) => a.icon !== null)],
     ["Shizuku (declared or listed)", n((a) => a.facets.shizuku)],
     ["Shizuku declared in a manifest", n((a) => a.evidence.shizuku.some((o) => o === "fdroid" || o === "izzy"))],
-    ["No internet permission", n((a) => a.facets.noInternet === true)],
+    ["No internet permission in F-Droid's and IzzyOnDroid's lists", n((a) => a.facets.noInternet === true)],
     ["APK on GitHub releases", n((a) => a.facets.apkOnGithub === true)],
     ["On F-Droid / on IzzyOnDroid", `${n((a) => a.facets.onFdroid)} / ${n((a) => a.facets.onIzzy)}`],
     ["Open source / source-available / closed / unknown", ["open-source", "source-available", "closed-source", null].map((o) => n((a) => a.facets.openness === o)).join(" / ")],
@@ -103,7 +123,7 @@ export function renderMarkdown(report: BuildReport): string {
   out.push("");
   if (report.emitted) {
     const e = report.emitted;
-    const startupRoles = new Set(["atlas", "source", "index", "github"]);
+    const startupRoles = new Set(["atlas", "source", "index", "github", "packages"]);
     const startup = e.manifest.files.filter((f) => startupRoles.has(f.role)).map((f) => [f.path, e.gzipBytes[f.path] ?? 0] as const);
     out.push(`Files loaded at start, gzip bytes (budget for the joined catalog: 450 kB): total ${startup.reduce((n, [, b]) => n + b, 0)}\n`);
     out.push(table(["File", "gzip bytes"], startup.map(([path, bytes]) => [path, String(bytes)])));
@@ -240,6 +260,8 @@ export function renderMarkdown(report: BuildReport): string {
   for (const source of staleFigures) {
     out.push(`**Stale:** ${source.name}'s newest figures end on ${source.newest}, ${figuresAgeDays(source, catalog.generatedAt)} days before this build (more than ${STALE_FIGURES_DAYS}). The publisher is reachable but has published nothing newer; the figures ship with their dates.\n`);
   }
+
+  out.push(...packagesSection(report.packages));
 
   out.push(`## Icons\n`);
   const icons = report.icons;

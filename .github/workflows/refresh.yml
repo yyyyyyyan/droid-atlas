@@ -73,6 +73,16 @@ jobs:
           key: upstream-${{ github.run_id }}
           restore-keys: upstream-
 
+      # Read only: the package readings job saves them. A build without them has
+      # no packages part and is otherwise the same.
+      - name: Restore the package readings
+        continue-on-error: true
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .package-readings
+          key: package-readings-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: package-readings-
+
       - id: mirror
         name: Previous good build from the live site
         run: |
@@ -89,14 +99,8 @@ jobs:
           if [ "$REFRESH_BOOTSTRAP" = "true" ]; then args=(--bootstrap); fi
           if [ -n "$PROJECT_URL" ]; then args+=(--project-url "$PROJECT_URL"); fi
           args+=(--project-contact hello@droidatlas.app)
+          if [ -f .package-readings/readings.json ]; then args+=(--readings .package-readings/readings.json); fi
           node pipeline/build.ts "${args[@]}"
-
-      - name: Save the upstream cache
-        if: always() && (steps.pipeline.outcome == 'success' || steps.pipeline.outcome == 'failure')
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: .cache
-          key: upstream-${{ github.run_id }}
 
       - name: Build report
         if: always() && hashFiles('app/public/data/report.json') != ''
@@ -118,8 +122,17 @@ jobs:
           node scripts/third-party-licenses.mjs --filter ./app --dist app/dist \
             --out "$RUNNER_TEMP/third-party-licenses.txt"
           node scripts/assemble-site.mjs --app-dist app/dist \
-            --third-party "$RUNNER_TEMP/third-party-licenses.txt" --out "$RUNNER_TEMP/site"
+            --third-party "$RUNNER_TEMP/third-party-licenses.txt" --out "$RUNNER_TEMP/site" \
+            --site-url "$SITE_URL" --card-store .cache/cards
           node scripts/leak-scan.mjs --root "$RUNNER_TEMP/site" --site
+
+      # After the site, so that its preview cards are kept too; a failed build saves what it fetched all the same.
+      - name: Save the upstream cache
+        if: always() && (steps.pipeline.outcome == 'success' || steps.pipeline.outcome == 'failure')
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .cache
+          key: upstream-${{ github.run_id }}
 
       - id: e2e
         name: End-to-end journeys against the built site

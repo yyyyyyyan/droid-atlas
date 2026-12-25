@@ -11,17 +11,21 @@
  * widen each other; everything else narrows. A fact that no
  * source states is never counted as "no": the tests below only ever match a
  * stated value. A list narrowed by such a fact says whose statement it is
- * and how many apps it leaves out for want of one (`antiFeatureNote`).
+ * and how many apps it leaves out for want of one (`antiFeatureNote`,
+ * `abilityNote`). The abilities (`abilities.ts`) are offered only by a build
+ * that says what the apps' packages declare.
  */
 
+import { PLACES, type PlaceId } from "../../../schema/abilities.ts";
 import { americanSpelling } from "../../../schema/join.ts";
 import { fold } from "../lib/format.ts";
+import { ABILITIES, PLACE_LABELS, abilityLabel, answerOf, choiceLabel, type AbilityId } from "./abilities.ts";
 import { LICENSE_PREFIX, OWNER_PREFIX } from "./fact-tokens.ts";
 import { formerCategory } from "./former.ts";
 import { originName, type CategoryView, type Entry, type Model } from "./model.ts";
 import type { AntiFeature, DownloadOrigin, SourceId } from "./schema.ts";
 
-export type GroupId = "access" | "terms" | "get" | "health" | "anti" | "time" | "region" | "category" | "source" | "owner" | "license";
+export type GroupId = "access" | "terms" | "get" | "health" | "anti" | "time" | "region" | "category" | "source" | "owner" | "license" | PlaceId;
 
 export interface FilterDef {
   key: string;
@@ -38,6 +42,8 @@ export interface FilterDef {
   lens: boolean;
   /** Set on the two tokens of one anti-feature: its key, and whether the token asks for the flag or for its stated absence. */
   antiFeature?: { id: string; polarity: "with" | "without" };
+  /** Set on a token about what the app's package declares, in a build that says. */
+  ability?: AbilityId;
 }
 
 export interface GroupDef {
@@ -49,6 +55,7 @@ export interface GroupDef {
 
 /** The filter panel's groups, in its order. The owner and license groups are not among them: their tokens are reached from an app. */
 export const GROUPS: GroupDef[] = [
+  ...PLACES.map((id) => ({ id, label: PLACE_LABELS[id], hint: null })),
   { id: "access", label: "Access", hint: null },
   { id: "terms", label: "Source and price", hint: null },
   { id: "get", label: "Where to get it", hint: null },
@@ -269,10 +276,31 @@ function inOrder(vocabulary: Vocabulary, keys: readonly string[]): string[] {
   return [...new Set(facts), ...vocabulary.defs.filter((def) => keys.includes(def.key)).map((def) => def.key)];
 }
 
+/** The tokens of the abilities. "No internet permission" was a filter before there were abilities, and keeps its names and its place on Explore. */
+function abilityDefs(model: Model): FactSpec[] {
+  if (!model.abilities) return [];
+  return ABILITIES.map(({ id, place }) => {
+    const known = FACTS.find((fact) => fact.key === id);
+    return {
+      key: id, group: place, label: known?.label ?? abilityLabel(id), short: known?.short ?? abilityLabel(id), panel: choiceLabel(id),
+      ability: id, test: (e) => answerOf(e, id) === "yes", lens: known?.lens,
+    };
+  });
+}
+
+/** The abilities the lists of all apps can be narrowed by: those some app has, none in a build without the part. */
+export function offeredAbilities(model: Model, vocabulary: Vocabulary): AbilityId[] {
+  return ABILITIES.map(({ id }) => id).filter((id) => {
+    const def = vocabulary.def(id);
+    return def?.ability !== undefined && model.entries.some((entry) => !entry.resource && def.test(entry));
+  });
+}
+
 /** Facts are offered only when at least one entry carries them, so no filter exists for a claim the data never makes. */
 export function buildVocabulary(model: Model): Vocabulary {
   const defs: FilterDef[] = [];
-  for (const spec of FACTS) {
+  const abilities = abilityDefs(model);
+  for (const spec of [...abilities, ...FACTS.filter((fact) => !abilities.some((ability) => ability.key === fact.key))]) {
     if (!model.entries.some(spec.test)) continue;
     defs.push({ ...spec, choice: spec.choice ?? null, lens: spec.lens ?? false });
   }
@@ -325,7 +353,8 @@ export function buildVocabulary(model: Model): Vocabulary {
     made.set(key, fact);
     return fact;
   };
-  return { defs, def, lenses: defs.filter((def) => def.lens), sorts, former };
+  const lenses = FACTS.flatMap((fact) => defs.filter((candidate) => candidate.lens && candidate.key === fact.key));
+  return { defs, def, lenses, sorts, former };
 }
 
 /** The definition of a sort this catalog supports; a sort it does not support reads as the name sort. */
@@ -696,6 +725,31 @@ export function antiFeatureNote(model: Model, vocabulary: Vocabulary, base: read
   if (unknown === 0) return `${who}.`;
   const apps = `${unknown.toLocaleString("en")} ${unknown === 1 ? "app" : "apps"} ${names.length === 1 ? "it does not list" : "listed by neither"}`;
   return `${who}, so ${apps} ${unknown === 1 ? "is" : "are"} left out.`;
+}
+
+/**
+ * What a list narrowed by an ability says above its rows: whose word the
+ * answers are, and how many apps are left out because nobody could answer
+ * for them. Those are the apps of `base` that pass the search text and every
+ * other filter, have a "no" to none of the abilities, and an unknown to at
+ * least one. Null when no ability is in force.
+ *
+ * @param base the list before the page's own filter (`implied`) cut it down
+ */
+export function abilityNote(vocabulary: Vocabulary, base: readonly Entry[], query: Query, implied: readonly string[] = []): string | null {
+  const keys = [...implied, ...query.filters];
+  const asked = keys.flatMap((key) => vocabulary.def(key)?.ability ?? []);
+  if (asked.length === 0) return null;
+  const words = searchWords(query.text);
+  const passes = predicate(vocabulary, keys.filter((key) => !vocabulary.def(key)?.ability));
+  const unknown = base.filter((entry) => {
+    if (entry.resource || !passes(entry) || (words.length > 0 && !matchesText(entry, words))) return false;
+    const answers = asked.map((id) => answerOf(entry, id));
+    return answers.includes("unknown") && !answers.includes("no");
+  }).length;
+  const who = `${asked.some((id) => id.startsWith("no-")) ? "F-Droid, IzzyOnDroid and the" : "The"} apps’ packages state this`;
+  if (unknown === 0) return `${who}.`;
+  return `${who}, so ${unknown.toLocaleString("en")} ${unknown === 1 ? "app" : "apps"} with no answer ${unknown === 1 ? "is" : "are"} left out.`;
 }
 
 /**

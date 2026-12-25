@@ -108,6 +108,7 @@ function publish(site: Site, seed: string, options: { schema?: number; makeLive?
     "sources/android-foss.json": ["source", JSON.stringify({ info: {}, categories: [], listings: [], seed })],
     "sources/fdroid.json": ["index", JSON.stringify({ origin: "fdroid", apps: {}, seed })],
     "sources/github.json": ["github", JSON.stringify({ apps: {}, fetchedAt: "x", seed })],
+    "sources/packages.json": ["packages", JSON.stringify({ apps: {}, seed })],
     "details/fdroid/0.json": ["details", JSON.stringify({ seed })],
     "icons.json": ["icons", JSON.stringify({ icons: [], seed })],
   };
@@ -144,7 +145,7 @@ function world(): { site: Site; caches: FakeCaches; env: OfflineEnv } {
 
 const startFiles = (built: CatalogVersion): string[] => {
   const dir = `${ROOT}c/${built.hash.slice(0, 16)}/`;
-  return [ROOT + built.manifest, `${dir}atlas.json`, `${dir}sources/android-foss.json`, `${dir}sources/fdroid.json`, `${dir}sources/github.json`].sort();
+  return [ROOT + built.manifest, `${dir}atlas.json`, `${dir}sources/android-foss.json`, `${dir}sources/fdroid.json`, `${dir}sources/github.json`, `${dir}sources/packages.json`].sort();
 };
 
 describe("which build a launch renders", () => {
@@ -265,9 +266,14 @@ describe("how a request is answered", () => {
   const kind = (url: string, mode = "cors", method = "GET") => classifyRequest({ url, mode, method }, SCOPE, SHELL);
 
   test("a page load of the app's own address is the shell, whatever the query or fragment", () => {
-    expect(kind(SCOPE, "navigate")).toEqual({ kind: "navigate" });
-    expect(kind(`${SCOPE}?source=pwa&utm=x`, "navigate")).toEqual({ kind: "navigate" });
-    expect(kind(`${SCOPE}index.html?catalog=fixture#/region/media`, "navigate")).toEqual({ kind: "navigate" });
+    expect(kind(SCOPE, "navigate")).toEqual({ kind: "navigate", path: "" });
+    expect(kind(`${SCOPE}?source=pwa&utm=x`, "navigate")).toEqual({ kind: "navigate", path: "" });
+    expect(kind(`${SCOPE}index.html?catalog=fixture#/region/media`, "navigate")).toEqual({ kind: "navigate", path: "index.html" });
+    for (const path of ["app/org.fdroid.fdroid", "app/org.fdroid.fdroid/", "cat/browsers", "region/media"]) {
+      expect(kind(`${SCOPE}${path}?utm=x`, "navigate")).toEqual({ kind: "navigate", path });
+      expect(kind(`${SCOPE}${path}`, "cors")).toEqual({ kind: "pass" });
+      expect(isAppAddress(`${SCOPE}${path}#/`, SCOPE)).toBe(true);
+    }
   });
 
   test("a page load of any other path in scope is never answered with the shell", () => {

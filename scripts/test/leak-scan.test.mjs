@@ -176,3 +176,21 @@ test("the deny-list matches whole words in any case and supports regular express
   writeTree(root, { "a.md": "HOSTBOX, hostboxes, wp-12, swp-12x" });
   assert.deepEqual(scanTree(root, { deny }).findings.map((f) => f.match), ["HOSTBOX", "wp-12"]);
 });
+
+test("an entry page is scanned for credentials: a source's own words pass whatever they name, a token does not", (t) => {
+  const root = tempDir(t);
+  const model = ["SM", "G991B"].join("-");
+  writeTree(root, { "app/org.a.html": `For the ${model}; backs up ${"/ro"}ot/ and ${"/ho"}me/user, id ${["0f0e0d0c", "1111", "4222", "8333", "444455556666"].join("-")}`, "cat/x.html": "fine", "sitemap.xml": "fine", "index.html": "fine" });
+  assert.deepEqual(scanTree(root, { site: true }).findings, []);
+  writeTree(root, { "app/org.a.html": `gh${"p"}_${"a".repeat(36)}`, "index.html": model });
+  assert.deepEqual(scanTree(root, { site: true }).findings.map((finding) => [finding.path, finding.cls]), [["app/org.a.html", "token"], ["index.html", "device"]]);
+});
+
+test("a card named by a hash that is all digits is no device number, on disk or where a page names it", (t) => {
+  const root = tempDir(t);
+  const card = `cards/${"0373630074214".padEnd(15, "9")}f.png`;
+  writeTree(root, { [card]: "png", "index.html": `<meta content="https://atlas.example/${card}">` });
+  assert.deepEqual(scanTree(root, { site: true }).findings, []);
+  writeTree(root, { "index.html": "0373630074214".padEnd(15, "9") });
+  assert.deepEqual(scanTree(root, { site: true }).findings.map((finding) => finding.cls), ["device"]);
+});

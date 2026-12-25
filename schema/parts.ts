@@ -34,6 +34,7 @@
  *   repository slug, diacritics folded.
  * `Catalog.sources`, `sourceCategories` and `enrichment` are gathered from the parts.
  */
+import type { AbilityId, AbilityProof } from "./abilities.ts";
 import type {
   App,
   Category,
@@ -194,14 +195,54 @@ export interface AndroidPermissionsPart {
   permissions: Record<string, AndroidPermission>;
 }
 
-export type PartRole = "atlas" | "source" | "index" | "github" | "android" | "icons" | "details" | "upstream";
+/** The reading an app's answers follow from: the version, whose file it was, and the day it was read. */
+export interface PackageRead extends AbilityProof {
+  /** The version name the package states; null when it states none that can be read. */
+  version: string | null;
+  from: "fdroid" | "github";
+  /** ISO date of the reading. */
+  on: string;
+  /** Distinct permission names the package asks for; absent when they were not read, and then it is no source for "never asks for". */
+  permissions?: number;
+}
+
+/** What is known of one app's abilities. Every ability in neither list is answered "no". */
+export interface AppAbilities {
+  yes: AbilityId[];
+  unknown: AbilityId[];
+  /**
+   * For a yes to "never asks for" whose permission is still declared for
+   * earlier Android versions, the last API level it is declared for. Of the
+   * list the app quotes: the package's when `read.permissions` is there, else
+   * that of the first index.
+   */
+  until?: Partial<Record<AbilityId, number>>;
+  /** Absent when no package of the app has been read; `yes` then holds only what the indexes' permission lists answer. */
+  read?: PackageRead;
+}
+
+/**
+ * What the apps' packages declare (`abilities.ts`), read by Droid Atlas from
+ * the packages themselves. For the permission abilities the permissions F-Droid
+ * and IzzyOnDroid state count beside the package's own: "never asks for" is a
+ * yes only when all of them say so. An app with neither a reading nor an index
+ * entry is absent: nothing is known.
+ */
+export interface PackagesPart {
+  header: PartHeader;
+  /** The Android release "never asks for" is answered for. */
+  apiLevel: number;
+  apps: Record<string, AppAbilities>;
+}
+
+export type PartRole = "atlas" | "source" | "index" | "github" | "android" | "packages" | "icons" | "details" | "upstream";
 
 export interface ManifestFile {
   /** Path relative to the directory holding the manifest. */
   path: string;
   role: PartRole;
   /** The origin the file's content comes from. */
-  origin: SourceId | "fdroid" | "izzy" | "github" | "android" | "droid-atlas";
+  origin: SourceId | "fdroid" | "izzy" | "github" | "android" | "packages" | "droid-atlas";
   sha256: string;
   bytes: number;
   /** SPDX identifier, or `LicenseRef-per-record`. */
@@ -209,7 +250,7 @@ export interface ManifestFile {
   attribution: string;
 }
 
-/** Lists every file of one build. The app loads the atlas, source, index, github and android parts at start; the rest on demand. */
+/** Lists every file of one build. The app loads the atlas, source, index, github, android and packages parts at start; the rest on demand. */
 export interface Manifest {
   schema: typeof CATALOG_SCHEMA_VERSION;
   generatedAt: string;

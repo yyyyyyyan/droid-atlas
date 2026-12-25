@@ -15,6 +15,7 @@
 import { QUIET_MS, quietLimited } from "../lib/quiet.ts";
 import { signal, type ReadonlySignal } from "@preact/signals";
 import type { CatalogVersion } from "../catalog/schema.ts";
+import { SITE_ROOT } from "../site.ts";
 import { LAUNCHED_MESSAGE, TAKEOVER_COMMAND, TAKEOVER_QUESTION } from "./decide.ts";
 import { checkForUpdate, launchChoice, readPointers, storedBuildFetch, SUPPORTED_SCHEMA, type OfflineEnv, type UpdateResult } from "./store.ts";
 
@@ -213,7 +214,7 @@ export function afterLaunch(dataRoot: string, shown: string): void {
   const env = offlineEnv(dataRoot);
   if (!container || !env) return;
   const rendered = status.peek().rendered;
-  void container.register(new URL("./sw.js", document.baseURI), { scope: new URL("./", document.baseURI).pathname, updateViaCache: "none" }).catch(() => undefined);
+  void container.register(`${SITE_ROOT}sw.js`, { scope: SITE_ROOT, updateViaCache: "none" }).catch(() => undefined);
   const tidied = container.controller ? reportLaunch(container.controller, shown) : Promise.resolve();
   if (!rendered) return;
   const delayed = new Promise((resolve) => setTimeout(resolve, CHECK_DELAY_MS));

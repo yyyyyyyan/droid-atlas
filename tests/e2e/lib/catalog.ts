@@ -264,11 +264,51 @@ export function descriptionsOf(build: Build, appId: string): string[] {
   return byApp.get(appId) ?? [];
 }
 
+/** What the build's packages part says of one app. */
+export interface PackageAnswers {
+  yes: string[];
+  unknown: string[];
+  read?: { version: string | null; from: "fdroid" | "github"; on: string; tiles?: number; widgets?: number; permissions?: number; types?: Record<string, string> };
+}
+
+const packagesByBuild = new WeakMap<Build, Record<string, PackageAnswers> | null>();
+
+/** The build's packages part, by app id; null when it has none. */
+export function packagesOf(build: Build): Record<string, PackageAnswers> | null {
+  let apps = packagesByBuild.get(build);
+  if (apps === undefined) {
+    const file = build.manifest.files.find((f) => f.role === "packages");
+    apps = file ? readJson<{ apps: Record<string, PackageAnswers> }>(join(build.dir, file.path)).apps : null;
+    packagesByBuild.set(build, apps);
+  }
+  return apps;
+}
+
+/** The tokens of the abilities, written out (docs/ARCHITECTURE.md § Abilities). */
+export const ABILITY_TOKENS = [
+  "tile", "widget", "shortcuts", "home", "wallpaper", "photo", "text", "video", "sound", "document", "keyboard", "selection", "passwords", "tasker", "tv", "car",
+  "no-internet", "no-location", "no-camera", "no-microphone", "no-contacts", "no-permissions",
+] as const;
+
+/** Whether an app has an ability: its yes in the packages part. A build without the part knows only what the indexes state of the internet. */
+export function hasAbility(app: App, token: string): boolean {
+  const packages = packagesOf(loadBuild());
+  if (!packages) return token === "no-internet" && app.atlas.facets.noInternet === true;
+  return packages[app.id]?.yes.includes(token) ?? false;
+}
+
+const collator = new Intl.Collator("en", { sensitivity: "base", numeric: true });
+
+/** Entry ids in the order of a list sorted by name. */
+export function idsByName(apps: readonly App[]): string[] {
+  return [...apps].sort((a, b) => collator.compare(fold(a.name), fold(b.name)) || collator.compare(a.id, b.id)).map((app) => app.id);
+}
+
 /** The facts the filter tokens stand for, as `docs/ARCHITECTURE.md` and the app's filter blurbs define them. */
 export const FILTER_TESTS: Record<string, (app: App) => boolean> = {
   shizuku: (a) => a.atlas.facets.shizuku,
   root: (a) => a.atlas.facets.root,
-  "no-internet": (a) => a.atlas.facets.noInternet === true,
+  ...Object.fromEntries(ABILITY_TOKENS.map((token) => [token, (a: App) => hasAbility(a, token)])),
   open: (a) => a.atlas.facets.openness === "open-source",
   "source-available": (a) => a.atlas.facets.openness === "source-available",
   closed: (a) => a.atlas.facets.openness === "closed-source",
@@ -404,8 +444,11 @@ export function isLink(app: App): boolean {
   return app.listings.length > 0 && app.listings.every((listing) => listing.kind === "resource");
 }
 
-/** What a filtered list's bar says: "8 of 1,281 apps", or "8 of 1,294" when links are among the results. */
-export function filteredCount(build: Build, matches: readonly App[]): string {
+/** What a filtered list's bar says: "8 of 1,281 apps", or "8 of 1,294" when links are among the results. While an ability is among the filters the sentence above says it: "8 apps". */
+export function filteredCount(build: Build, matches: readonly App[], filters: readonly string[] = []): string {
+  if (packagesOf(build) && filters.some((token) => (ABILITY_TOKENS as readonly string[]).includes(token))) {
+    return matches.length === 0 ? "No apps" : `${matches.length.toLocaleString("en")} ${matches.length === 1 ? "app" : "apps"}`;
+  }
   const found = matches.length.toLocaleString("en");
   if (matches.some(isLink)) return `${found} of ${build.apps.length.toLocaleString("en")}`;
   return `${found} of ${build.apps.filter((app) => !isLink(app)).length.toLocaleString("en")} apps`;
@@ -452,13 +495,17 @@ export function sample<T>(items: readonly T[], count: number, seed: number): T[]
   return picked;
 }
 
+const shards = new Map<string, Record<string, DetailsOf>>();
+
 export interface DetailsOf { description?: string; permissions?: string[]; permissionCaps?: Record<string, number> }
 
 /** What one index's details shards hold for an app: its long description, its permission names and their caps, where there are any. */
 export function detailsOf(build: Build, appId: string, origin: "fdroid" | "izzy"): DetailsOf {
   for (const file of build.manifest.files) {
     if (file.role !== "details" || file.origin !== origin) continue;
-    const shard = readJson<Record<string, DetailsOf>>(join(build.dir, file.path));
+    const path = join(build.dir, file.path);
+    const shard = shards.get(path) ?? readJson<Record<string, DetailsOf>>(path);
+    shards.set(path, shard);
     if (Object.hasOwn(shard, appId)) return shard[appId] ?? {};
   }
   return {};

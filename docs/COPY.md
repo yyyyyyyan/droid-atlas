@@ -154,6 +154,42 @@ for the catalog's whole answer takes the other apps for flagged ones.
 *Check:* cover the line. Can the reader still tell whose word the list rests
 on, and that apps are missing from it?
 
+## What an app should do, as a sentence
+
+A list says what its choices add up to: "23 apps that accept a photo you share
+and never ask for the internet."
+
+- Each choice is a phrase after "apps that": a verb a person would use of the
+  phone in their hand, in the words they have for it. "A switch in the quick
+  settings", since "tile" beside "switch" reads as two things.
+- One app takes the singular ("1 app that puts…"). None is "No apps that…".
+- The sentence holds the list's count, so no other part of the screen says it.
+- What a package declares is said as declared. "Never asks for the camera" is
+  true of the permissions; nothing claims that an app works, or is safe.
+- A row says only what is particular to its app, in a person's words, in the
+  ordinary secondary color: "9 switches", "Accepts photos · No internet
+  permission", "Works with Tasker: actions and conditions". The line above the
+  list has said whose word it is (rule 7).
+- What does not fit a row is said shorter ("No internet"), then left out
+  whole. It is never cut.
+- The version, its source and date, the content types and Android's own words
+  stand in the app's details: "9 switches (tiles)", "photo sharing (image/*)".
+- The way in is one question, "What should the app do?", in the same words on
+  Explore, over a list and over the choices.
+
+The answers rest on someone's statement, so the list says whose, by the rule
+above: "The apps’ packages state this, so 473 apps with no answer are left
+out." Where a choice is about permissions, F-Droid and IzzyOnDroid state it
+too, and are named: "F-Droid, IzzyOnDroid and the apps’ packages state this,
+so 12 apps with no answer are left out."
+
+- The number is of apps with no answer, not of apps that answer no: nobody
+  states anything of them, or what is stated leaves it open.
+- An app that answers no to one choice is not counted, whatever is unknown of
+  the others: it would be left out all the same.
+
+*Check:* read the sentence aloud. Would the person asking have said it?
+
 ## What stays
 
 - Who states each fact: a name, and a date where there is one.

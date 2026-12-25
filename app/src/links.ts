@@ -37,6 +37,7 @@
  */
 
 import type { App, Channel } from "./catalog/schema.ts";
+import { appPath } from "./router/address.ts";
 
 /** Where the page runs, as far as links care: on Android, where an app can answer a link, or anywhere else. */
 /** Where the app runs, as far as links and wording care: Android, where apps answer `intent:` links; an iPhone or iPad; anything else, taken for a computer. */
@@ -409,10 +410,7 @@ export function primaryAction(app: App, platform: Platform = platformOf(), frame
     ?? null;
 }
 
-/** Stable deep link to an app: the share form of the route, on whatever origin and path the app runs from. */
-export function shareUrl(appId: string, pageUrl: string): string {
-  const url = new URL(pageUrl);
-  url.search = "";
-  url.hash = `#/app/${encodeURIComponent(appId)}`;
-  return url.toString();
+/** Stable link to an app: the address `appPath` gives it, on whatever origin and path the site runs from. */
+export function shareUrl(appId: string, siteRoot: string): string {
+  return siteRoot + appPath(appId);
 }

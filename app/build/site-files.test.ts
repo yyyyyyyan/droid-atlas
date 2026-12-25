@@ -134,9 +134,13 @@ describe("the _headers file", () => {
     expect(rule(path)).toContain("Cache-Control: public, max-age=31536000, immutable");
   });
 
-  test.each(["/", "/index.html", "/data/version.json", "/sw.js", "/manifest.webmanifest"])("%s is always revalidated", (path) => {
+  test.each(["/", "/app/*", "/cat/*", "/region/*", "/index.html", "/data/version.json", "/sw.js", "/manifest.webmanifest"])("%s is always revalidated", (path) => {
     expect(rule(path)).toContain("Cache-Control: no-cache");
     expect(rule(path)).not.toContain("immutable");
+  });
+
+  test("a card is cached for a day, so the 404 of one a deploy removed is not kept for good", () => {
+    expect(rule("/cards/*")).toBe("/cards/*\n  Cache-Control: public, max-age=86400");
   });
 
   test("no line is longer than hosts accept, and every rule's headers are indented under its path", () => {

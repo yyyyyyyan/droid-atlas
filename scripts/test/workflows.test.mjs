@@ -86,6 +86,15 @@ test("the refresh tests the code before a catalog or an upstream cache is in the
   assert.deepEqual(STAGES.map(([stage]) => stage).slice(0, steps.length), steps);
 });
 
+test("the refresh keeps its cache once the preview cards are drawn into it, a failed build's downloads included", () => {
+  const { build } = jobs(read("refresh.yml"));
+  const site = build.indexOf("- id: site");
+  const save = build.indexOf("name: Save the upstream cache");
+  assert.ok(site !== -1 && site < save && save < build.indexOf("- id: e2e"));
+  assert.match(build.slice(site, save), /--card-store \.cache\/cards\n/);
+  assert.match(build.slice(save), /^name: Save the upstream cache\n {8}if: always\(\) && \(steps\.pipeline\.outcome == 'success' \|\| steps\.pipeline\.outcome == 'failure'\)\n/);
+});
+
 test("only the deploy jobs can publish, and only with a deploy target on the default branch after a good build", () => {
   const blocks = jobs(read("refresh.yml"));
   const publishing = Object.entries(blocks).filter(([, block]) => /pages: write|deploy-pages|wrangler|CLOUDFLARE_API_TOKEN/.test(block));
@@ -157,6 +166,19 @@ test("package readings run on schedule only when switched on, by hand with a cap
   assert.deepEqual(uses, ["actions/cache/restore", "actions/cache/restore", "actions/cache/save"], "the upstream cache is restored, never saved");
   assert.match(block, /name: Save the package readings\n {8}if: always\(\) && steps\.check\.outcome == 'success'\n/);
   assert.match(block, /path: \.package-readings\n {10}key: package-readings-\$\{\{ github\.run_id \}\}-\$\{\{ github\.run_attempt \}\}\n\s*$/, "a re-run saves under its own key");
+});
+
+test("the refresh reads the kept package readings, never saves them, and builds without them when there are none", () => {
+  const build = jobs(read("refresh.yml")).build;
+  const step = /name: Restore the package readings\n([\s\S]*?)(?=\n {6}- )/.exec(build)?.[1] ?? "";
+  assert.match(step, /continue-on-error: true/);
+  assert.match(step, /uses: actions\/cache\/restore@/);
+  assert.match(step, /path: \.package-readings\n {10}key: package-readings-.*\n {10}restore-keys: package-readings-$/m);
+  assert.ok(build.indexOf("name: Restore the package readings") < build.indexOf("id: pipeline"));
+  assert.ok(build.indexOf("id: unit") < build.indexOf("name: Restore the package readings"), "the unit tests run without them");
+  assert.match(build, /if \[ -f \.package-readings\/readings\.json \]; then args\+=\(--readings \.package-readings\/readings\.json\); fi/);
+  const saves = [...build.matchAll(/uses: actions\/cache\/save@[\s\S]*?path: (\S+)/g)].map((match) => match[1]);
+  assert.deepEqual(saves, [".cache"]);
 });
 
 test("the keep-alive token can only manage workflows", () => {

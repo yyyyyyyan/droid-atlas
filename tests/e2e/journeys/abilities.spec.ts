@@ -1,0 +1,457 @@
+/**
+ * What the app should do: a person says it on a list, and a sentence with a
+ * live count answers. Every count and every "left out" is compared with one
+ * made here from the build's own files (`lib/catalog.ts`).
+ */
+
+import type { Locator, Page } from "@playwright/test";
+import { expect, test } from "../lib/fixtures.ts";
+import { ABILITY_TOKENS, androidPartOf, detailsOf, hasAbility, idsByName, isLink, matchingApps, packagesOf, type App } from "../lib/catalog.ts";
+import { appRows, back, countStatus, entryOf, filtersSheet, hashOf, isWide, launch, openFilters, ready, renderedRowIds, resultList, rowOf, setRows, sheet, snapshot } from "../lib/app.ts";
+import { build, SYNTHETIC } from "../lib/pick.ts";
+
+const PACKAGES = packagesOf(build);
+
+/**
+ * A shape the day's catalog may lack without being wrong: the readings are
+ * optional and grow over days, so their absence must not stop a refresh. The
+ * synthetic catalog is made to have every shape, so there it is a failure.
+ */
+function needs(present: boolean, shape: string): void {
+  if (SYNTHETIC) expect(present, `the synthetic catalog has no ${shape}`).toBe(true);
+  else test.skip(!present, `the catalog has no ${shape}`);
+}
+
+const APPS = build.apps.filter((app) => !isLink(app));
+
+/** The words of each choice, written out: the group in the sheet, the choice in it, and the phrase in the sentence for several apps and for one. */
+const WORDS: Record<(typeof ABILITY_TOKENS)[number], [group: string, choice: string, many: string, one: string]> = {
+  tile: ["In the quick settings", "A switch", "put a switch in the quick settings", "puts a switch in the quick settings"],
+  widget: ["On the home screen", "A widget", "put a widget on the home screen", "puts a widget on the home screen"],
+  shortcuts: ["On the home screen", "Shortcuts when you hold its icon", "show shortcuts when you hold their icon", "shows shortcuts when you hold its icon"],
+  home: ["On the home screen", "Replaces the home screen", "can be your home screen", "can be your home screen"],
+  wallpaper: ["On the home screen", "A live wallpaper", "have a live wallpaper", "has a live wallpaper"],
+  photo: ["When you share", "Accepts photos", "accept a photo you share", "accepts a photo you share"],
+  text: ["When you share", "Accepts text", "accept text you share", "accepts text you share"],
+  video: ["When you share", "Accepts videos", "accept a video you share", "accepts a video you share"],
+  sound: ["When you share", "Accepts sound files", "accept a sound file you share", "accepts a sound file you share"],
+  document: ["When you share", "Accepts PDFs", "accept a PDF you share", "accepts a PDF you share"],
+  keyboard: ["When you type", "Its own keyboard", "can be your keyboard", "can be your keyboard"],
+  selection: ["When you type", "Acts on text you select", "act on text you select", "acts on text you select"],
+  passwords: ["When you type", "Fills in your passwords", "fill in your passwords", "fills in your passwords"],
+  tasker: ["Automation", "Works with Tasker", "work with Tasker", "works with Tasker"],
+  tv: ["On a TV or in a car", "TV", "show up on a TV", "shows up on a TV"],
+  car: ["On a TV or in a car", "Android Auto", "show up in Android Auto", "shows up in Android Auto"],
+  "no-internet": ["Permissions", "No internet", "never ask for the internet", "never asks for the internet"],
+  "no-location": ["Permissions", "No location", "never ask for your location", "never asks for your location"],
+  "no-camera": ["Permissions", "No camera", "never ask for the camera", "never asks for the camera"],
+  "no-microphone": ["Permissions", "No microphone", "never ask for the microphone", "never asks for the microphone"],
+  "no-contacts": ["Permissions", "No contacts", "never ask for your contacts", "never asks for your contacts"],
+  "no-permissions": ["Permissions", "No permissions", "ask for no permission at all", "asks for no permission at all"],
+};
+type Token = keyof typeof WORDS;
+
+const holding = (...tokens: Token[]): App[] => APPS.filter((app) => tokens.every((token) => hasAbility(app, token)));
+
+/** Two abilities, not both of permissions, that some app has together and that narrow each other. */
+function pair(): [Token, Token] | null {
+  for (const first of ABILITY_TOKENS.slice(0, 16)) {
+    for (const second of ABILITY_TOKENS.slice(16)) {
+      const both = holding(first, second).length;
+      if (both > 0 && both < holding(first).length) return [first, second];
+    }
+  }
+  return null;
+}
+const PAIR = pair();
+
+const question = (page: Page): Locator => page.getByRole("main").getByRole("button", { name: "What should the app do?", exact: true });
+const phrase = (page: Page, token: Token): Locator => page.getByRole("main").getByRole("button", { name: new RegExp(`^(${WORDS[token][2]}|${WORDS[token][3]}), remove$`) });
+const sentence = (page: Page): Locator => page.getByRole("main").locator("p").filter({ has: page.getByRole("button", { name: "Add to what the app should do", includeHidden: true }) });
+
+/** What the sentence has to say for these choices, in the order the choices are listed. */
+function said(...tokens: Token[]): string {
+  const count = holding(...tokens).length;
+  const words = tokens.map((token) => WORDS[token][count === 1 ? 3 : 2]);
+  const last = words.pop() ?? "";
+  return `${count === 0 ? "No" : count.toLocaleString("en")} ${count === 1 ? "app" : "apps"} that ${words.length > 0 ? `${words.join(", ")} and ` : ""}${last}`;
+}
+
+/** The sentence over the list, or, given the filter sheet, the one that opens it. */
+async function sentenceText(page: Page, panel?: Locator): Promise<string> {
+  const said = panel ? panel.locator("p").filter({ has: page.getByRole("button", { name: /, remove$/ }) }) : sentence(page);
+  return (await said.innerText()).replace(/\s+/g, " ").replace(/ Add$/, "").trim();
+}
+
+const option = (panel: Locator, token: Token): Locator =>
+  panel.getByRole("region", { name: WORDS[token][0] }).getByRole("button", { name: new RegExp(`^${WORDS[token][1]} [\\d,]+$`) });
+
+test.beforeEach(() => {
+  needs(PACKAGES !== null, "packages part");
+});
+
+test("from the full list: nothing is chosen, a choice changes the sentence and the count, and each phrase takes its choice back", async ({ page }) => {
+  needs(PAIR !== null, "two abilities an app has together");
+  if (!PAIR) return;
+  const [first, second] = PAIR;
+  await launch(page, "#/");
+  await page.getByRole("main").getByRole("link", { name: /^All [\d,]+ apps?$/ }).click();
+  await expect(countStatus(page)).toHaveText(`${APPS.length.toLocaleString("en")} apps`);
+  const entry = entryOf(await snapshot(page)).idx;
+  await question(page).click();
+  const panel = filtersSheet(page);
+  await expect(panel.getByText("What should the app do?", { exact: true })).toBeVisible();
+
+  await option(panel, first).click();
+  await expect.poll(() => sentenceText(page, panel)).toBe(said(first));
+  await option(panel, second).click();
+  await expect.poll(() => sentenceText(page, panel)).toBe(said(first, second));
+  await panel.getByRole("button", { name: "Show them", exact: true }).click();
+  await expect(panel).toBeHidden();
+
+  await expect.poll(() => sentenceText(page)).toBe(said(first, second));
+  expect(hashOf(page)).toBe(`#/all?f=${first},${second}`);
+  expect(entryOf(await snapshot(page)).idx, "choosing adds no history entry").toBe(entry);
+  const expected = holding(first, second);
+  const rendered = await renderedRowIds(page);
+  expect(rendered.length, "the first screen of the list is there").toBeGreaterThanOrEqual(Math.min(expected.length, 4));
+  expect(rendered).toEqual(idsByName(expected).slice(0, rendered.length));
+  await expect(countStatus(page)).toHaveText(`${expected.length.toLocaleString("en")} ${expected.length === 1 ? "app" : "apps"}`);
+  await expect(page.getByRole("main").getByText(/^[\d,]+ of [\d,]+/), "the count is said once").toHaveCount(0);
+
+  await phrase(page, second).click();
+  await expect.poll(() => sentenceText(page)).toBe(said(first));
+  expect(hashOf(page)).toBe(`#/all?f=${first}`);
+  await phrase(page, first).click();
+  await expect(question(page)).toBeFocused();
+  expect(hashOf(page)).toBe("#/all");
+});
+
+test("the first row stays in view on a phone under two choices, and nothing scrolls sideways at 320 px", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "phone", "phone layout");
+  needs(PAIR !== null, "two abilities an app has together");
+  if (!PAIR) return;
+  for (const [width, height] of [[390, 844], [320, 640]] as const) {
+    await page.setViewportSize({ width, height });
+    await launch(page, `#/all?f=${PAIR.join(",")}`);
+    const box = await appRows(page).first().boundingBox();
+    const nav = await page.getByRole("navigation").last().boundingBox();
+    expect((box?.y ?? Infinity) + (box?.height ?? 0), `the first row ends above the bottom bar at ${width} px`).toBeLessThanOrEqual(nav?.y ?? height);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+    await expect(sentence(page).getByRole("button")).toHaveCount(PAIR.length + 1);
+    for (const control of await sentence(page).getByRole("button").all()) {
+      const target = await control.boundingBox();
+      expect(Math.min(target?.width ?? 0, target?.height ?? 0), await control.innerText()).toBeGreaterThanOrEqual(44);
+    }
+  }
+});
+
+test("every choice in the sheet has the count of the catalog's files", async ({ page }) => {
+  await launch(page, "#/all");
+  const panel = await openFilters(page);
+  for (const token of ABILITY_TOKENS) {
+    const count = holding(token).length;
+    if (count === 0) await expect(option(panel, token), token).toHaveCount(0);
+    else await expect(option(panel, token), token).toHaveText(new RegExp(`^${WORDS[token][1]}\\s*${count.toLocaleString("en")}$`));
+  }
+});
+
+test("an address with choices opens the same list after a reload and in another window, and Back leaves it whole", async ({ page, context }) => {
+  needs(PAIR !== null, "two abilities an app has together");
+  if (!PAIR) return;
+  const text = said(...PAIR);
+  await launch(page, "#/");
+  await page.getByRole("main").getByRole("link", { name: /^All [\d,]+ apps?$/ }).click();
+  await question(page).click();
+  for (const token of PAIR) await option(filtersSheet(page), token).click();
+  await page.keyboard.press("Escape");
+  await expect.poll(() => sentenceText(page)).toBe(text);
+
+  await page.waitForTimeout(400);
+  await page.reload();
+  await ready(page);
+  await expect.poll(() => sentenceText(page)).toBe(text);
+
+  await appRows(page).first().click();
+  await expect(sheet(page)).toBeVisible();
+  await back(page);
+  await expect(sheet(page)).toBeHidden();
+  await expect.poll(() => sentenceText(page)).toBe(text);
+
+  const other = await context.newPage();
+  await other.goto(page.url());
+  await ready(other);
+  await expect.poll(() => sentenceText(other)).toBe(text);
+  await other.close();
+
+  await back(page);
+  expect(hashOf(page)).toBe("#/");
+});
+
+test("by keyboard alone: ask, choose, read the sentence, take a phrase away, and the focus stays in it", async ({ page }) => {
+  needs(PAIR !== null, "two abilities an app has together");
+  if (!PAIR) return;
+  const [first, second] = PAIR;
+  await launch(page, "#/all");
+  await question(page).focus();
+  await page.keyboard.press("Enter");
+  const panel = filtersSheet(page);
+  await expect(panel).toBeVisible();
+  for (const token of [first, second]) {
+    for (let press = 0; press < 60 && !(await option(panel, token).evaluate((element) => element === document.activeElement)); press += 1) await page.keyboard.press("Tab");
+    await expect(option(panel, token)).toBeFocused();
+    await page.keyboard.press("Space");
+    await expect(option(panel, token)).toHaveAttribute("aria-pressed", "true");
+  }
+  await page.keyboard.press("Escape");
+  await expect(panel).toBeHidden();
+  await expect(page.locator(":focus"), "the focus is not lost with the question").toHaveCount(1);
+  /* From the closed sheet the focus is on the sentence's own control, which stands after its phrases. */
+  await page.keyboard.press("Shift+Tab");
+  await expect(phrase(page, second)).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(phrase(page, first)).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(phrase(page, second)).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Enter");
+  await expect(phrase(page, second)).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(question(page)).toBeFocused();
+});
+
+test("on a phone, a panel opened by the question gives its focus to the sentence that replaced it", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "phone", "the panel leaves the screen in its own time only here");
+  needs(holding("no-camera").length > 0, "app that never asks for the camera");
+  await launch(page, "#/all");
+  await question(page).click();
+  await option(filtersSheet(page), "no-camera").click();
+  await filtersSheet(page).getByRole("button", { name: "Show them", exact: true }).click();
+  await expect(filtersSheet(page)).toBeHidden();
+  await expect(page.getByRole("main").getByRole("button", { name: "Add to what the app should do" })).toBeFocused();
+});
+
+test("one line says whose word it is and how many apps have no answer", async ({ page }) => {
+  const token = ABILITY_TOKENS.slice(0, 16).find((candidate) => holding(candidate).length > 0 && APPS.some((app) => PACKAGES?.[app.id]?.unknown.includes(candidate) ?? true));
+  needs(token !== undefined, "ability with a yes and an unknown");
+  if (!token) return;
+  const unknown = APPS.filter((app) => PACKAGES?.[app.id]?.unknown.includes(token) ?? true).length;
+  await launch(page, `#/all?f=${token}`);
+  await expect(page.getByText(`The apps’ packages state this, so ${unknown.toLocaleString("en")} ${unknown === 1 ? "app" : "apps"} with no answer ${unknown === 1 ? "is" : "are"} left out.`, { exact: true })).toBeVisible();
+
+  if (holding("no-internet").length === 0) return;
+  const silent = APPS.filter((app) => PACKAGES?.[app.id]?.unknown.includes("no-internet") ?? app.atlas.facets.noInternet === null).length;
+  await launch(page, "#/lens/no-internet");
+  await expect(page.getByText(new RegExp(`^F-Droid, IzzyOnDroid and the apps’ packages state this${silent > 0 ? `, so ${silent.toLocaleString("en")} apps? with no answer (is|are) left out` : ""}\\.$`))).toBeVisible();
+});
+
+test("a row says how many switches the app has, whole, in either density, at the height it had", async ({ page }) => {
+  const [app] = holding("tile").filter((candidate) => (PACKAGES?.[candidate.id]?.read?.tiles ?? 0) > 1);
+  needs(app !== undefined, "app with several switches");
+  if (!app) return;
+  const words = `${PACKAGES?.[app.id]?.read?.tiles} switches`;
+  const query = `q=${encodeURIComponent(app.name.toLowerCase())}`;
+  for (const density of ["Comfortable", "Compact"] as const) {
+    await launch(page, `#/search?${query}`);
+    await setRows(page, density);
+    const before = await rowOf(page, app.id).boundingBox();
+    await expect(rowOf(page, app.id)).not.toContainText(words);
+    await launch(page, `#/search?${query}&f=tile`);
+    await expect(rowOf(page, app.id).getByText(words, { exact: true })).toBeVisible();
+    await expect(rowOf(page, app.id), "whose word it is stands over the list").not.toContainText(/declares|lists/);
+    expect((await rowOf(page, app.id).boundingBox())?.height).toBe(before?.height);
+  }
+});
+
+test("on a phone, what the rows say for two choices is never cut, in either density", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "phone", "phone layout");
+  needs(PAIR !== null, "two abilities an app has together");
+  if (!PAIR) return;
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    for (const density of ["Comfortable", "Compact"] as const) {
+      await launch(page, "#/all");
+      await setRows(page, density);
+      for (const tokens of [PAIR, ["no-internet", "no-camera"]] as Token[][]) {
+        if (holding(...tokens).length === 0) continue;
+        await launch(page, `#/all?f=${tokens.join(",")}`);
+        await expect(page.locator(".row-said").first(), "some row says it").toBeVisible();
+        const cut = await appRows(page).evaluateAll((rows) => rows.flatMap((row) => {
+          const edge = row.querySelector(".row-body")?.getBoundingClientRect().right ?? 0;
+          return [...row.querySelectorAll(".row-said")].filter((said) => said.scrollWidth > said.clientWidth + 1 || said.getBoundingClientRect().right > edge + 1).map((said) => said.textContent);
+        }));
+        expect(cut, `${tokens.join(" and ")} at ${width} px, ${density}`).toEqual([]);
+      }
+    }
+  }
+});
+
+test("the sentence is set as running text: a phrase breaks across lines, its mark stays with its last word, and it wraps as its words do", async ({ page }) => {
+  needs(holding("shortcuts").length > 0, "app with shortcuts");
+  await launch(page, "#/all?f=shortcuts");
+  if (!isWide(page)) await page.setViewportSize({ width: 320, height: 640 });
+  await expect(phrase(page, "shortcuts")).toBeVisible();
+  const set = await sentence(page).evaluate((line) => {
+    const mark = line.querySelector("[role=button] svg")?.getBoundingClientRect();
+    const words = line.querySelector("[role=button]") as HTMLElement;
+    const range = document.createRange();
+    range.selectNodeContents(words);
+    const lines = new Set([...range.getClientRects()].filter((box) => box.width > 20).map((box) => Math.round(box.bottom / 8))).size;
+    const last = [...words.querySelectorAll("u")].at(-1)?.getBoundingClientRect();
+    return { lines, lineHeight: Number.parseFloat(getComputedStyle(line).lineHeight) / Number.parseFloat(getComputedStyle(line).fontSize), together: Boolean(mark && last && mark.top < last.bottom && mark.bottom > last.top && mark.left >= last.right - 1) };
+  });
+  if (!isWide(page)) expect(set.lines, "lines the phrase stands on").toBeGreaterThan(1);
+  expect(set.lineHeight).toBeLessThan(1.45);
+  expect(set.together, "the mark follows the last word on its line").toBe(true);
+});
+
+test("an app's details say what the version read can do, with its source and day once, and each fact leads to its list", async ({ page }) => {
+  const app = holding("tile").find((candidate) => PACKAGES?.[candidate.id]?.read);
+  const read = app && PACKAGES?.[app.id]?.read;
+  needs(read !== undefined, "app read with a switch");
+  if (!app || !read) return;
+  await launch(page, `#/all?app=${app.id}`);
+  const block = sheet(page).getByRole("region", { name: "What it can do", exact: true });
+  await expect(block).toBeVisible();
+  const day = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }).format(new Date(read.on));
+  await expect(block.getByText(["Read from its package", read.version, read.from === "fdroid" ? "F-Droid" : "GitHub", day].filter(Boolean).join(" · "), { exact: true })).toHaveCount(1);
+  const can = PACKAGES?.[app.id]?.yes.filter((token) => !token.startsWith("no-")) ?? [];
+  await expect(block.getByRole("link")).toHaveCount(can.length);
+  const count = holding("tile").length;
+  await block.getByRole("link", { name: `Puts a switch in the quick settings, ${count.toLocaleString("en")} ${count === 1 ? "app" : "apps"}`, exact: true }).click();
+  await expect.poll(() => sentenceText(page)).toBe(said("tile"));
+  expect(hashOf(page)).toBe("#/search?f=tile");
+});
+
+test("a region joins the sentence and leaves it; a filter that is not a place stays a chip", async ({ page }) => {
+  const region = build.atlas.regions.find(({ id }) => matchingApps(build, "", ["no-camera", "open", `r:${id}`]).length > 0);
+  needs(region !== undefined, "region with an open-source app that never asks for the camera");
+  if (!region) return;
+  const tokens = ["no-camera", "open", `r:${region.id}`];
+  const count = matchingApps(build, "", tokens).length;
+  await launch(page, `#/search?f=${tokens.join(",")}`);
+  await expect.poll(() => sentenceText(page)).toBe(`${count.toLocaleString("en")} ${count === 1 ? "app" : "apps"} in ${region.name} that ${WORDS["no-camera"][count === 1 ? 3 : 2]}`);
+  await expect(page.getByRole("group", { name: "Active filters" }).getByRole("button", { name: /, remove filter$/ })).toHaveCount(1);
+  await page.getByRole("main").getByRole("button", { name: `${region.name}, remove`, exact: true }).click();
+  await expect(sentence(page)).not.toContainText(` in ${region.name}`);
+});
+
+test("choices are kept in a pin and named by what they say", async ({ page }) => {
+  needs(holding("no-camera").length > 0, "app that never asks for the camera");
+  await launch(page, "#/search?f=no-camera");
+  await page.getByRole("button", { name: "Pin", exact: true }).click();
+  await phrase(page, "no-camera").click();
+  await page.getByRole("button", { name: new RegExp(`^Never asks for the camera\\s*${holding("no-camera").length}$`) }).click();
+  await expect.poll(() => sentenceText(page)).toBe(said("no-camera"));
+});
+
+test("a build without the part offers no ability, and its lists work as before", async ({ page }) => {
+  const manifest = JSON.parse(JSON.stringify(build.manifest)) as typeof build.manifest;
+  manifest.files = manifest.files.filter((file) => file.role !== "packages");
+  await page.route(`**/data/${build.version.manifest}`, (route) => route.fulfill({ json: manifest }));
+  await launch(page, "#/");
+  await expect(page.getByRole("link", { name: "What should the app do?" })).toHaveCount(0);
+  await launch(page, "#/all?f=tile,no-internet");
+  await expect(question(page)).toHaveCount(0);
+  const indexed = APPS.filter((app) => app.atlas.facets.noInternet === true).length;
+  needs(indexed > 0, "app an index lists without the internet permission");
+  await expect(countStatus(page)).toHaveText(`${indexed.toLocaleString("en")} of ${APPS.length.toLocaleString("en")} apps`);
+  const panel = await openFilters(page);
+  await expect(panel.getByRole("button", { name: `No internet permission ${indexed.toLocaleString("en")}`, exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(panel.getByRole("region", { name: "In the quick settings" })).toHaveCount(0);
+  await expect(panel.getByText("What should the app do?")).toHaveCount(0);
+});
+
+test("on a wide screen the choices stand beside the list, which changes as they are made", async ({ page }) => {
+  test.skip(!isWide(page), "wide layout");
+  needs(holding("no-camera").length > 0, "app that never asks for the camera");
+  await launch(page, "#/all");
+  await question(page).click();
+  const panel = await filtersSheet(page).boundingBox();
+  const row = await appRows(page).first().boundingBox();
+  expect(row && panel ? panel.x - row.x : 0, "px of the first row left clear").toBeGreaterThan(300);
+  await option(filtersSheet(page), "no-camera").click();
+  await expect(resultList(page).getByRole("listitem", { includeHidden: true }).first()).toHaveAttribute("aria-setsize", String(holding("no-camera").length));
+});
+
+test("one source that asks is enough for a no, and without a package's own list the indexes' lists decide", async ({ page: _page }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop", "reads files only; run once");
+  const level = androidPartOf(build)?.android.apiLevel ?? Infinity;
+  const ASKED = { "no-internet": "INTERNET", "no-camera": "CAMERA", "no-microphone": "RECORD_AUDIO" } as const;
+  const wrong = APPS.flatMap((app) => {
+    const lists = (["fdroid", "izzy"] as const).filter((origin) => app[origin]).map((origin) => ({ ...detailsOf(build, app.id, origin), count: app[origin]?.facts.permissionCount ?? 0 }));
+    if (lists.length === 0) return [];
+    const whole = lists.every(({ permissions = [], count }) => permissions.length >= count);
+    const packageRead = PACKAGES?.[app.id]?.read?.permissions !== undefined;
+    return (Object.entries(ASKED) as [keyof typeof ASKED, string][]).flatMap(([token, name]) => {
+      const asks = lists.some(({ permissions = [], permissionCaps = {} }) => permissions.includes(`android.permission.${name}`) && (permissionCaps[`android.permission.${name}`] ?? Infinity) >= level);
+      const never = hasAbility(app, token);
+      return (asks && never) || (!asks && !never && whole && !packageRead) ? [`${app.id}: ${token}`] : [];
+    });
+  });
+  expect(wrong).toEqual([]);
+});
+
+test("a package that asks for the camera is not among the apps that never do, though the index lists nothing", async ({ page }) => {
+  const app = APPS.find((candidate) => {
+    const answers = PACKAGES?.[candidate.id];
+    return answers?.read?.permissions && [candidate.fdroid, candidate.izzy].every((record) => (record?.facts.permissionCount ?? 0) === 0) && candidate.fdroid && !hasAbility(candidate, "no-camera") && !answers.unknown.includes("no-camera");
+  });
+  if (!SYNTHETIC) test.skip(!app, "no app differs so today");
+  if (!app) throw new Error("the synthetic catalog has no such app");
+  await launch(page, `#/search?q=${encodeURIComponent(app.name.toLowerCase())}`);
+  await expect(rowOf(page, app.id)).toBeVisible();
+  await launch(page, `#/search?q=${encodeURIComponent(app.name.toLowerCase())}&f=no-camera`);
+  await expect(rowOf(page, app.id)).toHaveCount(0);
+  await launch(page, `#/all?app=${app.id}`);
+  const details = sheet(page).getByRole("region", { name: /^Details/ });
+  await expect(details).toContainText(`Its package (${PACKAGES?.[app.id]?.read?.version})`);
+  await expect(details.getByRole("link", { name: /^Camera/ })).toHaveCount(0);
+});
+
+test("a lens page's own phrase is taken away like the others: the list of all apps, the other choice kept, one step back from where it was", async ({ page }) => {
+  const other = ABILITY_TOKENS.find((token) => token !== "no-internet" && holding(token, "no-internet").length > 0 && holding(token).length > holding(token, "no-internet").length);
+  needs(other !== undefined, "ability that some apps have with the internet and some without");
+  if (!other) return;
+  await launch(page, "#/");
+  await page.evaluate((hash) => { window.location.hash = hash; }, `#/lens/no-internet?f=${other}`);
+  await expect(phrase(page, "no-internet")).toBeVisible();
+  const both = ABILITY_TOKENS.filter((token) => token === other || token === "no-internet");
+  await expect.poll(() => sentenceText(page)).toBe(said(...both));
+  const before = entryOf(await snapshot(page));
+  await phrase(page, "no-internet").click();
+  await expect.poll(() => hashOf(page)).toBe(`#/all?f=${other}`);
+  await expect.poll(() => sentenceText(page)).toBe(said(other));
+  const controls = sentence(page).getByRole("button");
+  await expect(controls.nth(Math.min(both.indexOf("no-internet"), 1)), "the focus is on what took its place, on the new page").toBeFocused();
+  const after = entryOf(await snapshot(page));
+  expect(after.idx, "a view that takes another's place adds no history entry").toBe(before.idx);
+  expect(after.id, "and does not inherit its scroll position").not.toBe(before.id);
+  await back(page);
+  expect(hashOf(page)).toBe("#/");
+});
+
+test("in the filter sheet a phrase is taken away too, and the focus stays in the sheet", async ({ page }) => {
+  needs(PAIR !== null, "two abilities an app has together");
+  if (!PAIR) return;
+  const [first, second] = PAIR;
+  await launch(page, `#/all?f=${first},${second}`);
+  const panel = await openFilters(page);
+  const inPanel = (token: Token): Locator => panel.getByRole("button", { name: new RegExp(`^(${WORDS[token][2]}|${WORDS[token][3]}), remove$`) });
+  await inPanel(first).click();
+  await expect.poll(() => sentenceText(page, panel)).toBe(said(second));
+  await expect(inPanel(second)).toBeFocused();
+  await expect(option(panel, first)).toHaveAttribute("aria-pressed", "false");
+  await page.keyboard.press("Enter");
+  await expect(panel.getByText("What should the app do?", { exact: true })).toBeVisible();
+  await expect(panel.getByRole("heading", { name: "Filters", exact: true })).toBeFocused();
+  expect(hashOf(page)).toBe("#/all");
+});
+
+test("an app that asks for nothing but its own permission says so beside the figure", async ({ page }) => {
+  const app = APPS.find((candidate) => hasAbility(candidate, "no-permissions") && ((PACKAGES?.[candidate.id]?.read?.permissions ?? 0) > 0));
+  needs(app !== undefined, "app with only its own permission");
+  if (!app) return;
+  await launch(page, `#/all?app=${app.id}`);
+  await expect(sheet(page).getByRole("region", { name: /^Details/ })).toContainText(/Permissions\s*\d+[\s\S]*the app’s own/i);
+});

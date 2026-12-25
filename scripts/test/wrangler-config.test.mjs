@@ -13,7 +13,7 @@ test("production is an assets-only Worker on its custom domain and nowhere else"
   assert.deepEqual(workerConfig(input), {
     name: "droid-atlas",
     compatibility_date: COMPATIBILITY_DATE,
-    assets: { directory: resolve("site"), html_handling: "auto-trailing-slash", not_found_handling: "none" },
+    assets: { directory: resolve("site"), html_handling: "auto-trailing-slash", not_found_handling: "404-page" },
     workers_dev: false,
     preview_urls: false,
     routes: [{ pattern: "atlas.example.org", custom_domain: true }],
@@ -30,7 +30,7 @@ test("the preview is a separate Worker on workers.dev, with no domain", () => {
 });
 
 test("a missing file is a 404, never the app's page", () => {
-  for (const preview of [false, true]) assert.equal(workerConfig({ ...input, preview }).assets.not_found_handling, "none");
+  for (const preview of [false, true]) assert.equal(workerConfig({ ...input, preview }).assets.not_found_handling, "404-page");
 });
 
 test("the compatibility date is a real date no later than the pinned Wrangler's release", () => {

@@ -20,6 +20,7 @@ import { byteSize, formatDateTime, formatDay, licenseName, parseTime } from "../
 import { FDROID_MARK, PRODUCT_CONTACT, PRODUCT_FONTS, PRODUCT_ISSUES, PRODUCT_NAME, PRODUCT_REPOSITORY } from "../product.ts";
 import { aboutRoute, licenseRoute } from "../router/route.ts";
 import { useServices } from "../services.ts";
+import { SITE_ROOT } from "../site.ts";
 import { useAvailable } from "../ui/available.ts";
 import { ContactAddress } from "../ui/Contact.tsx";
 import { Icon } from "../ui/Icon.tsx";
@@ -134,7 +135,7 @@ export function AboutSources() {
   for (const credit of credits) {
     for (const id of [...licenseIds(credit.license), ...licensesMentioned(credit.attribution)]) wanted.add(id);
   }
-  const thirdParty = new URL("./third-party-licenses.txt", document.baseURI).href;
+  const thirdParty = `${SITE_ROOT}third-party-licenses.txt`;
   const licenseUrls = [...wanted].map((id) => licenseTextPath(id)).filter((path): path is string => path !== null).map((path) => build.dataRoot + path);
   const available = useAvailable([...licenseUrls, thirdParty]);
   const hasThirdParty = available.has(thirdParty);
