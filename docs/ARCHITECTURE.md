@@ -690,18 +690,22 @@ list is seen to change beside it.
 While a sentence stands over a list, the list has the pin toggle of Search
 (`ui/PinToggle.tsx`). The pin holds the whole question, with what the page
 itself stands for (a category, a filter), and opens in Search, where pins are
-kept, with the same apps. Saved has no toggle: no query names its apps.
+kept, with the same apps. Saved lists
+the pins a person made (`ui/Pins.tsx`), since kept things are looked for there,
+and has no toggle: no query names its apps.
 
 One line above the rows says whose word the answers are and how many apps have
-none (`abilityNote`; `COPY.md`). The list starts with the most starred apps. A
-row says what is particular to its app about each ability in force, in place of
-the category: "9 switches · Accepts any file" (`rowWords`). What the row has no room for is said shorter, then
-left out whole (`fitWords`). An app's details
-list what the version read can do, with the version, the source and the day
-once, and each line leads to its list. Where the package's count of permissions
-differs from an index's, the Permissions row has a line for each. Permissions an
-app names under its own package id count in the figure, which is the source's,
-and not against `no-permissions`; the row then says they are the app's own.
+none (`abilityNote`; `COPY.md`). The list starts with the apps made for what is
+asked, by the words of their name, summary and category (`aboutCount`), and
+among those with the most starred. A row says what is particular to its app
+about each ability in force, in place of the category: "9 switches · Accepts
+any file" (`rowWords`). What the row has no room for is said shorter, then left
+out whole (`fitWords`). An app's details list what the version read can do,
+with the version, the source and the day once, and each line leads to its list.
+Where the package's count of permissions differs from an index's, the
+Permissions row has a line for each. Permissions an app names under its own
+package id count in the figure, which is the source's, and not against
+`no-permissions`; the row then says they are the app's own.
 
 #### The drawn phone
 
@@ -1141,7 +1145,7 @@ higher for the same file (79.46 against 78.67 kB on 2026-11-17).
 
 | | Budget |
 |---|---|
-| App JavaScript | 98 kB |
+| App JavaScript | 99 kB |
 | `catalog.json` | 450 kB |
 | One details shard | 40 kB |
 | One icon | list size (192 px) 13 kB at most, 2.5 kB median; large size (384 px) 37 kB at most, 4.3 kB median; fetched as viewed, never prefetched |

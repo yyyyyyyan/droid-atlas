@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { AbilityId } from "../../../schema/abilities.ts";
 import type { AppAbilities, PackagesPart } from "../../../schema/parts.ts";
-import { ABILITIES, abilityLabel, declaredWords, readPackages, rowWords, sentenceFor } from "./abilities.ts";
+import { ABILITIES, abilityLabel, canBeAbout, declaredWords, readPackages, rowWords, sentenceFor } from "./abilities.ts";
 import { abilitiesFor, factsFor, fitWords, rowChips, sheetChips } from "./facts.ts";
 import { abilityNote, buildVocabulary, countOptions, describeQuery, parseQuery, queryParams, runQuery, toggleFilter } from "./filters.ts";
 import { app, catalog, listing } from "./fixtures.ts";
@@ -147,6 +147,23 @@ describe("the line above the rows", () => {
 });
 
 const onRow = (from: Entry, asked: AbilityId[]): string => rowWords(from, asked).map(({ text }) => text).join(" · ");
+
+describe("the order of an answer", () => {
+  const made = (id: string, summary: string, stars: number | null) => ({ ...entry("b"), app: app({ id, name: id, summary: { value: summary, origin: "fdroid" } }), foldedName: id, category: null, stars, nameRank: stars ?? 99, can: can(["photo", "tile", "no-camera"]) });
+  const scope = [made("vault", "Keeps passwords", 900), made("gallery", "Shows them", 5), made("crop", "Edits photos from a tile", 1), made("steamphoto", "Boats", 700)];
+  const order = (f: string, sort?: "match" | "stars") => runQuery(vocabulary, scope, parseQuery(vocabulary, { f }), sort ? { sort } : {}).map(({ app: { id } }) => id);
+
+  test("apps made for what is asked come first, by the words they go by, then the most starred", () => {
+    expect(order("photo", "match")).toEqual(["gallery", "crop", "vault", "steamphoto"]);
+    expect(order("photo,tile", "match")).toEqual(["crop", "gallery", "vault", "steamphoto"]);
+    expect(order("photo", "stars")).toEqual(["vault", "steamphoto", "gallery", "crop"]);
+  });
+
+  test("no app is made for leaving something alone", () => {
+    expect(canBeAbout(["no-camera", "no-internet"])).toBe(false);
+    expect(canBeAbout(["no-camera", "photo"])).toBe(true);
+  });
+});
 
 describe("what a row and the details say", () => {
   test("a row does not repeat what the sentence says of every app", () => {

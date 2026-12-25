@@ -11,7 +11,7 @@
 
 import { ABILITIES, SHARED_TYPES, type AbilityId, type Answer, type PlaceId, type ShareAbility } from "../../../schema/abilities.ts";
 import type { AppAbilities, PackageRead, PackagesPart } from "../../../schema/parts.ts";
-import { androidName } from "../lib/format.ts";
+import { androidName, fold } from "../lib/format.ts";
 import type { Query, Vocabulary } from "./filters.ts";
 import type { Entry } from "./model.ts";
 
@@ -35,6 +35,8 @@ interface Words {
   choice: string;
   /** What a package declares, in the word a person knows first; Android's own where it is the one they will meet elsewhere. */
   declares: string;
+  /** How the words begin that an app made for this has in its name, summary or category. */
+  about?: string;
   /** On a row, where it differs from `choice`. */
   row?: string;
   /** On a row with less room. */
@@ -42,22 +44,22 @@ interface Words {
 }
 
 const WORDS: Readonly<Record<AbilityId, Words>> = {
-  tile: { phrase: "put a switch in the quick settings", choice: "A switch", declares: "switch (tile)" },
-  widget: { phrase: "put a widget on the home screen", choice: "A widget", declares: "widget" },
-  shortcuts: { phrase: "show shortcuts when you hold their icon", choice: "Shortcuts when you hold its icon", declares: "icon shortcuts" },
-  home: { phrase: "can be your home screen", choice: "Replaces the home screen", declares: "a home screen" },
-  wallpaper: { phrase: "have a live wallpaper", choice: "A live wallpaper", declares: "a live wallpaper" },
-  photo: { phrase: "accept a photo you share", choice: "Accepts photos", declares: "photo sharing" },
-  text: { phrase: "accept text you share", choice: "Accepts text", declares: "text sharing" },
-  video: { phrase: "accept a video you share", choice: "Accepts videos", declares: "video sharing" },
-  sound: { phrase: "accept a sound file you share", choice: "Accepts sound files", declares: "sound sharing" },
-  document: { phrase: "accept a PDF you share", choice: "Accepts PDFs", declares: "PDF sharing" },
-  keyboard: { phrase: "can be your keyboard", choice: "Its own keyboard", declares: "a keyboard" },
-  selection: { phrase: "act on text you select", choice: "Acts on text you select", declares: "an action for selected text" },
-  passwords: { phrase: "fill in your passwords", choice: "Fills in your passwords", declares: "an autofill service" },
-  tasker: { phrase: "work with Tasker", choice: "Works with Tasker", declares: "Tasker" },
-  tv: { phrase: "show up on a TV", choice: "TV", declares: "a TV app" },
-  car: { phrase: "show up in Android Auto", choice: "Android Auto", declares: "Android Auto" },
+  tile: { phrase: "put a switch in the quick settings", choice: "A switch", declares: "switch (tile)", about: "quick settings|tile|toggle" },
+  widget: { phrase: "put a widget on the home screen", choice: "A widget", declares: "widget", about: "widget" },
+  shortcuts: { phrase: "show shortcuts when you hold their icon", choice: "Shortcuts when you hold its icon", declares: "icon shortcuts", about: "shortcut" },
+  home: { phrase: "can be your home screen", choice: "Replaces the home screen", declares: "a home screen", about: "launcher|home screen" },
+  wallpaper: { phrase: "have a live wallpaper", choice: "A live wallpaper", declares: "a live wallpaper", about: "wallpaper" },
+  photo: { phrase: "accept a photo you share", choice: "Accepts photos", declares: "photo sharing", about: "photo|image|picture|galler|exif" },
+  text: { phrase: "accept text you share", choice: "Accepts text", declares: "text sharing", about: "text|note|translat|writ" },
+  video: { phrase: "accept a video you share", choice: "Accepts videos", declares: "video sharing", about: "video|movie" },
+  sound: { phrase: "accept a sound file you share", choice: "Accepts sound files", declares: "sound sharing", about: "audio|sound|music|podcast|voice" },
+  document: { phrase: "accept a PDF you share", choice: "Accepts PDFs", declares: "PDF sharing", about: "pdf|document|e-?book" },
+  keyboard: { phrase: "can be your keyboard", choice: "Its own keyboard", declares: "a keyboard", about: "keyboard|input method" },
+  selection: { phrase: "act on text you select", choice: "Acts on text you select", declares: "an action for selected text", about: "translat|dictionar|select" },
+  passwords: { phrase: "fill in your passwords", choice: "Fills in your passwords", declares: "an autofill service", about: "password|autofill" },
+  tasker: { phrase: "work with Tasker", choice: "Works with Tasker", declares: "Tasker", about: "tasker|automat" },
+  tv: { phrase: "show up on a TV", choice: "TV", declares: "a TV app", about: "tv(?![a-z])|television" },
+  car: { phrase: "show up in Android Auto", choice: "Android Auto", declares: "Android Auto", about: "android auto|cars?(?![a-z])" },
   "no-internet": { phrase: "never ask for the internet", choice: "No internet", declares: "no internet permission", row: "No internet permission", brief: "No internet" },
   "no-location": { phrase: "never ask for your location", choice: "No location", declares: "no location permission", row: "No location permission", brief: "No location" },
   "no-camera": { phrase: "never ask for the camera", choice: "No camera", declares: "no camera permission", row: "No camera permission", brief: "No camera" },
@@ -254,6 +256,19 @@ function rowWord(entry: Entry, id: AbilityId): RowWords | null {
   }
   if (Object.hasOwn(SHARED_TYPES, id) && read?.types?.[id as ShareAbility] === "*/*") return { text: "Accepts any file", brief: "Any file" };
   return null;
+}
+
+const ABOUT = new Map(ABILITIES.flatMap(({ id }) => (WORDS[id].about ? [[id, new RegExp(`(?<![a-z])(?:${WORDS[id].about})`)] as const] : [])));
+
+/** Whether some app can be made for one of the abilities, by the words it goes by. Leaving something alone is no such thing. */
+export function canBeAbout(ids: readonly AbilityId[]): boolean {
+  return ids.some((id) => ABOUT.has(id));
+}
+
+/** How many of the abilities an app is made for, by its name, its summary and its category: a gallery is for photos, an app for passwords that also reads a picture is not. */
+export function aboutCount(entry: Entry, ids: readonly AbilityId[]): number {
+  const text = `${entry.foldedName} ${fold(entry.app.summary?.value ?? "")} ${fold(entry.category?.name ?? "")}`;
+  return ids.filter((id) => ABOUT.get(id)?.test(text)).length;
 }
 
 /** "Accepts any file", "9 switches": what is particular to this app for each ability in force, once each. Whose word it is stands over the list, and the version and Android's words in the details. */

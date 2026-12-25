@@ -19,7 +19,7 @@
 import { PLACES, type PlaceId } from "../../../schema/abilities.ts";
 import { americanSpelling } from "../../../schema/join.ts";
 import { fold } from "../lib/format.ts";
-import { ABILITIES, PLACE_LABELS, abilityLabel, answerOf, choiceLabel, type AbilityId } from "./abilities.ts";
+import { aboutCount, ABILITIES, PLACE_LABELS, abilityLabel, answerOf, choiceLabel, type AbilityId } from "./abilities.ts";
 import { LICENSE_PREFIX, OWNER_PREFIX } from "./fact-tokens.ts";
 import { formerCategory } from "./former.ts";
 import { originName, type CategoryView, type Entry, type Model } from "./model.ts";
@@ -677,6 +677,8 @@ function comparatorFor(sort: SortId): Comparator {
 export interface RunOptions {
   /** The order `scope` arrives in, when it is a sort choice of its own (the saved list's "recently saved"). */
   natural?: SortId;
+  /** The sort, where the list has settled it. */
+  sort?: SortId;
 }
 
 /** The sort a query ends up with: the chosen one, else best match while there is text, else the list's own default. */
@@ -692,8 +694,14 @@ export function runQuery(vocabulary: Vocabulary, scope: readonly Entry[], query:
   const words = searchWords(query.text);
   const passes = predicate(vocabulary, query.filters);
   const filtered = scope.filter((entry) => passes(entry) && (words.length === 0 || matchesText(entry, words)));
-  const sort = effectiveSort(query, options);
+  const sort = options.sort ?? effectiveSort(query, options);
   if (sort === options.natural) return filtered;
+  if (sort === "match" && words.length === 0) {
+    const asked = query.filters.flatMap((key) => vocabulary.def(key)?.ability ?? []);
+    const about = new Map(filtered.map((entry) => [entry, aboutCount(entry, asked)]));
+    const starred = comparatorFor("stars");
+    return filtered.sort((a, b) => (about.get(b) ?? 0) - (about.get(a) ?? 0) || starred(a, b));
+  }
   if (sort === "match") {
     const scores = new Map(filtered.map((entry) => [entry, matchScore(entry, words)]));
     return filtered.sort((a, b) => (scores.get(a) ?? 0) - (scores.get(b) ?? 0) || a.nameRank - b.nameRank);
