@@ -52,7 +52,12 @@ const LICENSE_ID_RE = /^[A-Za-z0-9.+-]+$/;
  * nowhere else in code; the document states the same number and a test
  * holds the two together.
  */
+<<<<<<< HEAD
 export const APP_JAVASCRIPT_BUDGET_KB = 105;
+=======
+<<<<<<< HEAD
+export const APP_JAVASCRIPT_BUDGET_KB = 105;
+>>>>>>> feat/app-pages
 
 /** The same for the script the page names, which is all a first view waits for; the rest are the parts that follow it (`app/src/ui/later.ts`). */
 export const FIRST_VIEW_JAVASCRIPT_BUDGET_KB = 87;
@@ -65,6 +70,12 @@ export const HOST_FILE_BYTES = 25 * 1024 * 1024;
 
 /** What a release check says of a site whose pages were written without its address. */
 export const NO_ADDRESS = "entry pages: written without the site's address, so they have no canonical address, no preview picture and no sitemap; pass --site-url";
+=======
+export const APP_JAVASCRIPT_BUDGET_KB = 105;
+
+/** The same for the script the page names, which is all a first view waits for; the rest are the parts that follow it (`app/src/ui/later.ts`). */
+export const FIRST_VIEW_JAVASCRIPT_BUDGET_KB = 87;
+>>>>>>> feat/phone
 
 function readJson(path) {
   return JSON.parse(readFileSync(path, "utf8"));
