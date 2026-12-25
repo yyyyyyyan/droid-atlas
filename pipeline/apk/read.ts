@@ -76,6 +76,7 @@ export async function readPackage(address: string, options: ReadOptions = {}): P
       interfaces: facts.interfaces,
       surfaces: facts.surfaces,
       permissions: facts.permissions,
+      applicationEnabled: facts.applicationEnabled,
     };
     if (Buffer.byteLength(JSON.stringify(reading)) > MAX_READING_BYTES) {
       throw new PackageReadError("manifest", `reading over ${MAX_READING_BYTES} bytes as JSON`);

@@ -862,10 +862,12 @@ test("a GitHub release read in the earlier format is read again, and a file repl
 
 test("a stored reading of the current format needs its surfaces and permissions in shape; the earlier format needs neither", () => {
   const surfaces = { widgets: [], shortcuts: [], home: [], wallpapers: [], keyboards: [], autofill: [], textActions: [], television: [], car: false };
-  const current = { ...goodReading(2), format: 2, surfaces, permissions: [{ name: "android.permission.CAMERA", maxSdkVersion: 28 }] };
+  const current = { ...goodReading(2), format: 2, surfaces, permissions: [{ name: "android.permission.CAMERA", maxSdkVersion: 28 }], applicationEnabled: null };
   assert.deepEqual(checkReading(goodReading(2)), []);
   assert.deepEqual(checkReading(current), []);
-  assert.deepEqual(checkReading({ ...goodReading(2), format: 2 }), ["surfaces", "permissions"]);
+  assert.deepEqual(checkReading({ ...goodReading(2), format: 2 }), ["applicationEnabled", "surfaces", "permissions"]);
+  assert.deepEqual(checkReading({ ...current, applicationEnabled: false }), []);
+  assert.deepEqual(checkReading({ ...current, applicationEnabled: "no" }), ["applicationEnabled"]);
   assert.deepEqual(checkReading({ ...current, surfaces: { ...surfaces, car: "yes" } }), ["surfaces"]);
   assert.deepEqual(checkReading({ ...current, surfaces: { ...surfaces, home: [{ type: "activity" }] } }), ["surfaces"]);
   assert.deepEqual(checkReading({ ...current, permissions: [{ name: "two words", maxSdkVersion: null }] }), ["permissions"]);

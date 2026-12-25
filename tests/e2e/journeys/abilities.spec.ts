@@ -427,6 +427,90 @@ test("wherever a list is asked what an app should do, the question can be pinned
   }
 });
 
+test("a page whose address names a place outside it offers no pin, since none would reopen it", async ({ page }) => {
+  const found = regionsBySize().flatMap((region) => build.atlas.categories.flatMap((category) => ABILITY_TOKENS.map((token) => ({ region, category, token }))))
+    .find(({ region, category, token }) => category.region !== region.id && matchingApps(build, "", [token, `c:${category.id}`]).length > 0 && matchingApps(build, "", [token, `r:${region.id}`]).length > 0);
+  needs(found !== undefined, "ability held in two regions");
+  if (!found) return;
+  const { region, category, token } = found;
+  const pin = page.getByRole("main").getByRole("button", { name: "Pin", exact: true });
+  await launch(page, `#/region/${region.id}?f=${token}`);
+  await expect(pin).toBeVisible();
+  await launch(page, `#/region/${region.id}?f=${token},c:${category.id}`);
+  await expect(sentence(page)).toContainText("No apps");
+  await expect(pin).toHaveCount(0);
+});
+
+test("over a list the regions count what each would show, and a category's button has no number that could be taken for the answer", async ({ page }) => {
+  const token = ABILITY_TOKENS.find((one) => {
+    const regions = regionsBySize().filter(({ id }) => APPS.some((app) => app.regions.has(id)));
+    const held = regions.map(({ id }) => matchingApps(build, "", [one, `r:${id}`]).length);
+    return held.some((count) => count > 0) && held.some((count, at) => count !== (regions[at]?.size ?? 0));
+  });
+  needs(token !== undefined, "ability only some apps of a region have");
+  if (!token) return;
+  const count = (text: string, filters: string[]): string => matchingApps(build, text, filters).filter((app) => !isLink(app)).length.toLocaleString("en");
+  const word = matchingApps(build, "", [token])[0]?.name.split(/\s+/).at(-1) ?? "";
+  for (const [text, filters] of [["", [token]], ["", ["fdroid"]], [word, [token]]] as [string, string[]][]) {
+    await launch(page, `#/all?${text ? `q=${encodeURIComponent(text)}&` : ""}f=${filters.join(",")}`);
+    const regions = page.getByRole("group", { name: "Narrow to regions" });
+    await expect(regions.getByRole("button", { name: `All regions ${count(text, filters)}`, exact: true })).toBeVisible();
+    for (const region of build.atlas.regions.filter(({ id }) => APPS.some((app) => app.regions.has(id)))) {
+      const chip = regions.getByRole("button", { name: new RegExp(`^${region.name} [\\d,]+$`), includeHidden: true });
+      await expect(chip).toHaveText(`${region.name}${count(text, [...filters, `r:${region.id}`])}`);
+    }
+  }
+  const region = regionsBySize().find(({ id }) => categoriesIn(id).length > 1 && matchingApps(build, "", [token, `r:${id}`]).length > 0);
+  needs(region !== undefined, "region of several categories with the ability");
+  if (!region) return;
+  const [category] = categoriesIn(region.id);
+  for (const hash of [`#/region/${region.id}`, `#/cat/${category?.id}`]) {
+    const chips = page.getByRole("main").getByRole("navigation").getByRole("link");
+    await launch(page, hash);
+    await expect(chips.first()).toHaveText(/\d$/);
+    await launch(page, `${hash}?f=${token}`);
+    await expect(chips.first()).toBeVisible();
+    for (const text of await chips.allTextContents()) expect(text).not.toMatch(/\d$/);
+  }
+});
+
+test("the line over the list names the order in force: a search by its match, a chosen order by its name", async ({ page }) => {
+  const [token] = ABILITY_TOKENS.filter((one) => holding(one).length > 0);
+  needs(token !== undefined, "ability");
+  if (!token) return;
+  const word = holding(token)[0]?.name.split(/\s+/).at(-1) ?? "";
+  const line = page.getByRole("main").locator("p.sort-note");
+  await launch(page, `#/all?q=${encodeURIComponent(word)}&f=${token}`);
+  await expect(line).toHaveText("Best match first");
+  for (const [sort, words] of [["name", "By name"], ["stars", "By GitHub stars"], ["added", "Recently added first"]] as const) {
+    await launch(page, `#/all?f=${token}&sort=${sort}`);
+    await expect(line).toHaveText(words);
+  }
+});
+
+test("the example under the question claims no more than the permission, and fits at 320 and 390 px", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "phone", "phone layout");
+  for (const [width, most] of [[320, 2], [390, 1]] as const) {
+    await page.setViewportSize({ width, height: 700 });
+    await launch(page, "#/");
+    const example = page.getByRole("main").getByText("“Takes a photo, never asks for the internet”", { exact: true });
+    await expect(example).toBeVisible();
+    const lines = await example.evaluate((element) => {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      const widths = [...range.getClientRects()].map((line) => line.width);
+      return { count: widths.length, cut: element.scrollWidth > element.clientWidth, even: Math.min(...widths) > Math.max(...widths) / 2 };
+    });
+    expect(lines, `at ${width} px`).toEqual({ count: most, cut: false, even: true });
+  }
+});
+
+test("the filters say once whose word the choices rest on", async ({ page }) => {
+  await launch(page, "#/all");
+  const panel = await openFilters(page);
+  await expect(panel.getByText(/state these/)).toHaveText(["F-Droid, IzzyOnDroid and the apps’ packages state these, so apps without answers are left out."]);
+});
+
 test("a pinned question stands in Saved too, where kept things are looked for, and leads to its apps", async ({ page }) => {
   needs(holding("no-camera").length > 0, "app that never asks for the camera");
   await launch(page, "#/saved");
