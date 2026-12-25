@@ -20,7 +20,7 @@ export function PhoneLevel() {
   const { model } = useServices();
   const { query, apply } = useListQuery();
   const apps = useMemo(() => model.entries.filter((entry) => !entry.resource), [model]);
-  const head = <PlaceHead title={QUESTION}>{model.abilities && <p class="head-sub">Press a place, then choose what the app does there</p>}<LevelSwitch to="list" /></PlaceHead>;
+  const head = <PlaceHead title={QUESTION}>{model.abilities && <p class="head-sub">Press a place, then choose what it does there</p>}<LevelSwitch to="list" /></PlaceHead>;
   if (model.abilities && isShort.value) {
     return (
       <div class="view view-list place">

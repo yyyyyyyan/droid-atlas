@@ -207,7 +207,7 @@ Where a choice is about permissions, F-Droid and IzzyOnDroid can state it too:
 - Errors and empty states that say what to do next, in one sentence.
 - "How to use it" in About: at most six lines, each saying only what a person
   cannot learn by looking at the screen.
-- One line over the drawn phone, "Press a place, then choose what the app does
+- One line over the drawn phone, "Press a place, then choose what it does
   there". A drawing has no sign of its own that it is a control, so here rule 6
   gives way.
 - Notices a license requires (credit, license, changes made). They are not

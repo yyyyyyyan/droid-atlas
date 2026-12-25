@@ -35,6 +35,8 @@ const picture = (page: Page, name: PlaceName): Locator => main(page).getByRole("
 const open = (page: Page, name: PlaceName): Locator => main(page).getByRole("region", { name, exact: true });
 const choice = (panel: Locator, label: string): Locator => panel.getByRole("button", { name: new RegExp(`^${label} [\\d,]+$`) });
 const phrase = (page: Page, words: RegExp): Locator => main(page).getByRole("button", { name: words });
+/** Presses the closed permission dialog above its answer, which is a choice of its own. */
+const openPermissions = (page: Page): Promise<void> => place(page, "Permissions").click({ position: { x: 30, y: 12 } });
 const sideways = (page: Page): Promise<number> => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
 
 test.beforeEach(() => {
@@ -54,13 +56,13 @@ test("one door on Explore leads to the phone, and Back returns", async ({ page }
 
 test("the places are a list of buttons in reading order, each with the count of the catalog's files", async ({ page }) => {
   await launch(page, "#/phone");
-  const names = await main(page).getByRole("list", { name: /^Places/ }).getByRole("button").evaluateAll((buttons) => buttons.map((button) => button.getAttribute("aria-label")));
+  const names = await main(page).getByRole("list", { name: /^Places/ }).getByRole("button", { name: / apps?$/ }).evaluateAll((buttons) => buttons.map((button) => button.getAttribute("aria-label")));
   expect(names).toEqual(Object.entries(PLACES).map(([name, tokens]) => `${name}, ${apps(inAny(Object.keys(tokens)))}`));
 });
 
 test("the drawing says in words that its places are pressed, and how many apps each holds", async ({ page }) => {
   await launch(page, "#/phone");
-  await expect(main(page).getByText("Press a place, then choose what the app does there", { exact: true })).toBeInViewport({ ratio: 1 });
+  await expect(main(page).getByText("Press a place, then choose what it does there", { exact: true })).toBeInViewport({ ratio: 1 });
   for (const [name, tokens] of Object.entries(PLACES)) {
     if (name === "On a TV or in a car") {
       for (const one of ["tv", "car"]) if (holding(one).length > 0) await expect(picture(page, name).locator(`.ph-${one}`).getByText(holding(one).length.toLocaleString("en"), { exact: true })).toBeVisible();
@@ -74,7 +76,7 @@ test("the drawing says in words that its places are pressed, and how many apps e
 test("every choice in every place has the count of the catalog's files", async ({ page }) => {
   await launch(page, "#/phone");
   for (const [name, tokens] of Object.entries(PLACES) as [PlaceName, Record<string, string>][]) {
-    await place(page, name).click();
+    await place(page, name).click({ position: { x: 20, y: 12 } });
     for (const [token, label] of Object.entries(tokens)) {
       await expect(choice(open(page, name), label), token).toHaveAccessibleName(`${label} ${holding(token).length.toLocaleString("en")}`);
     }
@@ -105,7 +107,7 @@ test("press a place and choose: the count, the list and the drawing follow, and 
   expect(plain).not.toContain(photoSign);
   expect(await signs(), "the closed sheet shows what is shared").toContain(photoSign);
 
-  await place(page, "Permissions").click();
+  await openPermissions(page);
   await choice(open(page, "Permissions"), "Don’t allow camera").click();
   await expect(countStatus(page)).toHaveText(apps(holding("photo", "no-camera").length));
   expect(hashOf(page)).toBe("#/phone?f=photo,no-camera");
@@ -212,18 +214,31 @@ test("a place nothing matches says so in words; it can be pressed only while it 
   await expect(countStatus(page)).toHaveText(apps(holding("wallpaper").length));
 });
 
-test("every place says its name in the drawing, and the permission dialog what was chosen in it", async ({ page }) => {
+test("every place says its name in the drawing, and the permission dialog its one answer", async ({ page }) => {
   await launch(page, "#/phone");
-  const said: [PlaceName, string[]][] = [["In the quick settings", ["Quick settings"]], ["Automation", ["Automation"]], ["On the home screen", ["Home screen"]], ["When you share", ["Share"]], ["When you type", ["Keyboard"]], ["Permissions", ["Permissions", "No internet", "No camera"]], ["On a TV or in a car", ["TV", "Car"]]];
+  const said: [PlaceName, string[]][] = [["In the quick settings", ["Quick settings"]], ["Automation", ["Automation"]], ["On the home screen", ["Home screen"]], ["When you share", ["Share"]], ["When you type", ["Keyboard"]], ["Permissions", ["Permissions", "No internet"]], ["On a TV or in a car", ["TV", "Car"]]];
   for (const [name, words] of said) {
     if ((await place(page, name).isDisabled()) && name !== "On a TV or in a car") continue;
     for (const word of words) await expect(picture(page, name).getByText(word, { exact: true }), name).toBeVisible();
   }
-  for (const [f, answers] of [["no-contacts", ["No contacts", "No internet"]], ["no-camera,no-location", ["No location", "No camera"]], ["no-camera,no-location,no-contacts", ["No location", "2 more"]]] as const) {
-    if (holding(...f.split(",")).length === 0) continue;
-    await launch(page, `#/phone?f=${f}`);
-    for (const words of answers) await expect(picture(page, "Permissions").getByText(words, { exact: true })).toBeVisible();
-  }
+});
+
+test("no internet is chosen and taken back on the closed phone, in one press each, and the rest of the dialog still opens the place", async ({ page }) => {
+  test.skip(holding("no-internet").length === 0, "no app never asks for the internet");
+  await launch(page, "#/phone");
+  const answer = choice(main(page).getByRole("list", { name: "Places on a phone" }), "No internet");
+  await expect(answer).toHaveAttribute("aria-pressed", "false");
+  await answer.click();
+  await expect.poll(() => hashOf(page)).toBe("#/phone?f=no-internet");
+  await expect(answer).toHaveAttribute("aria-pressed", "true");
+  await expect(answer, "the press leaves the focus where it was").toBeFocused();
+  await expect(open(page, "Permissions"), "nothing opened").toHaveCount(0);
+  await expect(countStatus(page)).toHaveText(apps(holding("no-internet").length));
+  await answer.click();
+  await expect.poll(() => hashOf(page)).toBe("#/phone");
+  const box = await place(page, "Permissions").boundingBox();
+  await page.mouse.click((box?.x ?? 0) + (box?.width ?? 0) / 2, (box?.y ?? 0) + 14);
+  await expect(open(page, "Permissions")).toBeVisible();
 });
 
 /** The pictures in the closed places, as the address of each app's icon. */
@@ -262,7 +277,7 @@ test("on a phone, a choice brings a button above the bottom bar that leads to th
   const show = main(page).getByRole("button", { name: /^Show [\d,]+ apps?$/ });
   await expect(place(page, "Permissions")).toBeVisible();
   await expect(show, "nothing chosen, nothing to show").toHaveCount(0);
-  await place(page, "Permissions").click();
+  await openPermissions(page);
   await choice(open(page, "Permissions"), "Don’t allow camera").click();
   const count = holding("no-camera").length;
   await expect(show, "while the place is open").toHaveText(`Show ${apps(count)}`);
@@ -301,7 +316,7 @@ test("with one app in the list, the way to it still goes once the sentence is at
 
 test("the choices that have no button in Android's dialog are worded as in the list", async ({ page }) => {
   await launch(page, "#/phone");
-  await place(page, "Permissions").click();
+  await openPermissions(page);
   for (const words of ["No internet", "No permissions but its own"]) await expect(open(page, "Permissions").getByText(words, { exact: true })).toBeVisible();
 });
 
@@ -378,7 +393,7 @@ test("the whole phone and the question fit the first view, every target is 44 px
     }
     expect(await sideways(page), `${width} px`).toBeLessThanOrEqual(0);
     for (const name of Object.keys(PLACES) as PlaceName[]) {
-      await place(page, name).click();
+      await place(page, name).click({ position: { x: 20, y: 12 } });
       for (const control of await open(page, name).getByRole("button").all()) {
         const box = await control.boundingBox();
         expect(Math.round(Math.min(box?.width ?? 0, box?.height ?? 0)), `${await control.getAttribute("aria-label")} at ${width}`).toBeGreaterThanOrEqual(44);
@@ -439,11 +454,11 @@ test("in a browser without close watchers, Back and the controls outside a place
   await page.addInitScript(() => { delete (window as { CloseWatcher?: unknown }).CloseWatcher; });
   await launch(page, "#/");
   await main(page).getByRole("link", { name: /^What should the app do\?/ }).click();
-  await place(page, "Permissions").click();
+  await openPermissions(page);
   await page.evaluate(() => history.back());
   await expect(open(page, "Permissions")).toHaveCount(0);
   expect(hashOf(page)).toBe("#/phone");
-  await place(page, "Permissions").click();
+  await openPermissions(page);
   await main(page).getByRole("button", { name: /^Filters/ }).click();
   await expect(page.getByRole("dialog", { name: "Filters" })).toBeVisible();
   await page.waitForTimeout(200);
@@ -451,7 +466,7 @@ test("in a browser without close watchers, Back and the controls outside a place
   await expect(page.getByRole("dialog", { name: "Filters" })).toBeHidden();
   await expect(open(page, "Permissions")).toHaveCount(0);
   expect(hashOf(page)).toBe("#/phone");
-  await place(page, "Permissions").click();
+  await openPermissions(page);
   await main(page).getByRole("button", { name: "Back", exact: true }).click();
   await expect.poll(() => hashOf(page)).toBe("#/");
   await page.waitForTimeout(200);
@@ -463,7 +478,7 @@ test("with an app's details on show, Escape closes the place opened last, then t
   await launch(page, "#/phone");
   await appRows(page).first().click();
   await expect(sheet(page)).toBeVisible();
-  await place(page, "Permissions").click();
+  await openPermissions(page);
   await page.keyboard.press("Escape");
   await expect(open(page, "Permissions")).toHaveCount(0);
   await expect(sheet(page)).toBeVisible();
@@ -552,7 +567,7 @@ for (const scheme of ["dark", "light"] as const) {
           await expect(place(page, name), "a disabled place says what it is").toHaveAccessibleName(`${name}, 0 apps`);
           continue;
         }
-        await place(page, name).click();
+        await place(page, name).click({ position: { x: 20, y: 12 } });
         await check(`${hash}, ${name}`);
         checked.add(name);
         await page.keyboard.press("Escape");
