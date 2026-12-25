@@ -729,8 +729,8 @@ against `no-permissions`; the row then says they are the app's own.
 
 #### The drawn phone
 
-`#/phone` asks the question of `#/all` in another form: a phone drawn with
-Android's own surfaces, whose places are pressed. Everything under it is that
+`#/phone` asks the question of `#/all` in another form: a drawn phone whose
+places are pressed. Everything under it is that
 list: the tokens in `f`, `runQuery` and `countOptions`, the sentence, the note
 on apps with no answer, the rows, the details. `catalog/phone.ts` only sorts
 the result into places. The two forms replace each other in history, as
@@ -739,17 +739,23 @@ question once, and leads to the phone.
 The list's filter panel stays the way to a precise choice.
 
 - **A place** is a button named by place and count, and the drawing in it is
-  hidden from assistive technology. The drawing says the place's name once, in
-  small type, with how many apps it holds and a small arrow that says it opens.
-  The permission dialog has one choice as its answer, no internet, which is a
-  button of its own and is chosen there, without opening the place. The
-  drawing shows apps of the current list that
-  declare something there: those with an icon first, then by stars, then by
-  name. An app stands in one closed place while the others have more to show,
-  and the place with the fewest chooses first (`shownOnce`); an open place
-  keeps the order. A check mark and a picture say what was chosen in it. With
-  no app it says "No apps", in flat color, and is disabled unless it holds a
-  choice.
+  hidden from assistive technology. The drawing is one surface: a sign, the
+  place's name, how many apps it holds, two of them, and an arrow. All of the
+  surface is pressed, and it is the one tone of the closed phone. Nothing is
+  drawn that looks like a control and is none, such as a clock, a slider or
+  keys. Where the phone is at least 540 px high a place also has the outline it
+  has on a phone: the shade from the top edge, a notification, a dialog, a sheet
+  with its handle, the keyboard along the bottom edge.
+- **No internet** is a box to check in the closed permission dialog, a button of
+  its own that makes the choice without opening the place. The strip above it
+  that opens the place is 44 px high at least.
+- **The apps in a place** are apps of the current list that declare something
+  there: those with an icon first, then by stars, then by name. They are never
+  cut: where the name leaves room for one, one stands there. An app stands in
+  one closed place while the others have more to show, and the place with the
+  fewest chooses first (`shownOnce`); an open place keeps the order. A check
+  mark and a picture say what was chosen in it. With no app a place says "No
+  apps", has no surface, and is disabled unless it holds a choice.
 - **More than fit.** The last cell of an open place says "All 207 apps" and
   leads to the list, where the list holds just those apps: a choice of the
   place is in force, or the place has one choice, which the press makes (on the television and in
@@ -769,7 +775,7 @@ The list's filter panel stays the way to a precise choice.
   without `CloseWatcher` it also closes when an app's details open.
 - **Not on the screen.** A television and a car's screen stand beside the
   phone, whole at every width, with one app each on a phone. In a wide layout
-  taller than broad they stand under it. A rule stands for automation: a time, an arrow and the apps.
+  taller than broad they stand under it.
 - **Room.** In the wide layout the drawing is as large as leaves the list
   beside it 400 px. Where the phone is small, on a phone and in a low window, a
   place opens over all the room the drawing has. It shows whole rows of apps,
@@ -783,9 +789,8 @@ The list's filter panel stays the way to a precise choice.
   to all apps.
 
 The proportions come from `platform/frameworks/base`, read on 2026-12-24 in
-the mirror `aosp-mirror/platform_frameworks_base`. A closed place is laid out
-in dp of a screen 412 wide (`--dp` in `styles/phone.css`). No drawing or icon
-was copied.
+the mirror `aosp-mirror/platform_frameworks_base`. An open place follows them;
+a closed one keeps the outline alone. No drawing or icon was copied.
 
 | Drawn | From |
 |---|---|
