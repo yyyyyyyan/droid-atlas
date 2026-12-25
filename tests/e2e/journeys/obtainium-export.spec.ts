@@ -4,10 +4,12 @@ import { readFile } from "node:fs/promises";
 import type { Locator, Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "../lib/fixtures.ts";
-import type { App } from "../lib/catalog.ts";
+import type { App, AtlasApp } from "../lib/catalog.ts";
+import { serveChanged } from "../lib/inject.ts";
+import { NO_FACTS, SOURCE_EXAMPLES } from "../lib/source-examples.ts";
 import { build, requireShape } from "../lib/pick.ts";
 import { obtainiumId, obtainiumLink, obtainiumSource } from "../lib/links-oracle.ts";
-import { ANDROID_CHROME_UA, countStatus, FIREFOX_ANDROID_UA, launch, seedStorage, sheet } from "../lib/app.ts";
+import { ANDROID_CHROME_UA, countStatus, FIREFOX_ANDROID_UA, launch, resultList, seedStorage, sheet } from "../lib/app.ts";
 
 const KEY = "droid-atlas:v1:saved";
 const goes = build.apps.filter((app) => typeof obtainiumId(app) === "object");
@@ -100,6 +102,66 @@ test("every app of the catalog saved at once: each goes or is named with its rea
     expect((await target.boundingBox())?.height).toBeGreaterThanOrEqual(44);
   }
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), "nothing runs past the edge").toBe(true);
+});
+
+test("the line on what to do in Obtainium goes with the file it was about, and Undo does not bring it back", async ({ page }) => {
+  requireShape(Boolean(fromGithub && fromStore && noSource), "app with releases and an id, app from a store, app with no source");
+  if (!fromGithub || !fromStore || !noSource) return;
+  await seedStorage(page, saved([fromGithub, fromStore, noSource]));
+  await launch(page, "#/saved");
+  await page.getByRole("button", { name: "Export to Obtainium" }).click();
+  const panel = page.getByRole("region", { name: "Export to Obtainium" });
+  const next = panel.getByText("In Obtainium, open Settings");
+  const remove = (app: App): Promise<void> => resultList(page).getByRole("button", { name: `Remove ${app.name} from saved` }).click();
+  await downloaded(page, () => panel.getByRole("button", { name: "Download file" }).click());
+  await expect(next).toBeVisible();
+  await remove(noSource);
+  await expect(panel).toContainText("2 of 2 saved");
+  await expect(next, "the same file would be written").toBeVisible();
+  await remove(fromStore);
+  await expect(panel).toContainText("1 of 1 saved");
+  await expect(next).toHaveCount(0);
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(panel).toContainText("2 of 2 saved");
+  await expect(next).toHaveCount(0);
+  await downloaded(page, () => panel.getByRole("button", { name: "Download file" }).click());
+  await expect(next).toBeVisible();
+});
+
+const exampleHosts = build.apps.filter((app) => app.listings.some((listing) => listing.kind === "app")).slice(0, SOURCE_EXAMPLES.length);
+
+test("the oracle these journeys go by gives the answers worked out by hand", () => {
+  requireShape(exampleHosts.length === SOURCE_EXAMPLES.length, `${SOURCE_EXAMPLES.length} apps`);
+  SOURCE_EXAMPLES.forEach(({ what, repo, packages, channels, github, link, id }, at) => {
+    const host = exampleHosts[at];
+    if (!host) return;
+    const app: App = { ...host, atlas: { ...host.atlas, repo, packages, channels }, github: { ...NO_FACTS, ...github } };
+    expect([obtainiumSource(app), obtainiumId(app)], what).toEqual([link, id === null ? "id" : { id }]);
+  });
+});
+
+test.describe("on Android", () => {
+  test.use({ userAgent: ANDROID_CHROME_UA });
+  test("the file and Add to Obtainium give the answers worked out by hand", async ({ page }) => {
+    requireShape(exampleHosts.length === SOURCE_EXAMPLES.length, `${SOURCE_EXAMPLES.length} apps`);
+    const examples = SOURCE_EXAMPLES.flatMap((example, at) => (exampleHosts[at] ? [{ ...example, host: exampleHosts[at] }] : []));
+    await serveChanged(page, build, [
+      { role: "atlas", change: (part) => { for (const app of part.apps as AtlasApp[]) Object.assign(app, examples.filter(({ host }) => host.id === app.id).map(({ repo, packages, channels }) => ({ repo, packages, channels }))[0]); } },
+      { role: "github", change: (part) => { for (const { host, github } of examples) (part.apps as Record<string, object>)[host.id] = { facts: { ...NO_FACTS, ...github }, description: null, license: null, downloads: null }; } },
+    ]);
+    await seedStorage(page, saved(examples.map(({ host }) => host)));
+    await launch(page, "#/saved");
+    await page.getByRole("button", { name: "Export to Obtainium" }).click();
+    const panel = page.getByRole("region", { name: "Export to Obtainium" });
+    const { file } = await downloaded(page, () => panel.getByRole("button", { name: "Download file" }).click());
+    expect(file.apps.map(({ id, url }) => ({ id, url }))).toEqual(examples.flatMap(({ id, link }) => (id === null ? [] : [{ id, url: link }])));
+    const left = examples.filter(({ id }) => id === null).map(({ host }) => host.name);
+    await expect(panel.getByRole("list", { name: `Package id uncertain · ${left.length}` }).getByRole("link")).toHaveText(left);
+    for (const { host, link, what } of examples) {
+      await page.goto(`/#/saved?app=${encodeURIComponent(host.id)}`);
+      await expect(sheet(page, host.name).getByRole("listitem").getByRole("link", { name: /^Add to Obtainium/ }), what).toHaveAttribute("href", obtainiumLink(link));
+    }
+  });
 });
 
 test("with nothing saved there is no export", async ({ page }) => {

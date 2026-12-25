@@ -1,8 +1,8 @@
 /**
  * Saved apps handed to Obtainium as a file: how many go, which stay behind
- * and why, and what to press in Obtainium next. An app
- * that stays behind leads to its sheet, where one with a source has "Add to
- * Obtainium" on Android. Those no catalog has any more are only counted: the
+ * and why, and what to press in Obtainium next, until the file that was
+ * written is no longer the one on offer. An app that stays behind leads to its
+ * sheet, where one with a source has "Add to Obtainium" on Android. Those no catalog has any more are only counted: the
  * page names them just below.
  */
 
@@ -31,11 +31,13 @@ const intoView = (element: Element | null): void => element?.scrollIntoView({ bl
 /** @param nouns what the page calls the saved entries: apps, links or entries */
 export function ObtainiumExport({ nouns }: { nouns: { noun: string; nounPlural: string } }) {
   const { saved, platform } = useServices();
-  const [asked, setAsked] = useState(false);
+  const [written, setWritten] = useState<string | null>(null);
   const { count, text, left } = obtainiumExport(saved.view.value);
+  /* Forgotten for good: an Undo that brings the same list back must not bring the line, and the page to it. */
+  if (written !== null && written !== text) setWritten(null);
   const download = (): void => {
     downloadText(exportFileName(`${PRODUCT_SLUG}-obtainium`, Date.now()), text);
-    setAsked(true);
+    setWritten(text);
     announce(NEXT);
   };
   return (
@@ -47,7 +49,7 @@ export function ObtainiumExport({ nouns }: { nouns: { noun: string; nounPlural: 
           <button type="button" class="btn btn-strong" aria-describedby="handover-warning" onClick={download}><Icon name="store" size={18} />Download file</button>
         </>
       )}
-      {asked && <p ref={intoView} class="settings-result">{NEXT}</p>}
+      {written === text && <p ref={intoView} class="settings-result">{NEXT}</p>}
       {left.length > 0 && <h2 class="overline">Left out · {left.length.toLocaleString("en")}</h2>}
       {WHY.map(([why, title]) => {
         const items = left.filter((item) => item.why === why);
