@@ -65,6 +65,12 @@ test("Tasker lists a plug-in by its edit screen, so one without is no", () => {
   assert.deepEqual(proofOf(reading({ interfaces: plugin("action-edit", "action-fire", "condition-query") })).tasker, ["action-edit"]);
 });
 
+test("only an activity can be Tasker's edit screen", () => {
+  const of = (type: DeclaredComponent["type"]) => ({ taskerPlugin: [{ role: "action-edit" as const, component: part({ type }) }] });
+  assert.deepEqual((["activity", "activity-alias", "receiver", "service"] as const).map((type) => answer("tasker", of(type))), ["yes", "yes", "no", "no"]);
+  assert.equal(proofOf(reading({ interfaces: of("receiver") })).tasker, undefined);
+});
+
 test("one enabled component is enough beside a disabled one", () => {
   assert.equal(answer("tile", { tiles: [tile({ enabled: false }), tile()] }), "yes");
 });

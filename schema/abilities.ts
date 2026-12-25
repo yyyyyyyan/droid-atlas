@@ -143,7 +143,7 @@ function shared(reading: PackageReading, asked: string): Answer {
   return either(offered(reading).map((target) => takes(target, asked)));
 }
 
-/** The screens Tasker lists a plug-in by. One that only runs a setting cannot be chosen. */
+/** The screens Tasker lists a plug-in by. One that only runs a setting cannot be chosen, and only an activity is a screen. */
 function taskerScreens(reading: PackageReading): PackageReading["interfaces"]["taskerPlugin"] {
   return reading.interfaces.taskerPlugin.filter(({ role }) => role.endsWith("-edit"));
 }

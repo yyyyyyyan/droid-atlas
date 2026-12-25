@@ -368,7 +368,8 @@ shows, and how yes, no or unknown follows from a package reading.
   wallpaper, a keyboard or an autofill service that does not require its
   `BIND_…` permission, so such a service is no answer to the ability.
 - **A Tasker plug-in** counts by its edit screen, which is what Tasker lists it
-  by. A component that only runs a setting cannot be chosen.
+  by. A component that only runs a setting cannot be chosen, and a receiver or
+  a service is no screen, whatever action it names.
 - **A share target** counts when Android would offer it for one shared item:
   its filter names `SEND`, has the `DEFAULT` category, and names no scheme,
   since shared content has no address to match. A reading of format 1 does not
