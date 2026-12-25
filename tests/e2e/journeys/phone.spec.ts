@@ -177,6 +177,17 @@ test("on a wide screen, a press on the television or the car opens it at once wh
   await expect(open(page, "On the home screen")).toHaveCount(0);
 });
 
+test("a place listens for Escape from its first frame, on a slow processor too", async ({ page }) => {
+  await launch(page, "#/phone");
+  const client = await page.context().newCDPSession(page);
+  await client.send("Emulation.setCPUThrottlingRate", { rate: 6 });
+  await place(page, "When you share").focus();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Escape");
+  await expect(place(page, "When you share")).toBeFocused();
+  await expect(open(page, "When you share")).toHaveCount(0);
+});
+
 test("an app in a place opens its details, and closing them leaves the place open", async ({ page }) => {
   await launch(page, "#/phone?f=photo");
   await place(page, "When you share").click();

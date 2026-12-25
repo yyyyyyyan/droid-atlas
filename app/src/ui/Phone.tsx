@@ -19,7 +19,7 @@
  */
 
 import { Fragment, type ComponentChildren } from "preact";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { PLACE_LABELS, type AbilityId } from "../catalog/abilities.ts";
 import { toggleFilter, type Query } from "../catalog/filters.ts";
 import type { Entry } from "../catalog/model.ts";
@@ -333,7 +333,8 @@ function useClosing(close: () => void): void {
   const { router } = useServices();
   const latest = useRef(close);
   latest.current = close;
-  useEffect(() => {
+  /* Before the place is painted: a key pressed at the sight of it finds it listening. */
+  useLayoutEffect(() => {
     const shut = (): void => latest.current();
     const Watcher = (globalThis as { CloseWatcher?: new () => CloseWatcherLike }).CloseWatcher;
     const watcher = Watcher ? new Watcher() : null;
