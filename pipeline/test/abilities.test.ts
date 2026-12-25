@@ -5,6 +5,9 @@ import type { CurrentReading, DeclaredComponent, PackageInterfaces, PackageSurfa
 import { earlierReading, reading } from "./readings.ts";
 
 const part = (more: Partial<DeclaredComponent> = {}): DeclaredComponent => ({ type: "activity", name: "org.example.C", exported: true, enabled: null, permission: null, ...more });
+/** The permission each service of the system's must require. */
+const BINDS: Partial<Record<string, string>> = { tile: "BIND_QUICK_SETTINGS_TILE", wallpaper: "BIND_WALLPAPER", keyboard: "BIND_INPUT_METHOD", passwords: "BIND_AUTOFILL_SERVICE" };
+const tile = (more: Partial<DeclaredComponent> = {}): DeclaredComponent => part({ permission: `android.permission.${BINDS["tile"]}`, ...more });
 const REF = { unread: "resource-reference", ref: "0x7f050001" } as const;
 
 function answer(id: Exclude<AbilityId, `no-${string}`>, interfaces: Partial<PackageInterfaces>, surfaces: Partial<PackageSurfaces> = {}): Answer {
@@ -35,7 +38,8 @@ const EMPTY = reading();
 
 for (const [id, { started, make }] of Object.entries(CARRIERS)) {
   test(`${id}: declared is yes, absent no, disabled or unread unknown; started ${started}`, () => {
-    const of = (component: DeclaredComponent): Answer => surfaceAnswers({ ...EMPTY, ...make(component) })[id as "tile"];
+    const bind = BINDS[id] === undefined ? {} : { permission: `android.permission.${BINDS[id]}` };
+    const of = (component: DeclaredComponent): Answer => surfaceAnswers({ ...EMPTY, ...make({ ...bind, ...component, permission: component.permission ?? bind.permission ?? null }) })[id as "tile"];
     assert.equal(surfaceAnswers(EMPTY)[id as "tile"], "no");
     assert.equal(of(part()), "yes");
     assert.equal(of(part({ exported: null, enabled: true })), "yes");
@@ -47,8 +51,22 @@ for (const [id, { started, make }] of Object.entries(CARRIERS)) {
   });
 }
 
+test("a service of the system's counts only when it requires the permission that binds it", () => {
+  for (const [id, permission] of Object.entries(BINDS)) {
+    const of = (required: DeclaredComponent["permission"]): Answer => surfaceAnswers({ ...EMPTY, ...CARRIERS[id]?.make(part({ permission: required })) })[id as "tile"];
+    assert.deepEqual([of(null), of("org.example.OTHER"), of(REF), of(`android.permission.${permission}`)], ["no", "no", "unknown", "yes"], id);
+  }
+  assert.equal(proofOf(reading({ interfaces: { tiles: [part(), tile()] } })).tiles, 1);
+});
+
+test("Tasker lists a plug-in by its edit screen, so one without is no", () => {
+  const plugin = (...roles: ("action-edit" | "action-fire" | "condition-query")[]) => ({ taskerPlugin: roles.map((role) => ({ role, component: part() })) });
+  assert.equal(answer("tasker", plugin("action-fire", "condition-query")), "no");
+  assert.deepEqual(proofOf(reading({ interfaces: plugin("action-edit", "action-fire", "condition-query") })).tasker, ["action-edit"]);
+});
+
 test("one enabled component is enough beside a disabled one", () => {
-  assert.equal(answer("tile", { tiles: [part({ enabled: false }), part()] }), "yes");
+  assert.equal(answer("tile", { tiles: [tile({ enabled: false }), tile()] }), "yes");
 });
 
 test("car follows from the application's own entry", () => {
@@ -60,7 +78,7 @@ test("a content type matches with a wildcard on either side and nowhere else", (
   for (const [declared, asked] of [["image/*", "image/*"], ["image/png", "image/*"], ["*/*", "application/pdf"], ["application/*", "application/pdf"], ["text/plain", "text/plain"], ["*/*", "image/*"]] as const) {
     assert.equal(typesMeet(declared, asked), true, `${declared} takes ${asked}`);
   }
-  for (const [declared, asked] of [["text/markdown", "text/plain"], ["image/png", "video/*"], ["application/json", "application/pdf"], ["*", "image/*"], ["image", "image/*"], ["*/pdf", "application/pdf"], ["Text/plain", "text/plain"]] as const) {
+  for (const [declared, asked] of [["text/markdown", "text/plain"], ["image/png", "video/*"], ["application/json", "application/pdf"], ["*", "image/*"], ["image", "image/*"], ["*/pdf", "application/pdf"], ["image/svg+xml", "image/*"], ["image/vnd.djvu", "image/*"], ["Text/plain", "text/plain"]] as const) {
     assert.equal(typesMeet(declared, asked), false, `${declared} does not take ${asked}`);
   }
 });
@@ -100,7 +118,7 @@ test("the earlier format cannot say yes to sharing: a target that may count is u
 
 test("nothing read is unknown, and the earlier format answers only what it holds", () => {
   assert.ok(Object.values(surfaceAnswers(null)).every((one) => one === "unknown"));
-  const answers = surfaceAnswers(earlierReading({ interfaces: { tiles: [part()] } }));
+  const answers = surfaceAnswers(earlierReading({ interfaces: { tiles: [tile()] } }));
   const known = Object.entries(answers).filter(([, one]) => one !== "unknown").map(([id]) => id);
   assert.deepEqual(known, ["tile", "photo", "text", "video", "sound", "document", "tasker"]);
   assert.equal(answers.tile, "yes");
@@ -167,13 +185,13 @@ test("the proof counts what answers yes and names the narrowest type", () => {
   assert.deepEqual(
     proofOf(reading({
       interfaces: {
-        tiles: [part(), part(), part({ enabled: false })],
-        taskerPlugin: [{ role: "condition-query", component: part() }, { role: "action-fire", component: part() }, { role: "action-fire", component: part() }, { role: "event-edit", component: part({ exported: false }) }],
+        tiles: [tile(), tile(), tile({ enabled: false })],
+        taskerPlugin: [{ role: "condition-edit", component: part() }, { role: "action-edit", component: part() }, { role: "action-edit", component: part() }, { role: "event-edit", component: part({ exported: false }) }],
         shareTargets: [share(["*/*"]), share(["image/*", "text/plain"]), share(["image/png"], { exported: false })],
       },
       surfaces: { widgets: [part({ enabled: false })] },
     })),
-    { tiles: 2, tasker: ["action-fire", "condition-query"], types: { photo: "image/*", text: "text/plain", video: "*/*", sound: "*/*", document: "*/*" } },
+    { tiles: 2, tasker: ["action-edit", "condition-edit"], types: { photo: "image/*", text: "text/plain", video: "*/*", sound: "*/*", document: "*/*" } },
   );
   assert.deepEqual(proofOf(reading()), {});
 });

@@ -364,6 +364,11 @@ shows, and how yes, no or unknown follows from a package reading.
 - **What another app starts** (a share target, a text action, a Tasker
   plug-in) does not count when it is declared `exported="false"`. The system
   starts the rest itself.
+- **What only the system may bind.** Android passes over a tile, a live
+  wallpaper, a keyboard or an autofill service that does not require its
+  `BIND_…` permission, so such a service is no answer to the ability.
+- **A Tasker plug-in** counts by its edit screen, which is what Tasker lists it
+  by. A component that only runs a setting cannot be chosen.
 - **A share target** counts when Android would offer it for one shared item:
   its filter names `SEND`, has the `DEFAULT` category, and names no scheme,
   since shared content has no address to match. A reading of format 1 does not
@@ -371,7 +376,8 @@ shows, and how yes, no or unknown follows from a package reading.
   unknown, and none for the type is no. An action for selected text has to take
   `text/plain`.
 - **Content types** match with a wildcard on either side, as Android matches
-  them: `image/png` and `*/*` both take a photo.
+  them: `image/png` and `*/*` both take a photo. An image type no photo comes in,
+  such as `image/svg+xml`, does not.
 - **Permissions.** A permission asked for on any Android version is asked for,
   whatever `maxSdkVersion` it is declared with. The app's own
   permissions, named under its package id, never count, and the app says so:

@@ -12,6 +12,9 @@
  *   it while it runs. So is one whose flag was not read.
  * - What another app has to start (a share target, a text action, a Tasker
  *   plug-in) counts only when it is not declared `exported="false"`.
+ * - A tile, a live wallpaper, a keyboard and an autofill service count only
+ *   when they require the permission that lets the system alone bind them;
+ *   Android passes over any other.
  * - "Never asks for" is yes only when every list of permissions there is, the
  *   package's own and each index's, says so. A permission asked for on any
  *   Android version is asked for.
@@ -86,21 +89,36 @@ function present(component: DeclaredComponent): Answer {
   return component.enabled === null || component.enabled === true ? "yes" : "unknown";
 }
 
+/** A service the system offers only when it requires one of these permissions. */
+function bound(...permissions: readonly string[]): (component: DeclaredComponent) => Answer {
+  return (component) => {
+    if (component.permission === null) return "no";
+    if (typeof component.permission !== "string") return "unknown";
+    return permissions.includes(component.permission) ? present(component) : "no";
+  };
+}
+const tile = bound("android.permission.BIND_QUICK_SETTINGS_TILE");
+
 /** A component another app has to be able to start. */
 function reachable(component: DeclaredComponent): Answer {
   if (component.exported === false) return "no";
   return component.exported === null || component.exported === true ? present(component) : "unknown";
 }
 
+/** The image types a photo comes in. An app for drawings, icons or scanned books names others, and takes no photo. */
+const PHOTO_TYPES = ["*", "jpeg", "jpg", "png", "webp", "heic", "heif", "avif"];
+
 /**
  * Whether a declared content type and the one asked about have content in
- * common. A wildcard is a whole subtype, or both halves, as Android reads it.
+ * common. A wildcard is a whole subtype, or both halves, as Android reads it;
+ * asking for `image/*` asks for photos.
  */
 export function typesMeet(declared: string, asked: string): boolean {
   const [type = "", subtype] = declared.split("/");
   const [wantedType, wantedSubtype] = asked.split("/");
   if (!subtype) return false;
   if (type === "*") return subtype === "*";
+  if (asked === SHARED_TYPES.photo) return type === "image" && PHOTO_TYPES.includes(subtype);
   return type === wantedType && (subtype === "*" || wantedSubtype === "*" || subtype === wantedSubtype);
 }
 
@@ -125,22 +143,27 @@ function shared(reading: PackageReading, asked: string): Answer {
   return either(offered(reading).map((target) => takes(target, asked)));
 }
 
+/** The screens Tasker lists a plug-in by. One that only runs a setting cannot be chosen. */
+function taskerScreens(reading: PackageReading): PackageReading["interfaces"]["taskerPlugin"] {
+  return reading.interfaces.taskerPlugin.filter(({ role }) => role.endsWith("-edit"));
+}
+
 /** How each ability that is not about permissions follows from a reading. A reading of format 1 has no surfaces. */
 const RULES: Readonly<Record<SurfaceAbility, (reading: PackageReading) => Answer>> = {
-  tile: (reading) => either(reading.interfaces.tiles.map(present)),
+  tile: (reading) => either(reading.interfaces.tiles.map(tile)),
   widget: (reading) => surface(reading, "widgets", present),
   shortcuts: (reading) => surface(reading, "shortcuts", present),
   home: (reading) => surface(reading, "home", present),
-  wallpaper: (reading) => surface(reading, "wallpapers", present),
+  wallpaper: (reading) => surface(reading, "wallpapers", bound("android.permission.BIND_WALLPAPER")),
   photo: (reading) => shared(reading, SHARED_TYPES.photo),
   text: (reading) => shared(reading, SHARED_TYPES.text),
   video: (reading) => shared(reading, SHARED_TYPES.video),
   sound: (reading) => shared(reading, SHARED_TYPES.sound),
   document: (reading) => shared(reading, SHARED_TYPES.document),
-  keyboard: (reading) => surface(reading, "keyboards", present),
+  keyboard: (reading) => surface(reading, "keyboards", bound("android.permission.BIND_INPUT_METHOD")),
   selection: (reading) => (reading.format === 1 ? "unknown" : either(reading.surfaces.textActions.map((action) => takes(action, "text/plain")))),
-  passwords: (reading) => surface(reading, "autofill", present),
-  tasker: (reading) => either(reading.interfaces.taskerPlugin.map((plugin) => reachable(plugin.component))),
+  passwords: (reading) => surface(reading, "autofill", bound("android.permission.BIND_AUTOFILL_SERVICE", "android.permission.BIND_AUTOFILL")),
+  tasker: (reading) => either(taskerScreens(reading).map((plugin) => reachable(plugin.component))),
   tv: (reading) => surface(reading, "television", present),
   car: (reading) => (reading.format === 1 ? "unknown" : reading.surfaces.car ? "yes" : "no"),
 };
@@ -227,11 +250,11 @@ function breadth(type: string): number {
 /** The facts for each yes among `surfaceAnswers`, from the components that make it one. */
 export function proofOf(reading: PackageReading): AbilityProof {
   const proof: AbilityProof = {};
-  const tiles = reading.interfaces.tiles.filter((tile) => present(tile) === "yes").length;
+  const tiles = reading.interfaces.tiles.filter((one) => tile(one) === "yes").length;
   if (tiles > 0) proof.tiles = tiles;
   const widgets = reading.format === 1 ? 0 : reading.surfaces.widgets.filter((widget) => present(widget) === "yes").length;
   if (widgets > 0) proof.widgets = widgets;
-  const roles = reading.interfaces.taskerPlugin.filter((plugin) => reachable(plugin.component) === "yes").map((plugin) => plugin.role);
+  const roles = taskerScreens(reading).filter((plugin) => reachable(plugin.component) === "yes").map((plugin) => plugin.role);
   if (roles.length > 0) proof.tasker = [...new Set(roles)].sort();
   for (const [id, asked] of Object.entries(SHARED_TYPES) as [ShareAbility, string][]) {
     const taken = offered(reading).filter((target) => takes(target, asked) === "yes").flatMap((target) => target.mimeTypes);

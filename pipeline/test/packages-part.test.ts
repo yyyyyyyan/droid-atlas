@@ -10,7 +10,7 @@ import { packageStatements, packagesHeader, readingsByApp, readPackageStatements
 import { earlierReading, reading } from "./readings.ts";
 
 const NO_DETAILS = { fdroid: {}, izzy: {} };
-const TILE = { type: "service", name: "org.example.T", exported: true, enabled: null, permission: null } as const;
+const TILE = { type: "service", name: "org.example.T", exported: true, enabled: null, permission: "android.permission.BIND_QUICK_SETTINGS_TILE" } as const;
 
 function facts(origin: "fdroid" | "izzy", pkg: string, more: Partial<IndexFacts> = {}): IndexFacts {
   return {
