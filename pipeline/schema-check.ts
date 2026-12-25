@@ -68,7 +68,7 @@ const list =
     v.forEach((item, i) => check(item, `${p}[${i}]`, e));
   };
 const object =
-  (shape: Record<string, Check>): Check =>
+  (shape: Record<string, Check>, optional: Record<string, Check> = {}): Check =>
   (v, p, e) => {
     if (!v || typeof v !== "object" || Array.isArray(v)) return fail(e, p, "expected an object");
     const record = v as Record<string, unknown>;
@@ -76,7 +76,10 @@ const object =
       if (!(key in record)) fail(e, `${p}.${key}`, "missing");
       else check(record[key], `${p}.${key}`, e);
     }
-    for (const key of Object.keys(record)) if (!(key in shape)) fail(e, `${p}.${key}`, "not in the schema");
+    for (const key of Object.keys(record)) {
+      if (Object.hasOwn(optional, key)) optional[key]?.(record[key], `${p}.${key}`, e);
+      else if (!(key in shape)) fail(e, `${p}.${key}`, "not in the schema");
+    }
   };
 
 const SOURCES = ["android-foss", "awesome-shizuku", "droid-atlas"];
@@ -86,8 +89,12 @@ const sourced = (value: Check): Check => object({ value, origin });
 const OPENNESS = ["open-source", "source-available", "closed-source"];
 const PRICING = ["free", "paid", "iap", "trial"];
 
+const onlyTrue: Check = (v, p, e) => {
+  if (v !== true) fail(e, p, "expected true, or no such key");
+};
+const repoShape = object({ host: oneOf("github", "gitlab", "codeberg", "sourcehut", "other"), url: httpUrl, slug: nullable(string) }, { multiPackage: onlyTrue });
 const repo: Check = (v, p, e) => {
-  object({ host: oneOf("github", "gitlab", "codeberg", "sourcehut", "other"), url: httpUrl, slug: nullable(string) })(v, p, e);
+  repoShape(v, p, e);
   const r = v as { host?: string; slug?: string | null };
   if (r && r.host !== "other") {
     const segments = typeof r.slug === "string" ? r.slug.split("/") : [];

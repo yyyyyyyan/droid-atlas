@@ -229,6 +229,30 @@ test("rule 6 counter-example: two live packages from one repository stay apart (
   assert.deepEqual(result.multiPackageRepos.map((m) => m.repo), ["github:ente/ente", "github:tuta/tuta"]);
 });
 
+test("rule 2 is stated on the app: its repository ships several, whether or not the catalog lists the others", () => {
+  const source = (repo: string) => ({ sourceCode: `https://github.com/ex/${repo}` });
+  const result = run({
+    entries: [
+      entry({ name: "Mail", url: "https://github.com/ex/suite", channels: [fdroidLink("org.ex.mail")] }),
+      entry({ name: "By listing", url: "https://f-droid.org/packages/org.ex.photos", channels: [fdroidLink("org.ex.photos")] }),
+      entry({ name: "Renamed", url: "https://github.com/ex/old", channels: [fdroidLink("org.ex.renamed")] }),
+      entry({ name: "Flavors", url: "https://github.com/ex/flavors", channels: [fdroidLink("org.ex.flavors")] }),
+      entry({ name: "Guide", url: "https://github.com/ex/suite", kind: "resource", category: "android-foss/getting-more" }),
+    ],
+    fdroid: {
+      "org.ex.mail": source("suite"),
+      "org.ex.photos": source("mono"),
+      "org.ex.auth": source("mono"),
+      "org.ex.renamed": source("old"),
+      "org.ex.flavors": source("flavors"),
+    },
+    izzy: { "org.ex.mail.calendar": source("suite"), "org.ex.other": source("new"), "org.ex.flavors.beta": source("flavors") },
+    github: { "ex/old": fakeRepo("ex/new") },
+  });
+  assert.deepEqual(result.apps.filter((app) => app.repo?.multiPackage).map((app) => app.id), ["github-ex-suite", "org.ex.mail", "org.ex.photos", "org.ex.renamed"]);
+  assert.ok(result.apps.every((app) => !app.repo || app.repo.multiPackage === true || !("multiPackage" in app.repo)), "absent, never false");
+});
+
 test("rule 8: overrides declare entries the same or different, over every rule, and are reported", () => {
   const entries = [
     entry({ name: "One", url: "https://one.example" }),

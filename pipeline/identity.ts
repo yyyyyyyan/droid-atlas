@@ -660,6 +660,9 @@ interface Built {
   permissions: Partial<Record<"fdroid" | "izzy", { names: string[]; caps: Record<string, number> }>>;
   iconSources: IndexRecord[];
   githubRepo: GithubRepo | null;
+  /** The key of `app.repo`, and every link that led to it, old names included. */
+  repoKey: string | null;
+  repoLinks: RepoRef[];
   candidate: IdCandidate;
 }
 
@@ -821,7 +824,29 @@ function buildApp(members: Resolved[], input: IdentityInput, categoryOrder: Map<
   const permissions: Built["permissions"] = {};
   if (f?.permissions.length) permissions.fdroid = { names: f.permissions, caps: f.permissionCaps };
   if (z?.permissions.length) permissions.izzy = { names: z.permissions, caps: z.permissionCaps };
-  return { app, members: sorted, statements, description, permissions, iconSources: [f, z].filter((r): r is IndexRecord => r !== null && r !== undefined && r.iconUrl !== null), githubRepo: github ? githubRepo : null, candidate };
+  const repoKey = repoRef?.key ?? null;
+  const repoLinks = [repoRef, githubLinked, ...sorted.filter((r) => r.canonical?.key === repoKey).map((r) => r.linkedRepo)].filter((r): r is RepoRef => r !== null);
+  return { app, members: sorted, statements, description, permissions, iconSources: [f, z].filter((r): r is IndexRecord => r !== null && r !== undefined && r.iconUrl !== null), githubRepo: github ? githubRepo : null, repoKey, repoLinks, candidate };
+}
+
+/**
+ * States rule 2 on each app: whether its repository ships several. Grouping
+ * looks only at the repositories entries link; an app's may also be one that
+ * only an index names, so the packages are gathered again by the final one.
+ */
+function markMultiPackage(built: Built[], grouping: Grouping, input: IdentityInput): void {
+  const shipped = new Map<string, Set<string>>();
+  for (const { app, repoKey, repoLinks } of built) {
+    if (repoKey === null || app.listings.every((l) => l.kind === "resource")) continue;
+    const bases = shipped.get(repoKey) ?? new Set<string>();
+    for (const pkg of [...app.packages, ...indexPackagesFor(repoLinks, input.fdroid, input.izzy)]) bases.add(baseOf(pkg));
+    shipped.set(repoKey, bases);
+  }
+  const multi = new Set(grouping.multiPackageRepos.map((m) => m.repo));
+  for (const [key, bases] of shipped) if (bases.size > 1) multi.add(key);
+  for (const { app, repoKey } of built) {
+    if (app.repo && repoKey !== null && multi.has(repoKey)) app.repo.multiPackage = true;
+  }
 }
 
 /** Lower-cased name without punctuation and common suffixes, for spotting near-equal names. */
@@ -859,6 +884,7 @@ export function identify(input: IdentityInput): IdentityResult {
   const grouping = group(resolved, input);
 
   const built = grouping.groups.map((members) => buildApp(members, input, categoryOrder));
+  markMultiPackage(built, grouping, input);
   const ids = assignIds(
     built.map((b) => b.candidate),
     input.previous,

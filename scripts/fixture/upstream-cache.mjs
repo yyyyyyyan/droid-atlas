@@ -317,6 +317,13 @@ const FDROID_PACKAGES = {
     reasons: { NonFreeNet: { "en-US": "Synthetic reason for CI: loads invented pages from an invented service." } },
     icon: INDEX_ICONS.fdroid["org.fixture.browser"],
   }),
+  "org.fixture.browser.sync": indexPackage({
+    name: "Fixture Browser Sync",
+    summary: "Invented second app of the browser's repository, in neither list",
+    description: "An invented companion that makes the browser's repository ship two apps.",
+    license: "MPL-2.0",
+    sourceCode: "https://github.com/fixture-org/fixture-browser",
+  }),
   "org.fixture.lite": indexPackage({
     name: "Fixture Lite Browser",
     summary: "Invented second browser used by the CI fixture",

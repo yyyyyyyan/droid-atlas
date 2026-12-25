@@ -65,7 +65,10 @@ entries.
    repository that carries two or more distinct packages in any index, or is
    linked by entries with different verified packages, is multi-package and is
    never merged on (Ente Photos and Ente Auth share `ente-io/ente`; Tutanota
-   and its Calendar share `tutao/tutanota`).
+   and its Calendar share `tutao/tutanota`). The catalog states it on each app
+   from such a repository, as `repo.multiPackage: true` in `atlas.json`, even
+   when only one of the repository's apps is in the catalog. The key is absent
+   everywhere else and in builds from before it, so its absence proves nothing.
 3. **Suffix variants** (`.fdroid`, `.foss`, `.libre`, `.beta`…) merge with the
    bare id only when the canonical repository is also the same and single-app.
    The variant becomes a `Channel` with `variant` set. A suffix alone proves
