@@ -1026,6 +1026,7 @@ own answer.
 | `explore-*.webp` | Our interface, our regions and their counts. No source's text, no app's icon | GPL-3.0-or-later |
 | `category-*.webp`, `app-*.webp` | Our interface; five Android FOSS entries (names, membership of the list); for each, the summary and icon the F-Droid index carries, and for one the description | GPL-3.0-or-later AND GPL-3.0-only AND AGPL-3.0-only |
 | `phone-*.webp` | Our interface; the icons of twelve Android FOSS entries as an index carries them, without a text of theirs. The list is narrowed to Android FOSS and the GPL, and the counts are of that list | GPL-3.0-or-later AND GPL-3.0-only |
+| `saved-*.webp` | Our interface; four Android FOSS entries, each with the summary and icon the F-Droid index carries | GPL-3.0-or-later AND GPL-3.0-only AND AGPL-3.0-only |
 
 **Why those apps (JUDGMENT).** The screens were chosen so that every
 license on them is one the repository already ships and one that combines with

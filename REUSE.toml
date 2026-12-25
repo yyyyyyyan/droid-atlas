@@ -73,6 +73,24 @@ SPDX-FileCopyrightText = [
 ]
 SPDX-License-Identifier = "GPL-3.0-or-later AND GPL-3.0-only"
 
+# Screenshot of Saved with the export to Obtainium. It shows four entries of
+# Android FOSS (GPL-3.0-only) with the summary and icon the F-Droid index
+# carries: GPL-3.0-only for SimpMusic and AdAway, GPL-3.0-or-later for Tutanota
+# and Mullvad. F-Droid index text may also be under AGPL-3.0-only (fdroiddata).
+[[annotations]]
+path = "docs/images/saved-*.webp"
+precedence = "aggregate"
+SPDX-FileCopyrightText = [
+  "2026 Droid Atlas contributors",
+  "Android FOSS contributors <https://github.com/offa/android-foss>",
+  "F-Droid contributors <https://gitlab.com/fdroid/fdroiddata>",
+  "Nguyen Duc Tuan Minh (SimpMusic) <https://github.com/maxrave-dev/SimpMusic>",
+  "Tutao GmbH (Tutanota) <https://github.com/tutao/tutanota>",
+  "the Mullvad authors (Mullvad) <https://github.com/mullvad/mullvadvpn-app>",
+  "the AdAway authors (AdAway) <https://github.com/AdAway/AdAway>",
+]
+SPDX-License-Identifier = "GPL-3.0-or-later AND GPL-3.0-only AND AGPL-3.0-only"
+
 # Configuration and Droid Atlas's own data: workspace and package manifests,
 # compiler and tool settings, workflows, and the pipeline's hand-maintained
 # decisions (accepted baseline, icon policy, identity overrides, category
