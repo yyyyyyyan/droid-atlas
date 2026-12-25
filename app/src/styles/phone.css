@@ -253,7 +253,7 @@ button.ph-all { cursor: pointer; font-weight: 700; }
 .ph-note .ph-choice, .ph-open.is-tv-and-car > .ph-choice { width: 100%; border-radius: 24px; background: var(--p-container-hi); }
 .ph-note .ph-choice[aria-pressed="true"], .ph-open.is-tv-and-car > .ph-choice[aria-pressed="true"] { background: var(--p-accent); }
 
-.ph-fill.is-widget { flex: 0 0 104px; grid-auto-rows: 100%; min-height: 0; }
+.ph-fill.is-widget { flex: 0 1 104px; grid-auto-rows: 100%; min-height: 64px; }
 .is-widget .ph-app { justify-content: center; padding: 0 20px; border-radius: 28px; background: var(--ph-shade); font: 700 19px/1.15 var(--font-display); }
 .ph-menu { flex: none; border-radius: 24px; background: var(--ph-shade); overflow: hidden; }
 .ph-menu .ph-choice { width: 100%; }
@@ -335,8 +335,8 @@ button.ph-all { cursor: pointer; font-weight: 700; }
 @media (max-width: 359.98px) {
   .ph-open.is-permissions .ph-menu .icon { display: none; }
 }
-@media (max-width: 1023.98px) and (max-height: 679.98px), (max-height: 639.98px) {
-  .ph-open { gap: 6px; padding-bottom: 12px; }
+@media (max-width: 1023.98px) and (max-height: 699.98px), (max-height: 639.98px) {
+  .ph-open { gap: 5px; padding-bottom: 12px; }
   .ph-open .ph-dialog { padding-block: 4px; }
   .ph-ask { min-height: 48px; }
   .ph-open .ph-field { display: none; }
