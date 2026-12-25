@@ -151,8 +151,8 @@ describe("what stays behind, and why", () => {
     expect(left).toEqual([["id", "ex/unlisted"]]);
   });
 
-  test("every suffix that names a store or a flavor puts the id in doubt, and a name that only ends like one does not", () => {
-    const doubtful = ["fdroid", "foss", "floss", "oss", "libre", "play", "gplay", "playstore", "FDroid"];
+  test("every suffix that names one build of an app puts the id in doubt, and a name that only ends like one does not", () => {
+    const doubtful = ["fdroid", "foss", "floss", "oss", "libre", "play", "gplay", "playstore", "free", "reproducible", "stable", "beta", "alpha", "nightly", "preview", "canary", "edge", "FDroid"];
     const { apps, left } = exported([...doubtful, "loss", "boss", "display", "fdroidtools"].map((end) => onGithub(`a/${end}`, [`org.example.${end}`])));
     expect(left).toEqual(doubtful.map((end) => ["id", `a/${end}`]));
     expect(apps.map((one) => one.id)).toEqual(["org.example.loss", "org.example.boss", "org.example.display", "org.example.fdroidtools"]);

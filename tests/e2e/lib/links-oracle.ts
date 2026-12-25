@@ -98,7 +98,7 @@ export function isResource(app: App): boolean {
 }
 
 /** The suffixes identity rule 3 takes for another build of the same app. */
-const VARIANTS = new Set(["fdroid", "foss", "floss", "libre", "oss", "free", "play", "playstore", "gplay", "reproducible", "stable", "beta", "alpha", "nightly", "preview", "canary", "edge"]);
+const VARIANTS = new Set(["fdroid", "foss", "floss", "libre", "oss", "free", "play", "playstore", "gplay", "gplaystore", "reproducible", "stable", "beta", "alpha", "nightly", "preview", "canary", "edge"]);
 
 const everyApp = loadBuild().apps.filter((app) => !isResource(app));
 
@@ -126,7 +126,7 @@ export function obtainiumId(app: App): { id: string } | "source" | "id" {
   if (!source.startsWith("https://github.com/")) return { id: source.split("/").at(-1) ?? "" };
   const [first, ...others] = app.atlas.packages;
   if (!first || !PACKAGE.test(first) || sharesRepository(app) || app.github?.forkOf) return "id";
-  const named = ["fdroid", "foss", "floss", "oss", "libre", "play", "gplay", "playstore", "gplaystore"].includes(first.split(".").at(-1)?.toLowerCase() ?? "");
+  const named = VARIANTS.has(first.split(".").at(-1)?.toLowerCase() ?? "");
   return named || others.some((pkg) => !pkg.startsWith(`${first}.`) || !VARIANTS.has(pkg.slice(first.length + 1).toLowerCase())) ? "id" : { id: first };
 }
 

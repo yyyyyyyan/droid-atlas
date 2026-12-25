@@ -235,8 +235,8 @@ function repoSlug(app: App): string | null {
   return isValidSlug(app.repo.slug) ? app.repo.slug : null;
 }
 
-/** An id that names a build for one store or of one flavor (`org.app.fdroid`): a project's own releases may carry another. */
-const STORE_BUILD = /\.(fdroid|(fl?)?oss|libre|g?play(store)?)$/i;
+/** An id that names one build of an app (`org.app.fdroid`, identity rule 3's suffixes): a project's own releases may carry another. */
+const ONE_BUILD = /\.(fdroid|(fl?)?oss|libre|free|g?play(store)?|reproducible|stable|beta|alpha|nightly|preview|canary|edge)$/i;
 
 /** What Obtainium would track for an app, and what it calls the author there. */
 export interface ImportSource {
@@ -259,7 +259,7 @@ function releasedPackage(app: App): string | null {
     const channels = app.channels.filter((c) => c.pkg === pkg);
     return channels.length > 0 && channels.every((c) => c.variant !== null);
   };
-  return isValidPackage(first) && !app.github?.forkOf && !STORE_BUILD.test(first) && rest.every(isVariant) ? first : null;
+  return isValidPackage(first) && !app.github?.forkOf && !ONE_BUILD.test(first) && rest.every(isVariant) ? first : null;
 }
 
 /**
