@@ -172,6 +172,7 @@
   .ph-show { padding-block: 4px; }
   .ph-show .btn { min-height: 44px; }
   .ph-show::before { height: 4px; }
+  .ph-beside { height: calc(100% - 4px); }
 }
 .view-phone .list { outline: none; }
 /* Long enough for its sentence to reach the top of the screen, however few its apps. */
