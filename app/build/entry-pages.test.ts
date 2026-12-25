@@ -114,7 +114,7 @@ describe("what an app should do", () => {
     expect(html).toContain("The apps’ packages state this. For 1 other app it is unknown.</p>");
     expect(html).not.toContain("Text of the index.");
     expect(html).toContain('<a href="../phone">What should the app do?</a>');
-    expect(pageOf(from, "can/no-camera").description).toMatch(/^1 app · F-Droid, IzzyOnDroid and the apps’ packages state this/);
+    expect(pageOf(from, "can/no-camera").description, "who states it, and nobody else").toBe("1 app · F-Droid states this. For 1 other app it is unknown.");
   });
 
   test("the drawn phone's page has its places and in each what can be chosen, as links from the site's root", () => {
