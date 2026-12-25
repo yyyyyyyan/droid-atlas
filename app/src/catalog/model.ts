@@ -5,7 +5,7 @@
  */
 
 import { categoryAnswers, ownValue, sortListings } from "../../../schema/join.ts";
-import type { AppAbilities, PackagesPart } from "../../../schema/parts.ts";
+import type { AppAbilities, PackageAnswers } from "../../../schema/parts.ts";
 import { compareText, fold, parseTime, withinDays } from "../lib/format.ts";
 import { indexFacts, type FactIndex } from "./fact-tokens.ts";
 import type { AntiFeature, App, Catalog, Category, DownloadOrigin, DownloadSource, DownloadStat, Listing, Origin, Region, SourceCategory, SourceId, SourceInfo } from "./schema.ts";
@@ -105,7 +105,7 @@ function latestRelease(app: App): { at: number; origin: Origin } | null {
   return best;
 }
 
-export function buildModel(catalog: Catalog, now: number, packages: PackagesPart["apps"] | null = null): Model {
+export function buildModel(catalog: Catalog, now: number, packages: PackageAnswers | null = null): Model {
   const categoryInfo = new Map(catalog.categories.map((category) => [category.id, category]));
   const answers = new Map(catalog.categories.map((category) => [category.id, categoryAnswers(category, catalog.sourceCategories)]));
   const categoryText = new Map([...answers].map(([id, names]) => [id, fold(names.join(" "))]));

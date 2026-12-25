@@ -219,12 +219,16 @@ export interface AppAbilities {
  * the packages themselves. For the permission abilities the permissions F-Droid
  * and IzzyOnDroid state count beside the package's own: "never asks for" is a
  * yes only when all of them say so. An app with neither a reading nor an index
- * entry is absent: nothing is known.
+ * entry is null: nothing is known. The answers stand in the order of the atlas
+ * part's apps, without their ids, which would be half of the compressed file.
  */
 export interface PackagesPart {
   header: PartHeader;
-  apps: Record<string, AppAbilities>;
+  apps: (AppAbilities | null)[];
 }
+
+/** The same answers by app id, as the build makes them and the app keeps them. */
+export type PackageAnswers = Record<string, AppAbilities>;
 
 export type PartRole = "atlas" | "source" | "index" | "github" | "android" | "packages" | "icons" | "details" | "upstream";
 

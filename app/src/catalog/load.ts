@@ -11,7 +11,7 @@
 
 import { ownValue } from "../../../schema/join.ts";
 import { CATALOG_SCHEMA_VERSION, detailsShard, type Catalog, type CatalogVersion, type DetailsEntry, type DetailsShard, type Origin } from "./schema.ts";
-import type { IconRecord, Manifest, ManifestFile, PackagesPart, PartHeader } from "../../../schema/parts.ts";
+import type { IconRecord, Manifest, ManifestFile, PackageAnswers, PartHeader } from "../../../schema/parts.ts";
 import type { AndroidStatements } from "./permissions.ts";
 
 export type { IconRecord, Manifest, ManifestFile, PartHeader };
@@ -57,7 +57,7 @@ export interface LoadedCatalog extends LoadedBuild {
   /** Android's statements about the permissions apps declare; null when the build has none, or they are not in the expected form. */
   android: AndroidStatements | null;
   /** What the apps' packages declare, by app id; null when the build does not say, or not in the expected form. */
-  packages: PackagesPart["apps"] | null;
+  packages: PackageAnswers | null;
 }
 
 /**

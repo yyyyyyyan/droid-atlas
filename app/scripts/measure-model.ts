@@ -64,7 +64,7 @@ console.log(`  ${"total".padEnd(30)} ${(raw / 1024).toFixed(0).padStart(5)} kB  
 const parts = parseAll();
 const catalog = joinCatalog(parts);
 const packagesFile = manifest.files.find((file) => file.role === "packages");
-const packages = packagesFile ? readPackages(JSON.parse(texts.get(packagesFile.path) ?? "null")) : null;
+const packages = packagesFile ? readPackages(JSON.parse(texts.get(packagesFile.path) ?? "null"), parts.atlas.apps) : null;
 const model = buildModel(catalog, Date.now(), packages);
 const vocabulary = buildVocabulary(model);
 const typed = parseQuery(vocabulary, { q: "launcher", f: "no-internet" });

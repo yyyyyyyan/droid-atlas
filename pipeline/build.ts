@@ -42,7 +42,7 @@ import { taxonomyReport, writeReport, type BuildReport, type SourceReport } from
 import { ANDROID_FOSS, parseAndroidFoss } from "./sources/android-foss.ts";
 import { AWESOME_SHIZUKU, parseAwesomeShizuku } from "./sources/awesome-shizuku.ts";
 import type { ParsedSource, SourceEntry } from "./sources/types.ts";
-import { packagesHeader, readPackageStatements } from "./packages-part.ts";
+import { packagesPart, readPackageStatements } from "./packages-part.ts";
 import { HEADER_LICENSES, partHeaders, splitCatalog } from "./split.ts";
 import { loadPrevious, readBaseline, validate } from "./validate.ts";
 
@@ -336,7 +336,7 @@ export async function build(argv: string[]): Promise<BuildOutcome> {
         parts,
         icons: iconsPart,
         android: { header: androidHeader, ...androidStatements },
-        packages: packages.statements && { header: packagesHeader(packages.statements, { url: values["project-url"], date: generatedAt.slice(0, 10) }), ...packages.statements },
+        packages: packages.statements && packagesPart(packages.statements, parts.atlas.apps.map((app) => app.id), { url: values["project-url"], date: generatedAt.slice(0, 10) }),
         details: identity.details,
         upstream: parsed.map((p) => p.snapshot),
         licenses: licenses.texts,

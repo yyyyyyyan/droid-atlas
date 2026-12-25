@@ -470,7 +470,7 @@ test("a version name as long as one can be wraps in an app's details and widens 
   await serveChanged(page, build, [{
     role: "packages",
     change(part) {
-      const read = (part.apps as Record<string, { read?: { version: string; permissions: number } }>)[app.id]?.read;
+      const read = (part.apps as ({ read?: { version: string; permissions: number } } | null)[])[build.atlas.apps.findIndex(({ id }) => id === app.id)]?.read;
       if (read) Object.assign(read, { version, permissions: 987 });
     },
   }]);

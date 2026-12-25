@@ -21,7 +21,7 @@ import {
 } from "../schema/abilities.ts";
 import type { App, DetailsEntry } from "../schema/catalog.ts";
 import type { PackageReading } from "../schema/package-reading.ts";
-import type { AppAbilities, PackageRead, PackagesPart, PartHeader } from "../schema/parts.ts";
+import type { AppAbilities, PackageAnswers, PackageRead, PackagesPart, PartHeader } from "../schema/parts.ts";
 import { githubSlug, ownerOf, readingOwner } from "./apk/job.ts";
 import { isCurrent, loadStore } from "./apk/store.ts";
 
@@ -43,7 +43,9 @@ export interface PackagesReport {
   answers: Partial<Record<AbilityId, Record<Answer, number>>>;
 }
 
-export type PackageStatements = Omit<PackagesPart, "header">;
+export interface PackageStatements {
+  apps: PackageAnswers;
+}
 
 function emptyReport(status: PackagesReport["status"]): PackagesReport {
   return { status, readings: 0, dropped: 0, earlier: 0, apps: 0, unused: 0, answers: {} };
@@ -158,6 +160,11 @@ export function readPackageStatements(
   } catch {
     return { statements: null, report: emptyReport("failed") };
   }
+}
+
+/** The part as it is published, beside an atlas part that lists its apps in the order of `ids`. */
+export function packagesPart(statements: PackageStatements, ids: readonly string[], project: { url: string; date: string }): PackagesPart {
+  return { header: packagesHeader(statements, project), apps: ids.map((id) => statements.apps[id] ?? null) };
 }
 
 /** The part's license and provenance statement (docs/LICENSING.md §2.M). */

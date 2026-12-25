@@ -10,7 +10,7 @@
  */
 
 import { ABILITIES, SHARED_TYPES, type AbilityId, type Answer, type PlaceId, type ShareAbility } from "../../../schema/abilities.ts";
-import type { AppAbilities, PackageRead, PackagesPart } from "../../../schema/parts.ts";
+import type { AppAbilities, PackageAnswers, PackageRead } from "../../../schema/parts.ts";
 import { fold } from "../lib/format.ts";
 import type { Query, Vocabulary } from "./filters.ts";
 import type { Entry } from "./model.ts";
@@ -118,16 +118,18 @@ function readRead(value: unknown): PackageRead | undefined {
  * out: an ability of a newer build, an app's entry, or, when nothing of it
  * can be read, the part (null).
  */
-export function readPackages(value: unknown): PackagesPart["apps"] | null {
-  if (!isRecord(value) || !isRecord(value.apps)) return null;
+export function readPackages(value: unknown, apps: readonly { id: string }[]): PackageAnswers | null {
+  if (!isRecord(value) || !Array.isArray(value.apps) || value.apps.length !== apps.length) return null;
+  const entries: readonly unknown[] = value.apps;
   const ids = (list: unknown): AbilityId[] => (Array.isArray(list) ? list.filter((id) => typeof id === "string" && isAbility(id)) : []);
-  const apps: PackagesPart["apps"] = {};
-  for (const [id, entry] of Object.entries(value.apps)) {
+  const answers: PackageAnswers = {};
+  for (const [at, { id }] of apps.entries()) {
+    const entry = entries[at];
     if (!isRecord(entry) || !Array.isArray(entry.yes) || !Array.isArray(entry.unknown)) continue;
     const read = readRead(entry.read);
-    apps[id] = { yes: ids(entry.yes), unknown: ids(entry.unknown), ...(read ? { read } : {}) };
+    answers[id] = { yes: ids(entry.yes), unknown: ids(entry.unknown), ...(read ? { read } : {}) };
   }
-  return apps;
+  return answers;
 }
 
 /** Whether an entry has an ability, as the part says; for an entry it says nothing of, what the indexes state of the internet. */
