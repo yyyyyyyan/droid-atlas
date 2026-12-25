@@ -21,7 +21,7 @@
 import { signal } from "@preact/signals";
 import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
-import { canBeAbout, sentenceFor, type SentencePart } from "../catalog/abilities.ts";
+import { aboutCount, canBeAbout, sentenceFor, type SentencePart } from "../catalog/abilities.ts";
 import { sharedChipKeys, sortNote, type Chip } from "../catalog/facts.ts";
 import {
   GROUPS,
@@ -292,7 +292,12 @@ export function AppList({
   /* A narrow row leaves out what does not fit, so what the reader chose stands before what the page is about. */
   const asked = useMemo(() => [...query.filters, ...implied].flatMap((key) => vocabulary.def(key)?.ability ?? []), [vocabulary, implied.join(","), query.filters]);
   const current = sortDef(vocabulary, sort);
-  const note = useMemo(() => sortNote(model, results, sort), [model, results, sort]);
+  const inOrder = sort === answered && !ownOrder;
+  const note = useMemo(() => {
+    const [first] = results;
+    if (!inOrder || !first) return sortNote(model, results, sort);
+    return sort === "match" && aboutCount(first, askedFor) > 0 ? "Apps made for this first, then by GitHub stars" : "By GitHub stars";
+  }, [model, results, sort, inOrder]);
   const statedBy = useMemo(
     () => antiFeatureNote(model, vocabulary, within ?? scope, query, implied),
     [model, vocabulary, within, scope, query, implied.join(",")],

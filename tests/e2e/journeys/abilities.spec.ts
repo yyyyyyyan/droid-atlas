@@ -117,6 +117,7 @@ test("from the full list: nothing is chosen, a choice changes the sentence and t
   expect(rendered.length, "the first screen of the list is there").toBeGreaterThanOrEqual(Math.min(expected.length, 4));
   expect(rendered).toEqual(idsByFit(expected, [first, second]).slice(0, rendered.length));
   await expect(countStatus(page)).toHaveText(`${expected.length.toLocaleString("en")} ${expected.length === 1 ? "app" : "apps"}`);
+  await expect(page.getByRole("main").getByText(/^(Apps made for this first, then by|By) GitHub stars$/), "the order is said once").toHaveCount(1);
   await expect(page.getByRole("main").getByText(/^[\d,]+ of [\d,]+/), "the count is said once").toHaveCount(0);
 
   await phrase(page, second).click();
