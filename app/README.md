@@ -281,8 +281,10 @@ UI helpers worth knowing before changing a screen:
    build is rendered. Without one (first visit, no service worker), `load.ts`
    fetches `data/version.json` past the HTTP cache.
 2. `load.ts` fetches the manifest and `source.ts` the atlas, source, index and
-   GitHub parts, and Android's permission statements where the build has
-   them (`LoadedCatalog.android`, read by `catalog/permissions.ts`). Each is
+   GitHub parts, and Android's permission statements and what the packages declare
+   where the build has them (`LoadedCatalog.android`, read by
+   `catalog/permissions.ts`; `LoadedCatalog.packages`, read by
+   `catalog/abilities.ts`). Each is
    checked against the manifest's sha256 and its header is kept
    (`LoadedCatalog.parts`) for the Sources page. `crypto.subtle`
    exists only on secure origins; elsewhere the build is loaded and recorded

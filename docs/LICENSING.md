@@ -1075,7 +1075,8 @@ by hand (`pipeline/NOTES.md`).
 **What is used.** The package readings job requests the part of an APK that
 holds `AndroidManifest.xml` and keeps what it declares (`ARCHITECTURE.md`,
 "Package readings"). The build reduces that to answers ("declares a home
-screen widget"), counts, content types such as `image/*`, the version name and
+screen widget"), counts, content types such as `image/*`, Tasker roles, the
+Android version a permission is declared up to, the version name, the host and
 the day of the reading. No file, icon, label, description or other text of an
 app is taken from a package.
 

@@ -309,8 +309,8 @@ neither fail nor delay a catalog.
   with a rate limit, a server error or no answer, no more GitHub releases are
   looked up in that run and nothing is recorded for them.
 - **Size.** A manifest with more than 256 entries in one interface list, or
-  more than 256 content types, schemes or hosts in one entry, is refused, and
-  so is a reading over 256 KB as JSON.
+  more than 256 content types, schemes or hosts in one entry, or more than
+  1,024 permission declarations, is refused, and so is a reading over 256 KB as JSON.
 - **Where results are kept.** One file, `readings.json`, in the Actions cache
   (key `package-readings-<run>-<attempt>`), restored at the start of a run
   and saved at its end only when the whole file passes its check. It is
@@ -614,11 +614,11 @@ restored with them. A build without the packages part has none of them, and
 `no-internet` is then the filter it was before.
 
 An app list opens with the question that leads to the choices, "What should
-the app do?", or, once one is in force, with the sentence they make
+the app do?", or, once one is chosen, with the sentence they make
 (`sentenceFor` in `catalog/abilities.ts`): the count, a region or category and
 a search text where they are in force, and a phrase for each ability. Each
-phrase is the control that takes its choice away. A lens page's own ability is
-a phrase too: taking it away leads to `#/all` with everything else in force kept,
+phrase is the control that takes its choice away. Beside a
+choice, a lens page's own ability is a phrase too: taking it away leads to `#/all` with everything else in force kept,
 a replace with a new entry id (§ History rules, 3). Other filters stay chips,
 and so do more than three places. While a query is typed on a phone the
 sentence gives way to chips, so that the results stay under the field.
@@ -819,8 +819,8 @@ by a direct tap. Actions are not rendered when the app is framed
 1. `version.json` is fetched with `cache: "no-cache"` on every launch. It
    names the current build's manifest by hash.
 2. A new build is downloaded into memory: the manifest, then the atlas, source,
-   index and GitHub parts it lists. Each is checked against the manifest's
-   sha256, the schema is checked for support, and only when every part is
+   index and GitHub parts it lists, and the Android and packages parts where
+   there are any. Each is checked against the manifest's sha256, the schema is checked for support, and only when every part is
    present and correct are they written to Cache Storage and made current.
    Nothing is deleted when a build arrives (rule 6 says when leftovers go). A
    partial or mismatched download changes nothing.
