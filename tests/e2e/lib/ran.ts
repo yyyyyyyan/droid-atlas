@@ -10,7 +10,9 @@ import type { Reporter, TestCase } from "@playwright/test/reporter";
 import { SYNTHETIC } from "./pick.ts";
 
 const LAYOUTS = ["phone", "desktop"];
-const JOURNEYS: readonly string[] = ["abilities", "first-visit", "phone"];
+const JOURNEYS: readonly string[] = ["abilities", "first-visit", "phone", "entry-pages"];
+/** What the synthetic catalog is too small for. */
+const TOO_SMALL = "no list taller than a screen";
 
 export default class Ran implements Reporter {
   private readonly tests = new Map<string, TestCase[]>();
@@ -22,7 +24,7 @@ export default class Ran implements Reporter {
 
   async onEnd(): Promise<{ status: "failed" } | undefined> {
     if (!SYNTHETIC) return undefined;
-    const never = [...this.tests].filter(([, runs]) => runs.length === LAYOUTS.length && runs.every((run) => run.results.at(-1)?.status === "skipped"));
+    const never = [...this.tests].filter(([, runs]) => runs.length === LAYOUTS.length && runs.every((run) => run.results.at(-1)?.status === "skipped" && !run.annotations.some(({ description }) => description === TOO_SMALL)));
     for (const [title, runs] of never) console.error(`Skipped in every layout on the synthetic catalog: ${title} (${runs[0]?.annotations.find(({ type }) => type === "skip")?.description ?? "no reason"})`);
     return never.length > 0 ? { status: "failed" } : undefined;
   }
