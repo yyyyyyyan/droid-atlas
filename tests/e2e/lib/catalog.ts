@@ -290,10 +290,18 @@ export const ABILITY_TOKENS = [
   "no-internet", "no-location", "no-camera", "no-microphone", "no-contacts", "no-permissions",
 ] as const;
 
-/** Whether an app has an ability: its yes in the packages part. For the internet the index's word comes first, and stands without the part too. */
+/** Whether an app has an ability: its yes in the packages part. A build without the part knows only what the indexes state of the internet. */
 export function hasAbility(app: App, token: string): boolean {
-  if (token === "no-internet" && app.atlas.facets.noInternet !== null) return app.atlas.facets.noInternet;
-  return packagesOf(loadBuild())?.[app.id]?.yes.includes(token) ?? false;
+  const packages = packagesOf(loadBuild());
+  if (!packages) return token === "no-internet" && app.atlas.facets.noInternet === true;
+  return packages[app.id]?.yes.includes(token) ?? false;
+}
+
+const collator = new Intl.Collator("en", { sensitivity: "base", numeric: true });
+
+/** Entry ids in the order of a list sorted by name. */
+export function idsByName(apps: readonly App[]): string[] {
+  return [...apps].sort((a, b) => collator.compare(fold(a.name), fold(b.name)) || collator.compare(a.id, b.id)).map((app) => app.id);
 }
 
 /** The facts the filter tokens stand for, as `docs/ARCHITECTURE.md` and the app's filter blurbs define them. */
@@ -487,13 +495,17 @@ export function sample<T>(items: readonly T[], count: number, seed: number): T[]
   return picked;
 }
 
+const shards = new Map<string, Record<string, DetailsOf>>();
+
 export interface DetailsOf { description?: string; permissions?: string[]; permissionCaps?: Record<string, number> }
 
 /** What one index's details shards hold for an app: its long description, its permission names and their caps, where there are any. */
 export function detailsOf(build: Build, appId: string, origin: "fdroid" | "izzy"): DetailsOf {
   for (const file of build.manifest.files) {
     if (file.role !== "details" || file.origin !== origin) continue;
-    const shard = readJson<Record<string, DetailsOf>>(join(build.dir, file.path));
+    const path = join(build.dir, file.path);
+    const shard = shards.get(path) ?? readJson<Record<string, DetailsOf>>(path);
+    shards.set(path, shard);
     if (Object.hasOwn(shard, appId)) return shard[appId] ?? {};
   }
   return {};

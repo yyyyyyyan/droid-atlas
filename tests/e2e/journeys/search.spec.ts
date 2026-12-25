@@ -14,10 +14,10 @@ import { tap } from "../lib/phone.ts";
 
 const build = loadBuild();
 
-/** A token the app offers: it drops tokens for facts no entry carries and places the catalog does not have. */
 /** The internet filter in the panel: among the abilities in a build that has them. */
 const INTERNET_OPTION = packagesOf(build) ? /^No internet \d+$/ : /^No internet permission \d+$/;
 
+/** A token the app offers: it drops tokens for facts no entry carries and places the catalog does not have. */
 function isOffered(token: string): boolean {
   if (token.startsWith("r:")) return build.apps.some((app) => app.regions.has(token.slice(2)));
   if (token.startsWith("c:")) return build.apps.some((app) => app.categories.has(token.slice(2)));
@@ -287,7 +287,7 @@ test("typing and a filter, then the field's clear and the filter's chip, reset t
 test("a token the catalog no longer has is dropped from the URL rather than matching nothing", async ({ page }) => {
   const lens = biggestLens();
   await launch(page, `#/search?f=${lens.key},no-such-token`);
-  await expect(countStatus(page)).toHaveText(new RegExp(`^${countMatches(build, "", [lens.key])} of `));
+  await expect(countStatus(page)).toHaveText(filteredCount(build, matchingApps(build, "", [lens.key]), [lens.key]));
 });
 
 test("a pinned query is kept on the device, survives reload and reapplies the query", async ({ page }) => {
