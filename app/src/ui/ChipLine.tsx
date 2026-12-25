@@ -33,6 +33,8 @@ export function ChipLine({ as = "nav", label, class: rowClass = "cats", listClas
   const [fits, setFits] = useState(0);
   const listRef = useRef<HTMLUListElement>(null);
   const moreRef = useRef<HTMLLIElement>(null);
+  const chips = toChildArray(children);
+  const names = chips.map((chip) => (typeof chip === "object" ? String(chip.key) : chip)).join(" ");
 
   useLayoutEffect(() => {
     const list = listRef.current;
@@ -63,9 +65,8 @@ export function ChipLine({ as = "nav", label, class: rowClass = "cats", listClas
       live = false;
       observer.disconnect();
     };
-  });
+  }, [wide, open, fits, names]);
 
-  const chips = toChildArray(children);
   const at = !wide ? 0 : open ? fits : chips.length;
   const list = (
     <ul ref={listRef} class={listClass}>
