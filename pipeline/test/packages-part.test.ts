@@ -6,6 +6,7 @@ import { test } from "node:test";
 import type { App, IndexFacts } from "../../schema/catalog.ts";
 import type { PackageReading } from "../../schema/package-reading.ts";
 import { parseIndex } from "../enrich/index-v2.ts";
+import { computeEvidence, computeFacets, type FacetInput } from "../facets.ts";
 import { packageStatements, packagesHeader, packagesPart, readingsByApp, readPackageStatements } from "../packages-part.ts";
 import { earlierReading, reading } from "./readings.ts";
 
@@ -102,6 +103,28 @@ test("an index that read no manifest of the app states no list, so nothing is sa
   }
   assert.equal(factsOf("org.example.empty").noManifest, undefined);
   assert.deepEqual(answers([factsOf("org.example.empty")])?.yes, never, "a manifest that asks for nothing is an answer");
+});
+
+test("a permission entry an index holds and nobody can read leaves open every answer it could change", () => {
+  const read = (manifest: Record<string, unknown>) => {
+    const { packages } = parseIndex("fdroid", "https://f-droid.org/repo", {
+      repo: { timestamp: 1_700_000_000_000 },
+      packages: { "org.example.app": { metadata: {}, versions: { one: { added: 1, manifest: { versionName: "1.0", versionCode: 1, ...manifest } } } } },
+    });
+    const record = packages.get("org.example.app") ?? assert.fail("no record");
+    const input = { listings: [], index: [record.facts], channels: [], github: null, licenses: [] } satisfies FacetInput;
+    const answers = packageStatements([app("a", { index: [record.facts] })], [], { fdroid: { a: { permissions: record.permissions } }, izzy: {} }).apps["a"] ?? assert.fail("no answers");
+    return { noInternet: computeFacets(input, computeEvidence(input)).noInternet, yes: answers.yes, unknown: answers.unknown.filter((id) => id.startsWith("no-")) };
+  };
+  const never = ["no-internet", "no-location", "no-camera", "no-microphone", "no-contacts", "no-permissions"];
+  for (const damaged of [[{ name: null }], [{ name: " " }], [{}], [null], ["android.permission.INTERNET"], "android.permission.INTERNET", null]) {
+    for (const key of ["usesPermission", "usesPermissionSdk23"]) {
+      assert.deepEqual(read({ [key]: damaged }), { noInternet: null, yes: [], unknown: never }, `${key}: ${JSON.stringify(damaged)}`);
+    }
+  }
+  const beside = read({ usesPermission: [{ name: null }, { name: "android.permission.INTERNET" }, { name: "android.permission.CAMERA" }] });
+  assert.deepEqual(beside, { noInternet: false, yes: [], unknown: ["no-location", "no-microphone", "no-contacts"] }, "what is named beside it is asked for all the same");
+  assert.deepEqual(read({ usesPermission: [] }), { noInternet: true, yes: never, unknown: [] });
 });
 
 test("an index that names fewer permissions than it counts leaves the rest unknown", () => {
