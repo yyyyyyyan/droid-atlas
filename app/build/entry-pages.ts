@@ -394,6 +394,8 @@ export interface EntryReport {
   pageBytes: number;
   cards: number;
   cardBytes: number;
+  /** Pictures found in the card store instead of drawn. */
+  reused: number;
   /** Ids no page could be written for. */
   skipped: string[];
   milliseconds: number;
@@ -406,9 +408,10 @@ const AT_ONCE = 16;
  * Writes every entry page of a built site in place, from its own `index.html`
  * and catalog. Running it again gives the same files. Without the site's
  * address the pages carry no canonical and no preview address, no card is
- * drawn and no sitemap written: those need an absolute one.
+ * drawn and no sitemap written: those need an absolute one. `cards` is a
+ * directory that keeps the pictures between runs.
  */
-export async function writeEntryPages(root: string, address: string | null): Promise<EntryReport> {
+export async function writeEntryPages(root: string, address: string | null, cards: string | null = null): Promise<EntryReport> {
   const start = performance.now();
   const site = siteAddress(address);
   const source = readSource(join(root, "data"));
@@ -423,6 +426,7 @@ export async function writeEntryPages(root: string, address: string | null): Pro
     mkdirSync(dirname(join(root, path)), { recursive: true });
     writeFileSync(join(root, path), content);
   };
+  const store = site && cards ? cardStore(cards) : undefined;
   const drawn = new Set<string>();
   const keep = (picture: Buffer): string => {
     const path = `${CARDS}/${createHash("sha256").update(picture).digest("hex").slice(0, 16)}.png`;
@@ -438,7 +442,7 @@ export async function writeEntryPages(root: string, address: string | null): Pro
   const { apps } = source.catalog;
   const shown = source.catalog.regions.filter((region) => apps.some((app) => app.region === region.id));
   const mapped = shown.filter((region) => apps.some((app) => app.region === region.id && !isResource(app)));
-  write("index.html", homePage(template, shown, site, site ? keep(await drawHomeCard(mapped)) : ""));
+  write("index.html", homePage(template, shown, site, site ? keep(await drawHomeCard(mapped, store)) : ""));
   write("404.html", notFoundPage(template, site));
   write("robots.txt", robots(site));
   if (site) write("sitemap.xml", sitemap(pages, site));
@@ -446,12 +450,13 @@ export async function writeEntryPages(root: string, address: string | null): Pro
   const queue = [...pages];
   await Promise.all(Array.from({ length: AT_ONCE }, async () => {
     for (let page = queue.shift(); page; page = queue.shift()) {
-      const html = renderPage(template, page, site, site ? keep(await drawCard(page.card)) : null);
+      const html = renderPage(template, page, site, site ? keep(await drawCard(page.card, store)) : null);
       write(`${page.path}.html`, html);
       report.pages += 1;
       report.pageBytes += Buffer.byteLength(html);
     }
   }));
+  report.reused = store?.finish() ?? 0;
   report.milliseconds = Math.round(performance.now() - start);
   return report;
 }

@@ -136,6 +136,24 @@ test("a file larger than the host takes is refused by name, and one of exactly t
   assert.match(readFileSync(join(ROOT, "docs", "RELEASE.md"), "utf8"), / 25 MiB per file;/);
 });
 
+test("a site assembled with kept cards is the one assembled without them", async (t) => {
+  const { dist, notice } = await builtApp(t);
+  const cardStore = tempDir(t);
+  const assemble = async (options) => {
+    const out = join(tempDir(t), "site");
+    const lines = [];
+    assert.deepEqual(await assembleSite({ appDist: dist, thirdParty: notice, out, siteUrl: "https://atlas.example/", log: (line) => lines.push(line), ...options }), []);
+    return { files: digest(out), said: lines.join("\n") };
+  };
+  const plain = await assemble({});
+  const filled = await assemble({ cardStore });
+  const reused = await assemble({ cardStore });
+  assert.deepEqual(filled.files, plain.files);
+  assert.deepEqual(reused.files, plain.files);
+  assert.match(filled.said, /, 0 pictures kept/);
+  assert.doesNotMatch(reused.said, /, 0 pictures kept/);
+});
+
 test("required files, forbidden files and symbolic links", async (t) => {
   const { dist, notice } = await builtApp(t);
   const out = join(tempDir(t), "site");

@@ -86,6 +86,15 @@ test("the refresh tests the code before a catalog or an upstream cache is in the
   assert.deepEqual(STAGES.map(([stage]) => stage).slice(0, steps.length), steps);
 });
 
+test("the refresh keeps its cache once the preview cards are drawn into it, a failed build's downloads included", () => {
+  const { build } = jobs(read("refresh.yml"));
+  const site = build.indexOf("- id: site");
+  const save = build.indexOf("name: Save the upstream cache");
+  assert.ok(site !== -1 && site < save && save < build.indexOf("- id: e2e"));
+  assert.match(build.slice(site, save), /--card-store \.cache\/cards\n/);
+  assert.match(build.slice(save), /^name: Save the upstream cache\n {8}if: always\(\) && \(steps\.pipeline\.outcome == 'success' \|\| steps\.pipeline\.outcome == 'failure'\)\n/);
+});
+
 test("only the deploy jobs can publish, and only with a deploy target on the default branch after a good build", () => {
   const blocks = jobs(read("refresh.yml"));
   const publishing = Object.entries(blocks).filter(([, block]) => /pages: write|deploy-pages|wrangler|CLOUDFLARE_API_TOKEN/.test(block));

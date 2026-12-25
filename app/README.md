@@ -35,7 +35,8 @@ pnpm --filter @droid-atlas/app typecheck  # the app, then the service worker
 pnpm --filter @droid-atlas/app build      # both type-checks, then dist/
 pnpm --filter @droid-atlas/app preview    # serve dist/ (CSP and service worker active)
 pnpm run site                             # third-party notice, entry pages, completeness check of app/dist
-                                          # SITE_URL=https://…/ gives the pages their canonical and preview addresses
+                                          # SITE_URL=https://…/ gives the pages their canonical and preview addresses;
+                                          # their pictures are kept in .cache/cards
 pnpm run test:e2e                         # the independent journeys in tests/e2e, against app/dist
 
 # 4. A build meant for publication: fails while PRODUCT_REPOSITORY in src/product.ts is missing or a placeholder

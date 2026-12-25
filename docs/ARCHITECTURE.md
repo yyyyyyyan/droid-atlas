@@ -494,12 +494,12 @@ sees a hash, so the path in front of it says the one thing they need to know:
   hash, the hash decides.
 - Share, Copy link and the QR code hand out `/app/<id>`. Links with a hash
   keep working.
-- The last place is resumed only at the site's root.
 - A path is shown or handed out only where a page stands. An app whose id can
   have no page (§ Entry pages, Ids) keeps the root in the bar and is handed
   out as `#/app/<id>`; an id, category or region the catalog does not have
   shows the root. `servable` in `router/address.ts` decides about ids for the
   page writer and the app alike.
+- The last place is resumed only at the site's root.
 
 This is done at the router's environment (`router/browser.ts`, with the
 mapping in `router/address.ts`). The router writes and reads hashes and knows
@@ -691,7 +691,12 @@ image library's own text cannot read those files and silently takes a font of
 the machine. A name with a letter the fonts lack is left off its card, and
 the category stands in its place. A card is named by the hash of its bytes,
 so a changed card has a new address and no chat app shows an old one. 1,369
-cards take 13 seconds and 27 MB.
+cards take 13 seconds and 27 MB. Nearly all of that is the image library's
+work, so with `--card-store` a picture is kept from one run to the next and
+found again by its drawing, the options and the library's versions. Anything
+that would change the picture changes one of the three. A kept file is used
+only when its bytes match the hash in its name, and one that no page asks for
+is deleted. The daily refresh keeps the store in its cache.
 
 ### What is a history entry
 

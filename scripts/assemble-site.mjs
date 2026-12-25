@@ -3,12 +3,13 @@
  * Assembles the deployable site from the app build and checks that it is
  * complete before anything can publish it.
  *
- *   node scripts/assemble-site.mjs --app-dist app/dist --third-party <file> --out site [--site-url https://…/]
+ *   node scripts/assemble-site.mjs --app-dist app/dist --third-party <file> --out site [--site-url https://…/] [--card-store <dir>]
  *
  * The app build already carries `data/` (Vite copies `app/public/`). Added
  * here: `third-party-licenses.txt` at the root, and the entry pages with their
  * cards, `sitemap.xml`, `robots.txt` and `404.html`
- * (`app/build/entry-pages.ts`), with absolute addresses under `--site-url`.
+ * (`app/build/entry-pages.ts`), with absolute addresses under `--site-url`
+ * and unchanged cards from `--card-store`, which keeps them between runs.
  * Then every check below must pass, or the script exits 1 and the directory
  * must not be deployed:
  *
@@ -55,10 +56,10 @@ export const APP_JAVASCRIPT_BUDGET_KB = 87;
 /** Files one version of a Worker may have on Cloudflare's Free plan (docs/RELEASE.md §2.1). */
 export const HOST_FILE_LIMIT = 20_000;
 
-/** What a release check says of a site whose pages were written without its address. */
 /** The largest file it takes, 25 MiB (the same section). */
 export const HOST_FILE_BYTES = 25 * 1024 * 1024;
 
+/** What a release check says of a site whose pages were written without its address. */
 export const NO_ADDRESS = "entry pages: written without the site's address, so they have no canonical address, no preview picture and no sitemap; pass --site-url";
 
 function readJson(path) {
@@ -169,8 +170,8 @@ export function checkSite(site) {
   }
   for (const file of files) {
     if (isSymlink(join(site, file))) problems.push(`${file}: symbolic link`);
-    if (matchesAny(file, NEVER)) problems.push(`${file}: must never be published`);
     else if (statSync(join(site, file)).size > HOST_FILE_BYTES) problems.push(`${file}: over the ${HOST_FILE_BYTES / 1024 / 1024} MiB its host takes`);
+    if (matchesAny(file, NEVER)) problems.push(`${file}: must never be published`);
     if (/(^|\/)report\.(json|md)$/.test(file) && file !== "data/report.json" && file !== "data/report.md") problems.push(`${file}: a build report outside data/`);
   }
   if (files.length > HOST_FILE_LIMIT) problems.push(`${files.length} files, over the ${HOST_FILE_LIMIT} its host takes`);
@@ -202,18 +203,18 @@ export function checkSite(site) {
 }
 
 /** Copies the app build into `out` (emptied first) with the third-party notice, writes the entry pages, then checks it. */
-export async function assembleSite({ appDist, thirdParty, out, siteUrl = null, log = () => undefined }) {
+export async function assembleSite({ appDist, thirdParty, out, siteUrl = null, cardStore = null, log = () => undefined }) {
   if (!existsSync(join(appDist, "index.html"))) throw new Error(`${appDist}: no index.html; build the app first`);
   rmSync(out, { recursive: true, force: true });
   cpSync(appDist, out, { recursive: true, verbatimSymlinks: true });
   copyFileSync(thirdParty, join(out, "third-party-licenses.txt"));
-  log(describeEntryPages(await writeEntryPages(out, siteUrl)));
+  log(describeEntryPages(await writeEntryPages(out, siteUrl, cardStore)));
   return checkSite(out);
 }
 
 if (import.meta.main) {
   const { values } = parseArgs({
-    options: { "app-dist": { type: "string" }, "third-party": { type: "string" }, out: { type: "string" }, "check-only": { type: "string" }, "site-url": { type: "string" } },
+    options: { "app-dist": { type: "string" }, "third-party": { type: "string" }, out: { type: "string" }, "check-only": { type: "string" }, "site-url": { type: "string" }, "card-store": { type: "string" } },
   });
   let problems;
   let site;
@@ -222,9 +223,9 @@ if (import.meta.main) {
     problems = checkSite(site);
   } else if (values["app-dist"] && values["third-party"] && values.out) {
     site = values.out;
-    problems = await assembleSite({ appDist: values["app-dist"], thirdParty: values["third-party"], out: site, siteUrl: values["site-url"] || null, log: (line) => process.stderr.write(`${line}\n`) });
+    problems = await assembleSite({ appDist: values["app-dist"], thirdParty: values["third-party"], out: site, siteUrl: values["site-url"] || null, cardStore: values["card-store"] || null, log: (line) => process.stderr.write(`${line}\n`) });
   } else {
-    process.stderr.write("usage: assemble-site.mjs --app-dist <dir> --third-party <file> --out <dir> [--site-url <https://…/>]\n       assemble-site.mjs --check-only <site dir>\n");
+    process.stderr.write("usage: assemble-site.mjs --app-dist <dir> --third-party <file> --out <dir> [--site-url <https://…/>] [--card-store <dir>]\n       assemble-site.mjs --check-only <site dir>\n");
     process.exit(2);
   }
   for (const problem of problems) process.stderr.write(`${problem}\n`);

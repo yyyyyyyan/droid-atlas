@@ -11,7 +11,8 @@
  * takes its place.
  */
 
-import { readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { create, type Font } from "fontkit";
@@ -28,6 +29,52 @@ export interface CardText {
   /** Beside the product's name, at the foot. */
   corner: string | null;
   region: string | null;
+}
+
+/** Pictures kept from one run to the next. */
+export interface CardStore {
+  /** The picture kept under `key`, else the one `draw` gives, which is kept. */
+  picture(key: string, draw: () => Promise<Buffer>): Promise<Buffer>;
+  /** Deletes what this run did not ask for, and returns how many pictures it did not have to draw. */
+  finish(): number;
+}
+
+const digest = (content: string | Buffer): string => createHash("sha256").update(content).digest("hex");
+
+/**
+ * A store in a directory of its own, a file per picture. Its name holds the
+ * key and the hash of its bytes, so a file that was cut short or altered is
+ * drawn again. Files with other names are left alone.
+ */
+export function cardStore(directory: string): CardStore {
+  mkdirSync(directory, { recursive: true });
+  const found = readdirSync(directory).filter((name) => /^[0-9a-f]{64}-[0-9a-f]{64}\.png$/.test(name));
+  const byKey = new Map(found.map((name) => [name.slice(0, 64), name]));
+  const used = new Set<string>();
+  let reused = 0;
+  return {
+    async picture(key, draw) {
+      const before = byKey.get(key);
+      if (before) {
+        const picture = readFileSync(join(directory, before));
+        if (before === `${key}-${digest(picture)}.png`) {
+          used.add(before);
+          reused += 1;
+          return picture;
+        }
+      }
+      const picture = await draw();
+      const name = `${key}-${digest(picture)}.png`;
+      writeFileSync(join(directory, `${name}.part`), picture);
+      renameSync(join(directory, `${name}.part`), join(directory, name));
+      used.add(name);
+      return picture;
+    },
+    finish() {
+      for (const name of found) if (!used.has(name)) rmSync(join(directory, name), { force: true });
+      return reused;
+    },
+  };
 }
 
 const EDGE = 24;
@@ -153,12 +200,16 @@ function foot(corner: string | null, region: string | null): string {
     + (right ? line(ui, right, 34, CARD.width - EDGE - 8 - width(ui, right, 34), base, shade("accent", region)) : "");
 }
 
-function picture(content: string): Promise<Buffer> {
+const PNG = { palette: true, colours: 32, dither: 0, effort: 1 } as const;
+
+/** Nearly all of a card's time goes into this step. Its result follows from the drawing, the options and the library's versions, so these are what a kept picture is found by. */
+function picture(content: string, store?: CardStore): Promise<Buffer> {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${CARD.width}" height="${CARD.height}"><rect width="100%" height="100%"/>${content}</svg>`;
-  return sharp(Buffer.from(svg)).png({ palette: true, colours: 32, dither: 0, effort: 1 }).toBuffer();
+  const draw = (): Promise<Buffer> => sharp(Buffer.from(svg)).png(PNG).toBuffer();
+  return store ? store.picture(digest(JSON.stringify([sharp.versions, PNG, svg])), draw) : draw();
 }
 
-export function drawCard({ over, title, corner, region }: CardText): Promise<Buffer> {
+export function drawCard({ over, title, corner, region }: CardText, store?: CardStore): Promise<Buffer> {
   const { display, ui } = typefaces();
   const above = over !== null && runs(ui, over) ? over : null;
   const named = runs(display, title.replace(/\s+/g, " ").trim()) !== null;
@@ -175,11 +226,11 @@ export function drawCard({ over, title, corner, region }: CardText): Promise<Buf
   lines.forEach((part, index) => {
     text += line(display, part, size, left - size * 0.04, Math.round(y + size * (0.86 + index * 1.02)), shade("on", region));
   });
-  return picture(`<rect x="${EDGE}" y="${EDGE}" width="${TILE.width}" height="${TILE.height}" rx="48" fill="${shade("container", region)}"/>${text}${foot(corner, region)}`);
+  return picture(`<rect x="${EDGE}" y="${EDGE}" width="${TILE.width}" height="${TILE.height}" rx="48" fill="${shade("container", region)}"/>${text}${foot(corner, region)}`, store);
 }
 
 /** The site's own card: a tile for each region that holds apps, in the map's colors. */
-export function drawHomeCard(regions: readonly { id: string; name: string }[]): Promise<Buffer> {
+export function drawHomeCard(regions: readonly { id: string; name: string }[], store?: CardStore): Promise<Buffer> {
   const { ui } = typefaces();
   const columns = regions.length > 9 ? 4 : 3;
   const rows = Math.max(1, Math.ceil(regions.length / columns));
@@ -196,5 +247,5 @@ export function drawHomeCard(regions: readonly { id: string; name: string }[]): 
     return `<rect x="${x}" y="${y}" width="${inRow === columns ? wide : span}" height="${tall}" rx="22" fill="${shade("container", id)}"/>`
       + lines.map((part, at) => line(ui, part, 30, x + 20, y + 44 + at * 36, shade("accent", id))).join("");
   });
-  return picture(tiles.join("") + foot(null, null));
+  return picture(tiles.join("") + foot(null, null), store);
 }

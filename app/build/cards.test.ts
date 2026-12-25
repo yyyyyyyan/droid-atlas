@@ -1,7 +1,9 @@
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import sharp from "sharp";
-import { CARD, drawCard, drawHomeCard, fitTitle, PLACE_STEPS } from "./cards.ts";
+import { CARD, cardStore, drawCard, drawHomeCard, fitTitle, PLACE_STEPS } from "./cards.ts";
 
 const card = { over: "Browsers", title: "Fennec", corner: "Web & World", region: "world" };
 
@@ -45,6 +47,31 @@ describe("a preview card", () => {
       expect((await sharp(png).metadata()).width).toBe(CARD.width);
     }
   });
+});
+
+test("a kept picture is used while its drawing is the same, drawn again when its file is damaged, and dropped once nothing asks for it", async () => {
+  const directory = mkdtempSync(join(tmpdir(), "cards-"));
+  const files = (): string[] => readdirSync(directory).sort();
+  const run = async (...titles: string[]): Promise<number> => {
+    const store = cardStore(directory);
+    for (const title of titles) expect((await drawCard({ ...card, title }, store)).equals(await drawCard({ ...card, title }))).toBe(true);
+    return store.finish();
+  };
+  try {
+    writeFileSync(join(directory, "notes.txt"), "someone else's");
+    expect(await run("Fennec", "Fennek")).toBe(0);
+    const first = files();
+    expect(first).toHaveLength(3);
+    expect(await run("Fennec", "Fennek")).toBe(2);
+    for (const file of first.filter((name) => name.endsWith(".png"))) writeFileSync(join(directory, file), "cut");
+    expect(await run("Fennec", "Fennek")).toBe(0);
+    expect(files()).toEqual(first);
+    expect(await run("Fennec")).toBe(1);
+    expect(files()).toHaveLength(2);
+    expect(files()).toContain("notes.txt");
+  } finally {
+    rmSync(directory, { recursive: true });
+  }
 });
 
 describe("the name on a card", () => {
