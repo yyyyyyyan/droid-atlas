@@ -21,6 +21,7 @@ import { useServices } from "../services.ts";
 import { Icon, Mark } from "../ui/Icon.tsx";
 import { LensGlyph } from "../ui/LevelHead.tsx";
 import { RouteLink } from "../ui/Link.tsx";
+import { QUESTION } from "../ui/Lead.tsx";
 import { Mosaic } from "../ui/Mosaic.tsx";
 import { openFiltersOnArrival } from "../ui/AppList.tsx";
 import { resultSet } from "../ui/results.ts";
@@ -90,7 +91,7 @@ export function Explore() {
             <h2 class="overline" id="lenses-title">Quick filters</h2>
             {model.abilities && (
               <RouteLink route={ALL_APPS} class="guides-line find-line" onFollow={openFiltersOnArrival}>
-                <span class="guides-name">Find by what it does</span>
+                <span class="guides-name">{QUESTION}</span>
                 <Icon name="next" size={18} />
               </RouteLink>
             )}

@@ -47,7 +47,7 @@ import {
 import type { Entry } from "../catalog/model.ts";
 import { PLACES } from "../../../schema/abilities.ts";
 import { plural } from "../lib/format.ts";
-import { sheetOf, withParams } from "../router/route.ts";
+import { ALL_APPS, sheetOf, withParams } from "../router/route.ts";
 import { isWide, listWidth, useServices } from "../services.ts";
 import type { Density } from "../state/settings.ts";
 import { BottomSheet, SheetHandle } from "./BottomSheet.tsx";
@@ -154,7 +154,7 @@ function sortApplies(sort: SortId, scope: readonly Entry[]): boolean {
 export function AppList({
   scope, natural, implied = [], within, hiddenGroups = [], mixed = false, noun = "entry", nounPlural = "entries", label, stripStart, quiet = false, metaOf, marksOf, whenEmpty, children,
 }: Props) {
-  const { navigation, vocabulary, settings, model } = useServices();
+  const { router, navigation, vocabulary, settings, model } = useServices();
   const route = navigation.value.route;
   const { query, apply } = useListQuery(implied);
   const density = settings.value.value.density;
@@ -267,6 +267,12 @@ export function AppList({
     return ids.filter((id, index, all) => all.indexOf(id) === index).map((id) => sortDef(vocabulary, id));
   }, [vocabulary, scope, natural, query.text.trim() !== "", sort]);
 
+  /** Takes a choice out of the sentence. The page's own leads to the list of all apps, which every other choice goes along to. */
+  const removeChoice = (key: string): void => {
+    if (implied.includes(key)) router.replace(withParams({ ...route, path: ALL_APPS.path }, queryParams(query)));
+    else apply(toggleFilter(vocabulary, query, key));
+  };
+
   const chooseSort = (chosen: SortId): void => {
     const fallback = effectiveSort({ ...query, sort: null }, { natural });
     apply({ ...query, sort: chosen === fallback ? null : chosen });
@@ -278,7 +284,8 @@ export function AppList({
   /* While a query is typed on a phone the results come first, and the choices are chips like every other filter. */
   const lead = quiet ? null : sentence;
   const activeDefs = query.filters.filter((key) => !lead?.some((part) => part.key === key)).map((key) => vocabulary.def(key)).filter((def): def is FilterDef => def !== undefined);
-  const asked = useMemo(() => [...implied, ...query.filters].flatMap((key) => vocabulary.def(key)?.ability ?? []), [vocabulary, implied.join(","), query.filters]);
+  /* A narrow row cuts its last line short, so what the reader chose stands before what the page is about. */
+  const asked = useMemo(() => [...query.filters, ...implied].flatMap((key) => vocabulary.def(key)?.ability ?? []), [vocabulary, implied.join(","), query.filters]);
   const current = sortDef(vocabulary, sort);
   const note = useMemo(() => sortNote(model, results, sort), [model, results, sort]);
   const statedBy = useMemo(
@@ -391,7 +398,7 @@ export function AppList({
 
   return (
     <section class="list" aria-label={label} ref={sectionRef}>
-      {model.abilities && !quiet && <Lead parts={lead} onAsk={() => setPanelOpen(true)} onRemove={(key) => apply(toggleFilter(vocabulary, query, key))} />}
+      {model.abilities && !quiet && <Lead parts={lead} onAsk={() => setPanelOpen(true)} onRemove={removeChoice} />}
       <div class="bar" data-sticky-bar>
         {!quiet && tools}
         {active}
@@ -423,7 +430,7 @@ export function AppList({
                 selected={entry.app.id === selectedId}
                 sort={current.measure ? sort : undefined}
                 meta={metaOf?.(entry)}
-                proof={asked.length > 0 ? proofFor(entry, asked) ?? undefined : undefined}
+                proof={asked.length > 0 ? proofFor(model, entry, asked) ?? undefined : undefined}
                 marks={marksOf?.(entry)}
                 search={query.text.trim() || undefined}
                 words={words}
@@ -441,6 +448,7 @@ export function AppList({
         scope={scope}
         query={query}
         offered={offered}
+        implied={implied}
         sentence={sentence}
         resultCount={results.length}
         noun={noun}
@@ -526,6 +534,8 @@ interface PanelProps {
   query: Query;
   /** The tokens this list offers: everything the vocabulary has except what the page itself stands for. */
   offered: readonly FilterDef[];
+  /** What the page itself stands for. */
+  implied: readonly string[];
   /** What the choices add up to; null while no ability is among them. */
   sentence: readonly SentencePart[] | null;
   resultCount: number;
@@ -607,7 +617,7 @@ function AntiFeatureOptions({ defs, vocabulary, query, counts, onChange }: {
   );
 }
 
-function FilterPanel({ open, onClose, onClosed, scope, query, offered, sentence, resultCount, noun, nounPlural, onChange }: PanelProps) {
+function FilterPanel({ open, onClose, onClosed, scope, query, offered, implied, sentence, resultCount, noun, nounPlural, onChange }: PanelProps) {
   const { vocabulary, model } = useServices();
   const [expanded, setExpanded] = useState<ReadonlySet<GroupId>>(new Set());
   const counts = useMemo(
@@ -623,7 +633,7 @@ function FilterPanel({ open, onClose, onClosed, scope, query, offered, sentence,
         <button type="button" class="link-btn" disabled={query.filters.length === 0} onClick={() => onChange({ ...query, filters: [] })}>Clear all</button>
         <button type="button" class="icon-btn" aria-label="Close filters" onClick={onClose}><Icon name="close" /><Tip text="Close" keys="Esc" at="end" /></button>
       </header>
-      {model.abilities && <PanelLead parts={sentence} />}
+      {model.abilities && <PanelLead parts={sentence} fixed={implied} onRemove={(key) => onChange(toggleFilter(vocabulary, query, key))} />}
       <div class="bsheet-body" data-sheet-scroll>
         {open && GROUPS.map((group) => {
           const isFact = FACT_GROUPS.includes(group.id) || PLACES.some((place) => place === group.id);

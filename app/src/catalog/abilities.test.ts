@@ -5,7 +5,7 @@ import { ABILITIES, abilityLabel, declaredWords, proofFor, readPackages, sentenc
 import { abilitiesFor, factsFor, rowChips } from "./facts.ts";
 import { abilityNote, buildVocabulary, countOptions, describeQuery, parseQuery, queryParams, runQuery, toggleFilter } from "./filters.ts";
 import { app, catalog, listing } from "./fixtures.ts";
-import { buildModel, type Model } from "./model.ts";
+import { buildModel, type Entry, type Model } from "./model.ts";
 import type { IndexFacts } from "./schema.ts";
 
 const NOW = Date.parse("2026-11-11T00:00:00Z");
@@ -84,10 +84,12 @@ describe("the sentence", () => {
     expect(say("photo,r:system,r:personal,c:launchers,c:system-tools", 2)).toBe("2 apps that accept a photo you share");
   });
 
-  test("what the page itself stands for is said without a control", () => {
+  test("what the page itself stands for is a choice like the others, in the same order", () => {
     const parts = sentenceFor(vocabulary, parseQuery(vocabulary, { f: "photo" }), 2, ["no-internet"]);
     expect(parts?.map((part) => part.text).join("")).toBe("2 apps that accept a photo you share and never ask for the internet");
-    expect(parts?.flatMap((part) => part.key ?? [])).toEqual(["photo"]);
+    expect(parts?.flatMap((part) => part.key ?? [])).toEqual(["photo", "no-internet"]);
+    expect(say("no-camera", 2, "", ["no-internet"])).toBe("2 apps that never ask for the internet and never ask for the camera");
+    expect(say("", 2, "", ["no-internet"])).toBeNull();
   });
 });
 
@@ -100,10 +102,13 @@ describe("the filters", () => {
     expect(ids("photo", "beta")).toEqual(["b"]);
   });
 
-  test("the internet is one filter: the indexes answer where one lists the app, the package elsewhere", () => {
+  test("the internet is one filter: the part answers for every app it knows, the index's facet for one it does not", () => {
     expect(ids("no-internet")).toEqual(["a", "b"]);
-    const contradicting = buildModel(catalog({ apps: APPS }), NOW, { ...PACKAGES, c: can(["no-internet", "tile"]) });
-    expect(ids("no-internet", "", contradicting)).toEqual(["a", "b"]);
+    const contradicting = buildModel(catalog({ apps: APPS }), NOW, { ...PACKAGES, a: can(["tile"]), c: can(["no-internet", "tile"]) });
+    expect(ids("no-internet", "", contradicting)).toEqual(["b", "c"]);
+    expect(rowChips(contradicting, contradicting.byId.get("a") ?? entry("a"), new Set()).map((chip) => chip.key)).not.toContain("no-internet");
+    const { a: _a, ...rest } = PACKAGES;
+    expect(ids("no-internet", "", buildModel(catalog({ apps: APPS }), NOW, rest))).toEqual(["a", "b"]);
     expect(vocabulary.defs.filter((def) => def.key === "no-internet")).toHaveLength(1);
     expect(vocabulary.lenses.map((lens) => lens.key)).toContain("no-internet");
   });
@@ -143,27 +148,53 @@ describe("the line above the rows", () => {
 
 describe("what a row and the details say", () => {
   test("the version and what it declares, in a known word first", () => {
-    expect(proofFor(entry("a"), ["tile"])).toBe("1.0 declares 9 switches (tiles)");
-    expect(proofFor(entry("c"), ["tile"])).toBe("1.0 declares 1 switch (tile)");
-    expect(proofFor(entry("b"), ["photo", "no-internet"])).toBe("1.0 declares photo sharing (image/png), no internet permission");
-    expect(proofFor(entry("d"), ["photo"])).toBeNull();
+    expect(proofFor(model, entry("a"), ["tile"])).toBe("1.0 declares 9 switches (tiles)");
+    expect(proofFor(model, entry("c"), ["tile"])).toBe("1.0 declares 1 switch (tile)");
+    expect(proofFor(model, entry("b"), ["photo", "no-internet"])).toBe("1.0 declares photo sharing (image/png), no internet permission");
+    expect(proofFor(model, entry("d"), ["photo"])).toBeNull();
   });
 
-  test("what an index answers is said of the index's version", () => {
-    expect(proofFor(entry("a"), ["tile", "no-camera"])).toBe("1.0 declares 9 switches (tiles) · 2.0 declares no camera permission");
+  test("what an index is quoted for is said by the index's name, never with a version of the package", () => {
+    expect(proofFor(model, entry("a"), ["tile", "no-camera"])).toBe("1.0 declares 9 switches (tiles) · F-Droid lists no camera permission");
+    const capped = { ...entry("a"), can: { ...can(["no-camera"], [], null), until: { "no-camera": 30 } } };
+    expect(proofFor(model, capped, ["no-camera"])).toBe("F-Droid lists camera permission up to Android 11");
+  });
+
+  test("a package whose permissions were read is quoted itself, with its version, whoever else lists the app", () => {
+    const read = { ...entry("a"), can: can(["tile", "no-camera"], [], { from: "fdroid", tiles: 9, permissions: 2 }) };
+    expect(proofFor(model, read, ["tile", "no-camera"])).toBe("1.0 declares 9 switches (tiles), no camera permission");
+    const facts = factsFor(model, read);
+    expect(facts.find((fact) => fact.key === "never")?.lines[0]?.sources).toEqual(["Its package (1.0)"]);
+    expect(facts.find((fact) => fact.key === "permissions")?.lines.map((line) => [line.value, line.sources])).toEqual([["0", ["F-Droid"]], ["2", ["Its package (1.0)"]]]);
+    const agreeing = { ...read, can: can(["no-camera"], [], { permissions: 0 }) };
+    expect(factsFor(model, agreeing).find((fact) => fact.key === "permissions")?.lines.map((line) => [line.value, line.sources])).toEqual([["0", ["F-Droid"]]]);
+  });
+
+  test("an app that asks for nothing but its own permission has the claim and the figure agree", () => {
+    const own = (count: number, yes: AbilityId[] = ["no-permissions"]) => ({ ...entry("b"), can: can(yes, [], { permissions: count }) });
+    const details = (from: Entry) => factsFor(model, from).find((fact) => fact.key === "permissions")?.lines.map((line) => [line.value, line.detail]);
+    expect(details(own(1))).toEqual([["1", "The app’s own"]]);
+    expect(details(own(2))).toEqual([["2", "All the app’s own"]]);
+    expect(details(own(0))).toEqual([["0", null]]);
+    expect(details(own(1, []))).toEqual([["1", null]]);
+    expect(proofFor(model, own(1), ["no-permissions"])).toBe("1.0 declares no permissions but the app’s own");
+    expect(proofFor(model, own(0), ["no-permissions"])).toBe("1.0 declares no permissions");
+    const listed = { ...entry("a"), app: app({ id: "a", index: [facts({ permissionCount: 1 })] }), can: can(["no-permissions"], [], null) };
+    expect(factsFor(model, listed).find((fact) => fact.key === "permissions")?.lines).toMatchObject([{ value: "1", detail: "The app’s own", sources: ["F-Droid"] }]);
+    expect(proofFor(model, listed, ["no-permissions"])).toBe("F-Droid lists no permissions but the app’s own");
   });
 
   test("a permission still declared for earlier versions is said to be, on the row and in the details", () => {
     const older = { ...entry("d"), can: { ...can(["no-camera"]), until: { "no-camera": 30 } } };
-    expect(proofFor(older, ["no-camera"])).toBe("1.0 declares camera permission up to Android 11");
+    expect(proofFor(model, older, ["no-camera"])).toBe("1.0 declares camera permission up to Android 11");
     expect(factsFor(model, older).find((fact) => fact.key === "never")?.lines[0]?.links?.map((link) => link.label)).toEqual(["Camera (declared up to Android 11)"]);
   });
 
   test("Tasker roles, any file, and a version that is missing or long", () => {
     const of = (read: Parameters<typeof can>[2]) => ({ ...entry("b"), can: can(["tasker", "photo", "text"], [], read) });
     expect(declaredWords(of({ tasker: ["action-edit", "action-fire", "event-edit"] }), "tasker")).toBe("Tasker actions and events");
-    expect(proofFor(of({ types: { photo: "*/*", text: "*/*" }, version: null }), ["photo", "text"])).toBe("This version declares sharing of any file");
-    expect(proofFor(of({ version: "2026.11.24-nightly" }), ["tasker"])).toBe("2026.11.24-… declares Tasker");
+    expect(proofFor(model, of({ types: { photo: "*/*", text: "*/*" }, version: null }), ["photo", "text"])).toBe("This version declares sharing of any file");
+    expect(proofFor(model, of({ version: "2026.11.24-nightly" }), ["tasker"])).toBe("2026.11.24-… declares Tasker");
   });
 
   test("the details list each ability with the size of its list, and what is never asked for beside the permissions", () => {
@@ -173,10 +204,10 @@ describe("what a row and the details say", () => {
     ]);
     expect(abilitiesFor(model, entry("e"))).toEqual([]);
     const never = factsFor(model, entry("b")).find((fact) => fact.key === "never");
-    expect(never?.lines[0]?.sources).toEqual(["Its package"]);
+    expect(never?.lines[0]?.sources).toEqual(["Its package (1.0)"]);
     expect(never?.lines[0]?.links?.map((link) => link.label)).toEqual(["Internet"]);
     expect(factsFor(model, entry("a")).find((fact) => fact.key === "never")?.lines[0]?.sources).toEqual(["F-Droid"]);
-    expect(factsFor(model, entry("b")).find((fact) => fact.key === "permissions")?.lines[0]).toMatchObject({ value: "4", sources: ["Its package"] });
+    expect(factsFor(model, entry("b")).find((fact) => fact.key === "permissions")?.lines[0]).toMatchObject({ value: "4", sources: ["Its package (1.0)"] });
     expect(factsFor(model, entry("e")).find((fact) => fact.key === "permissions")?.lines[0]?.value).toBe("Unknown");
   });
 

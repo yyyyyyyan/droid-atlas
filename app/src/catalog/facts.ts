@@ -15,7 +15,7 @@
  */
 
 import { androidVersion, compactNumber, fileSize, formatDate, formatDateRange, parseTime, plural, shortDate, timeAgo } from "../lib/format.ts";
-import { ABILITIES, abilityLabel, answerOf, choiceLabel, declaredWords, untilWords, type AbilityId } from "./abilities.ts";
+import { ABILITIES, abilityLabel, answerOf, choiceLabel, declaredWords, ownPermissions, quotedIndex, untilWords, type AbilityId } from "./abilities.ts";
 import { isBareLicense, licenseTerms, ownerLabel, repositoryOwner } from "./fact-tokens.ts";
 import { antiFeatureMeaning, antiFeatureName, downloadSortOrigin, type SortId } from "./filters.ts";
 import { originName, type Entry, type Model } from "./model.ts";
@@ -614,7 +614,8 @@ function state(facts: Fact[], key: string, label: string, tone: Tone, value: str
   else fact.lines.push({ value, tone, detail, quote, sources });
 }
 
-function indexFacts(model: Model, indexes: readonly IndexFacts[], facts: Fact[]): void {
+function indexFacts(model: Model, entry: Entry, facts: Fact[]): void {
+  const indexes = entry.app.index;
   const each = (add: (index: IndexFacts, source: string[]) => void): void => {
     for (const index of indexes) add(index, [originName(model, index.origin)]);
   };
@@ -624,7 +625,7 @@ function indexFacts(model: Model, indexes: readonly IndexFacts[], facts: Fact[])
   each((index, source) => {
     if (index.sizeBytes) state(facts, "size", "APK size", "neutral", fileSize(index.sizeBytes), source);
   });
-  each((index, source) => state(facts, "permissions", "Permissions", "neutral", String(index.permissionCount), source));
+  each((index, source) => state(facts, "permissions", "Permissions", "neutral", String(index.permissionCount), source, ownPermissions(entry, index.permissionCount)));
   each((index, source) => {
     if (index.author) state(facts, "author", "Author", "neutral", index.author, source);
   });
@@ -724,8 +725,11 @@ export function ownerOthers(model: Model, entry: Entry): OthersPart[] {
   return parts;
 }
 
-/** Who states what only the package says. */
-const PACKAGE_SOURCE = "Its package";
+/** The package as the source of a statement, with the version that was read. */
+function packageSource(entry: Entry): string {
+  const version = entry.can?.read?.version;
+  return version ? `Its package (${version})` : "Its package";
+}
 
 /** The list an ability leads to. */
 function abilityLink(model: Model, id: AbilityId, label: string): FactLink {
@@ -748,7 +752,7 @@ export function abilitiesFor(model: Model, entry: Entry): AbilityFact[] {
   }));
 }
 
-/** "Never asks for" and each permission by name, said by the indexes where one lists the app, else by its package. */
+/** "Never asks for" and each permission by name, with the source quoted for them. */
 function neverAsked(model: Model, entry: Entry, facts: Fact[]): void {
   const none = answerOf(entry, "no-permissions") === "yes";
   const links = ABILITIES.filter(({ id, place }) => place === "permissions" && answerOf(entry, id) === "yes" && (!none || id === "no-permissions")).map(({ id }) => {
@@ -757,8 +761,8 @@ function neverAsked(model: Model, entry: Entry, facts: Fact[]): void {
     return abilityLink(model, id, until ? `${name} (declared ${until})` : name);
   });
   if (links.length === 0) return;
-  const origins = entry.app.index.map((index) => index.origin);
-  facts.push({ key: "never", label: "Never asks for", lines: [{ value: "", tone: "neutral", detail: null, quote: null, sources: origins.length > 0 ? names(model, origins) : [PACKAGE_SOURCE], links }] });
+  const index = quotedIndex(entry);
+  facts.push({ key: "never", label: "Never asks for", lines: [{ value: "", tone: "neutral", detail: null, quote: null, sources: [index ? originName(model, index.origin) : packageSource(entry)], links }] });
 }
 
 /** The sheet's details. Every line that states something names who states it. Versions, dates and counts are in `statisticsFor`. */
@@ -786,7 +790,7 @@ export function factsFor(model: Model, entry: Entry): Fact[] {
     state(facts, "no-internet", "Network", "good", "No internet permission", names(model, app.evidence.noInternet));
   }
 
-  indexFacts(model, app.index, facts);
+  indexFacts(model, entry, facts);
 
   if (app.github?.movedTo) state(facts, "moved", "Repository", "neutral", `Moved to ${app.github.movedTo}`, ["GitHub"]);
   if (app.github?.forkOf) state(facts, "fork", "Fork", "neutral", `Forked from ${app.github.forkOf}`, ["GitHub"]);
@@ -805,10 +809,14 @@ export function factsFor(model: Model, entry: Entry): Fact[] {
     const name = originName(model, channel.type);
     state(facts, `stale-${channel.type}`, "Listing", "caution", `No longer in ${name}`, [name]);
   }
+  /* The package's own count stands beside an index's only where it is another one. */
+  const counted = entry.can?.read?.permissions;
+  if (counted !== undefined && !app.index.some((index) => index.permissionCount === counted)) {
+    state(facts, "permissions", "Permissions", "neutral", String(counted), [packageSource(entry)], ownPermissions(entry, counted));
+  }
   /* No index carries the app, so nobody states these two. "Unknown" is said where a reader would otherwise take silence for "none". */
   if (!entry.resource && app.index.length === 0) {
-    const counted = entry.can?.read?.permissions;
-    state(facts, "permissions", "Permissions", "neutral", counted === undefined ? "Unknown" : String(counted), counted === undefined ? [] : [PACKAGE_SOURCE]);
+    if (counted === undefined) state(facts, "permissions", "Permissions", "neutral", "Unknown", []);
     state(facts, "anti-unknown", "Anti-features", "neutral", "Unknown", []);
   }
   return facts;

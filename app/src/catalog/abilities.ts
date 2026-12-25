@@ -13,7 +13,7 @@ import { ABILITIES, SHARED_TYPES, type AbilityId, type Answer, type PlaceId, typ
 import type { AppAbilities, PackageRead, PackagesPart } from "../../../schema/parts.ts";
 import { androidName } from "../lib/format.ts";
 import type { Query, Vocabulary } from "./filters.ts";
-import type { Entry } from "./model.ts";
+import { originName, type Entry, type Model } from "./model.ts";
 
 export { ABILITIES, type AbilityId };
 
@@ -121,12 +121,29 @@ export function readPackages(value: unknown): PackagesPart["apps"] | null {
   return apps;
 }
 
-/** Whether an entry has an ability. What the indexes state of the internet stands on its own, with or without the part. */
+/** Whether an entry has an ability, as the part says; for an entry it says nothing of, what the indexes state of the internet. */
 export function answerOf(entry: { app: Entry["app"]; can: AppAbilities | null }, id: AbilityId): Answer {
-  const stated = id === "no-internet" ? entry.app.facets.noInternet : null;
-  if (stated !== null) return stated ? "yes" : "no";
-  if (!entry.can || entry.can.unknown.includes(id)) return "unknown";
-  return entry.can.yes.includes(id) ? "yes" : "no";
+  const { can } = entry;
+  if (!can) {
+    const stated = id === "no-internet" ? entry.app.facets.noInternet : null;
+    return stated === null ? "unknown" : stated ? "yes" : "no";
+  }
+  return can.yes.includes(id) ? "yes" : can.unknown.includes(id) ? "unknown" : "no";
+}
+
+/**
+ * The index whose list of permissions the app quotes for an entry: the first
+ * that lists it, and none where the package's own list was read, which is
+ * then the one quoted (`AppAbilities.until`).
+ */
+export function quotedIndex(entry: Entry): Entry["app"]["index"][number] | null {
+  return entry.can?.read?.permissions === undefined ? entry.app.index[0] ?? null : null;
+}
+
+/** Said of `count` permissions when none of them is asked of the phone: the app names them under its own package id. */
+export function ownPermissions(entry: Entry, count: number): string | null {
+  if (count === 0 || answerOf(entry, "no-permissions") !== "yes") return null;
+  return count === 1 ? "The app’s own" : "All the app’s own";
 }
 
 /** A stretch of the sentence: words, or with `key` a choice, whose control takes that filter away. */
@@ -146,13 +163,13 @@ const MOST_PLACES = 3;
 /**
  * "23 apps in Media that accept a photo you share and never ask for the
  * internet": what a list holds while an ability is in force. Null when none
- * is. An ability the page itself stands for is said too, without a control.
- * The first part is the count.
+ * is. An ability the page itself stands for (`implied`) is a choice like the
+ * others. The first part is the count.
  */
 export function sentenceFor(vocabulary: Vocabulary, query: Query, count: number, implied: readonly string[] = []): SentencePart[] | null {
-  const abilities = query.filters.filter((key) => vocabulary.def(key)?.ability);
-  if (abilities.length === 0) return null;
-  const phrase = (id: string): string => (isAbility(id) ? (count === 1 ? singular(WORDS[id].phrase) : WORDS[id].phrase) : id);
+  if (!query.filters.some((key) => vocabulary.def(key)?.ability)) return null;
+  const abilities = ABILITIES.map(({ id }) => id).filter((id) => query.filters.includes(id) || implied.includes(id));
+  const phrase = (id: AbilityId): string => (count === 1 ? singular(WORDS[id].phrase) : WORDS[id].phrase);
   const places = query.filters.filter((key) => vocabulary.def(key)?.choice === "place");
   const text = query.text.trim();
   return [
@@ -160,7 +177,7 @@ export function sentenceFor(vocabulary: Vocabulary, query: Query, count: number,
     ...(places.length > 0 && places.length <= MOST_PLACES ? [{ text: " in " }, ...listed(places.map((key) => ({ text: vocabulary.def(key)?.label ?? key, key })), "or")] : []),
     ...(text ? [{ text: ` matching “${text}”` }] : []),
     { text: " that " },
-    ...listed([...abilities.map((key) => ({ text: phrase(key), key })), ...implied.filter((key) => vocabulary.def(key)?.ability).map((key) => ({ text: phrase(key) }))], "and"),
+    ...listed(abilities.map((key) => ({ text: phrase(key), key })), "and"),
   ];
 }
 
@@ -178,6 +195,7 @@ export function declaredWords(entry: Entry, id: AbilityId): string {
   const until = untilWords(entry, id);
   if (until) return `${words.slice(3)} ${until}`;
   const read = entry.can?.read;
+  if (id === "no-permissions" && (read?.permissions ?? quotedIndex(entry)?.permissionCount ?? 0) > 0) return `${words} but the app’s own`;
   if (id === "tile" || id === "widget") {
     const count = (id === "tile" ? read?.tiles : read?.widgets) ?? 1;
     return count === 1 ? `1 ${words}` : `${count.toLocaleString("en")} ${words.replace(/(switch)|(tile|widget)/g, (word) => (word === "switch" ? "switches" : `${word}s`))}`;
@@ -194,18 +212,19 @@ export function declaredWords(entry: Entry, id: AbilityId): string {
 const VERSION_SHOWN = 12;
 
 /**
- * "4.1.0 declares 9 switches (tiles), no internet permission": what a row
- * says for the abilities in force. The version is the one the words are
- * true of, so where an index answers for a version other than the one read,
- * each is said. Null when the entry has none of them.
+ * "4.1.0 declares 9 switches (tiles) · F-Droid lists no internet
+ * permission": what a row says for the abilities in force, each after the
+ * source it quotes, which is the version of the package that was read or an
+ * index by name. Null when the entry has none of them.
  */
-export function proofFor(entry: Entry, ids: readonly AbilityId[]): string | null {
-  const byVersion = new Map<string, Set<string>>();
+export function proofFor(model: Model, entry: Entry, ids: readonly AbilityId[]): string | null {
+  const bySource = new Map<string, Set<string>>();
   for (const id of ids) {
     if (answerOf(entry, id) !== "yes") continue;
-    const version = (id.startsWith("no-") && entry.app.index[0] ? entry.app.index[0].version : entry.can?.read?.version) ?? "This version";
-    byVersion.set(version, (byVersion.get(version) ?? new Set()).add(declaredWords(entry, id)));
+    const index = id.startsWith("no-") ? quotedIndex(entry) : null;
+    const version = entry.can?.read?.version ?? "This version";
+    const source = index ? `${originName(model, index.origin)} lists` : `${version.length > VERSION_SHOWN ? `${version.slice(0, VERSION_SHOWN - 1)}…` : version} declares`;
+    bySource.set(source, (bySource.get(source) ?? new Set()).add(declaredWords(entry, id)));
   }
-  const said = [...byVersion].map(([version, words]) => `${version.length > VERSION_SHOWN ? `${version.slice(0, VERSION_SHOWN - 1)}…` : version} declares ${[...words].join(", ")}`);
-  return said.join(" · ") || null;
+  return [...bySource].map(([source, words]) => `${source} ${[...words].join(", ")}`).join(" · ") || null;
 }
