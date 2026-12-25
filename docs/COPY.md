@@ -199,6 +199,9 @@ so 12 apps with no answer are left out."
 - Errors and empty states that say what to do next, in one sentence.
 - "How to use it" in About: at most six lines, each saying only what a person
   cannot learn by looking at the screen.
+- One line over the drawn phone, "Press a place, then choose what the app does
+  there". A drawing has no sign of its own that it is a control, so here rule 6
+  gives way.
 - Notices a license requires (credit, license, changes made). They are not
   copy and are not trimmed; they live on *Sources and licenses* and in a
   sheet's *Sources and credits*, both behind a tap.

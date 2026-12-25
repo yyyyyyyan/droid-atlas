@@ -45,7 +45,7 @@ test.beforeEach(() => {
 
 test("one door on Explore leads to the phone, and Back returns", async ({ page }) => {
   await launch(page, "#/");
-  await main(page).getByRole("link", { name: "What should the app do?", exact: true }).click();
+  await main(page).getByRole("link", { name: /^What should the app do\?/ }).click();
   expect(hashOf(page)).toBe("#/phone");
   await expect(main(page).getByRole("heading", { level: 1, name: "What should the app do?" })).toBeVisible();
   await back(page);
@@ -56,6 +56,19 @@ test("the places are a list of buttons in reading order, each with the count of 
   await launch(page, "#/phone");
   const names = await main(page).getByRole("list", { name: /^Places/ }).getByRole("button").evaluateAll((buttons) => buttons.map((button) => button.getAttribute("aria-label")));
   expect(names).toEqual(Object.entries(PLACES).map(([name, tokens]) => `${name}, ${apps(inAny(Object.keys(tokens)))}`));
+});
+
+test("the drawing says in words that its places are pressed, and how many apps each holds", async ({ page }) => {
+  await launch(page, "#/phone");
+  await expect(main(page).getByText("Press a place, then choose what the app does there", { exact: true })).toBeInViewport({ ratio: 1 });
+  for (const [name, tokens] of Object.entries(PLACES)) {
+    if (name === "On a TV or in a car") {
+      for (const one of ["tv", "car"]) if (holding(one).length > 0) await expect(picture(page, name).getByText(holding(one).length.toLocaleString("en"), { exact: true })).toBeVisible();
+      continue;
+    }
+    const count = inAny(Object.keys(tokens));
+    if (count > 0) await expect(picture(page, name as PlaceName).getByText(count.toLocaleString("en"), { exact: true }), name).toBeVisible();
+  }
 });
 
 test("every choice in every place has the count of the catalog's files", async ({ page }) => {
@@ -109,7 +122,7 @@ test("press a place and choose: the count, the list and the drawing follow, and 
 
 test("a place is put away by a press outside it, and is no step for Back", async ({ page }) => {
   await launch(page, "#/");
-  await main(page).getByRole("link", { name: "What should the app do?", exact: true }).click();
+  await main(page).getByRole("link", { name: /^What should the app do\?/ }).click();
   await place(page, "On the home screen").click();
   await expect(open(page, "On the home screen")).toBeFocused();
   await main(page).getByRole("heading", { level: 1 }).click();
@@ -154,7 +167,7 @@ test("the address holds the choices: a reload, another window and a launch with 
 
 test("one press leads to the ordinary list with the same choices, and one back; Back then leaves both", async ({ page }) => {
   await launch(page, "#/");
-  await main(page).getByRole("link", { name: "What should the app do?", exact: true }).click();
+  await main(page).getByRole("link", { name: /^What should the app do\?/ }).click();
   await place(page, "When you share").click();
   await choice(open(page, "When you share"), "Accepts photos").click();
   await page.keyboard.press("Escape");
@@ -183,24 +196,24 @@ test("a place nothing matches says so in words; it can be pressed only while it 
   await expect(empty).toHaveAccessibleName("When you share, 0 apps");
   await expect(picture(page, "When you share").getByText("No apps", { exact: true })).toBeVisible();
   await expect(picture(page, "On a TV or in a car").getByText("No apps", { exact: true })).toHaveCount(2);
-  await expect(picture(page, "Permissions").getByText(/ · No apps$/)).toBeVisible();
+  await expect(picture(page, "Permissions").getByText(/^Permissions · No apps$/)).toBeVisible();
   await expect(empty).toBeDisabled();
   await place(page, "When you type").click();
   await choice(open(page, "When you type"), "Its own keyboard").click();
   await expect(countStatus(page)).toHaveText(apps(holding("wallpaper").length));
 });
 
-test("every place says its name in the drawing, and the permission dialog what it is about", async ({ page }) => {
+test("every place says its name in the drawing, and the permission dialog what was chosen in it", async ({ page }) => {
   await launch(page, "#/phone");
-  const said: [PlaceName, string[]][] = [["In the quick settings", ["Quick settings"]], ["Automation", ["Automation"]], ["On the home screen", ["Home screen"]], ["When you share", ["Share"]], ["When you type", ["Keyboard"]], ["Permissions", ["Contacts"]], ["On a TV or in a car", ["TV", "Car"]]];
+  const said: [PlaceName, string[]][] = [["In the quick settings", ["Quick settings"]], ["Automation", ["Automation"]], ["On the home screen", ["Home screen"]], ["When you share", ["Share"]], ["When you type", ["Keyboard"]], ["Permissions", ["Permissions", "No internet", "No camera"]], ["On a TV or in a car", ["TV", "Car"]]];
   for (const [name, words] of said) {
     if ((await place(page, name).isDisabled()) && name !== "On a TV or in a car") continue;
     for (const word of words) await expect(picture(page, name).getByText(word, { exact: true }), name).toBeVisible();
   }
-  for (const [f, words] of [["no-internet", "Internet"], ["no-camera,no-location", "Location, camera"], ["no-camera,no-location,no-contacts", "Location and 2 more"]] as const) {
+  for (const [f, answers] of [["no-contacts", ["No contacts", "No internet"]], ["no-camera,no-location", ["No location", "No camera"]], ["no-camera,no-location,no-contacts", ["No location", "2 more"]]] as const) {
     if (holding(...f.split(",")).length === 0) continue;
     await launch(page, `#/phone?f=${f}`);
-    await expect(picture(page, "Permissions").getByText(words, { exact: true })).toBeVisible();
+    for (const words of answers) await expect(picture(page, "Permissions").getByText(words, { exact: true })).toBeVisible();
   }
 });
 
@@ -416,7 +429,7 @@ test("a window too low for the drawing has the list and its own question instead
 test("in a browser without close watchers, Back and the controls outside a place each do one thing", async ({ page }) => {
   await page.addInitScript(() => { delete (window as { CloseWatcher?: unknown }).CloseWatcher; });
   await launch(page, "#/");
-  await main(page).getByRole("link", { name: "What should the app do?", exact: true }).click();
+  await main(page).getByRole("link", { name: /^What should the app do\?/ }).click();
   await place(page, "Permissions").click();
   await page.evaluate(() => history.back());
   await expect(open(page, "Permissions")).toHaveCount(0);

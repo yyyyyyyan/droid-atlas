@@ -666,8 +666,9 @@ The list's filter panel stays the way to a precise choice.
 
 - **A place** is a button named by place and count, and the drawing in it is
   hidden from assistive technology. The drawing says the place's name once, in
-  small type, with a small arrow that says it opens; the permission dialog says
-  what it asks for. It shows apps of the current list that
+  small type, with how many apps it holds and a small arrow that says it opens.
+  The permission dialog has choices as its answers, two of them, or what was
+  chosen, so that it is not taken for a real one. It shows apps of the current list that
   declare something there: those with an icon first, then by stars, then by
   name. An app stands in one closed place while the others have more to show,
   and the place with the fewest chooses first (`shownOnce`); an open place
@@ -719,7 +720,7 @@ was copied.
 | Permission groups and their names | `permgrouplab_*` in `core/res/res/values/strings.xml` |
 | Permission dialog: picture above, buttons stacked, "Allow" first | `res/layout/grant_permissions.xml` in the mirror `platform_packages_apps_packageinstaller` |
 
-"Don’t allow" is the wording of current phones. The mirrored sources still
+"Don’t allow", in the open place, is the wording of current phones. The mirrored sources still
 say "Deny". The dialog drawn is the one for contacts, which has two buttons.
 
 #### Facts that lead to lists
