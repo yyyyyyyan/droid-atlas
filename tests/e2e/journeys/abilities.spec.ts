@@ -260,22 +260,62 @@ test("one line says whose word it is and how many apps have no answer", async ({
   await expect(page.getByText(new RegExp(`^F-Droid, IzzyOnDroid and the apps’ packages state this${silent > 0 ? `, so ${silent.toLocaleString("en")} apps? with no answer (is|are) left out` : ""}\\.$`))).toBeVisible();
 });
 
-test("a row says what the package declares, in either density, at the height it had", async ({ page }) => {
+test("a row says how many switches the app has, whole, in either density, at the height it had", async ({ page }) => {
   const [app] = holding("tile").filter((candidate) => (PACKAGES?.[candidate.id]?.read?.tiles ?? 0) > 1);
   needs(app !== undefined, "app with several switches");
   if (!app) return;
-  const read = PACKAGES?.[app.id]?.read;
-  const proof = new RegExp(`declares ${read?.tiles} switches \\(tiles\\)`);
+  const words = `${PACKAGES?.[app.id]?.read?.tiles} switches`;
   const query = `q=${encodeURIComponent(app.name.toLowerCase())}`;
   for (const density of ["Comfortable", "Compact"] as const) {
     await launch(page, `#/search?${query}`);
     await setRows(page, density);
     const before = await rowOf(page, app.id).boundingBox();
-    await expect(rowOf(page, app.id)).not.toContainText(proof);
+    await expect(rowOf(page, app.id)).not.toContainText(words);
     await launch(page, `#/search?${query}&f=tile`);
-    await expect(rowOf(page, app.id)).toContainText(proof);
+    await expect(rowOf(page, app.id).getByText(words, { exact: true })).toBeVisible();
+    await expect(rowOf(page, app.id), "whose word it is stands over the list").not.toContainText(/declares|lists/);
     expect((await rowOf(page, app.id).boundingBox())?.height).toBe(before?.height);
   }
+});
+
+test("on a phone, what the rows say for two choices is never cut, in either density", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "phone", "phone layout");
+  needs(PAIR !== null, "two abilities an app has together");
+  if (!PAIR) return;
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    for (const density of ["Comfortable", "Compact"] as const) {
+      await launch(page, "#/all");
+      await setRows(page, density);
+      for (const tokens of [PAIR, ["no-internet", "no-camera"]] as Token[][]) {
+        await launch(page, `#/all?f=${tokens.join(",")}`);
+        const cut = await appRows(page).evaluateAll((rows) => rows.flatMap((row) => {
+          const edge = row.querySelector(".row-body")?.getBoundingClientRect().right ?? 0;
+          return [...row.querySelectorAll(".row-said")].filter((said) => said.scrollWidth > said.clientWidth + 1 || said.getBoundingClientRect().right > edge + 1).map((said) => said.textContent);
+        }));
+        expect(cut, `${tokens.join(" and ")} at ${width} px, ${density}`).toEqual([]);
+      }
+    }
+  }
+});
+
+test("the sentence is set as running text: a phrase breaks across lines, its mark stays with its last word, and it wraps as its words do", async ({ page }) => {
+  needs(holding("shortcuts").length > 0, "app with shortcuts");
+  await launch(page, "#/all?f=shortcuts");
+  if (!isWide(page)) await page.setViewportSize({ width: 320, height: 640 });
+  await expect(phrase(page, "shortcuts")).toBeVisible();
+  const set = await sentence(page).evaluate((line) => {
+    const mark = line.querySelector("[role=button] svg")?.getBoundingClientRect();
+    const words = line.querySelector("[role=button]") as HTMLElement;
+    const range = document.createRange();
+    range.selectNodeContents(words);
+    const lines = new Set([...range.getClientRects()].filter((box) => box.width > 20).map((box) => Math.round(box.bottom / 8))).size;
+    const last = [...words.querySelectorAll("u")].at(-1)?.getBoundingClientRect();
+    return { lines, lineHeight: Number.parseFloat(getComputedStyle(line).lineHeight) / Number.parseFloat(getComputedStyle(line).fontSize), together: Boolean(mark && last && mark.top < last.bottom && mark.bottom > last.top && mark.left >= last.right - 1) };
+  });
+  if (!isWide(page)) expect(set.lines, "lines the phrase stands on").toBeGreaterThan(1);
+  expect(set.lineHeight).toBeLessThan(1.45);
+  expect(set.together, "the mark follows the last word on its line").toBe(true);
 });
 
 test("an app's details say what the version read can do, with its source and day once, and each fact leads to its list", async ({ page }) => {
