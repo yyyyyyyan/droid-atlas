@@ -661,8 +661,8 @@ The list's filter panel stays the way to a precise choice.
 
 - **A place** is a button named by place and count, and the drawing in it is
   hidden from assistive technology. The drawing says the place's name once, in
-  small type; the permission dialog says what it asks for. No other mark says
-  that a place can be pressed. It shows apps of the current list that
+  small type, with a small arrow that says it opens; the permission dialog says
+  what it asks for. It shows apps of the current list that
   declare something there: those with an icon first, then by stars, then by
   name. An app stands in one closed place while the others have more to show,
   and the place with the fewest chooses first (`shownOnce`); an open place
@@ -671,12 +671,14 @@ The list's filter panel stays the way to a precise choice.
   choice.
 - **More than fit.** The last cell of an open place says "All 207 apps" and
   leads to the list, where the list holds just those apps: a choice of the
-  place is in force, or the place has one choice, which the press makes. The
+  place is in force, or the place has one choice, which the press makes (on the television and in
+  the car, the choice of that screen). The
   apps of several choices together are no list a person can ask for, so the
   cell then says how many more there are, and is no control.
 - **The way to the list.** On a phone the drawing fills the screen. While a
   choice is in force and the list is out of view, "Show 207 apps" stands above
-  the bottom bar (`ui/ShowList.tsx`). It brings the list, which opens with the
+  the bottom bar (`ui/ShowList.tsx`), and the sentence starts below it, so that
+  it is never seen in part. It brings the list, which opens with the
   sentence, to the top and gives it the focus. It is no live region: the
   sentence's count is one.
 - **An open place** has no address, so it is no history entry. It is not

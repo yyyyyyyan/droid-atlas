@@ -50,7 +50,10 @@
 .ph-draw { display: block; width: 100%; height: 100%; color: var(--p-on); font: 500 max(11px, calc(15 * var(--dp)))/1.2 var(--font-ui); }
 .ph-at .ico { --ico: calc(var(--ph-ico, 52) * var(--dp)) !important; }
 .ph-at .place { display: block; }
-.ph-label, .ph-when, .ph-about { white-space: nowrap; }
+.ph-label { display: flex; align-items: center; gap: 1px; white-space: nowrap; }
+.ph-at .ph-label .icon { flex: none; width: 1em; height: 1em; stroke-width: 2.6; opacity: 0.8; }
+/* The sign hangs beside a centered name, which stays in the middle. */
+.ph-about .icon, .ph-space .ph-label .icon, .is-tv-and-car .ph-label .icon { margin-right: -1em; }
 /* Where no app of the list shows: flat and in the second text color, which still reads. */
 .ph-none { color: var(--p-on-2); }
 .is-none { --p-container-hi: var(--p-container); --ph-key: transparent; --ph-fill: var(--p-container); color: var(--p-on-2); }
@@ -72,7 +75,7 @@
 .ph-open .ph-lens { width: 14px; height: 14px; }
 .ph-pill { position: absolute; z-index: 2; bottom: 5px; left: 50%; width: 27%; height: 3px; border-radius: 2px; background: var(--p-on); translate: -50%; pointer-events: none; }
 .ph-lens { position: absolute; left: 50%; width: calc(22 * var(--dp)); height: calc(22 * var(--dp)); border-radius: 50%; background: #000; translate: -50%; }
-.is-quick-settings .ph-label { display: block; height: max(16px, calc(26 * var(--dp))); padding: 0 calc(8 * var(--dp)); }
+.is-quick-settings .ph-label { height: max(16px, calc(26 * var(--dp))); padding: 0 calc(8 * var(--dp)); }
 .ph-at .ph-slider { height: calc(30 * var(--dp)); border-radius: calc(12 * var(--dp)); }
 .ph-slider { display: block; flex: none; height: calc(44 * var(--dp, 0.78px)); border-radius: calc(16 * var(--dp, 0.78px)); background: var(--p-container-hi); overflow: hidden; }
 .ph-slider > span { display: flex; align-items: center; justify-content: flex-end; width: 62%; height: 100%; padding-right: 10px; border-right: 3px solid var(--p-on); background: var(--ph-fill); }
@@ -136,14 +139,15 @@
 .ph-board .ph-bottom i { flex: none; height: 44px; width: 38px; border-radius: 19px; font-size: 11px; }
 .ph-bottom i.ph-dot { width: calc(32 * var(--dp)); background: var(--ph-key); font-size: calc(18 * var(--dp)); }
 .ph-board .ph-bottom i.ph-dot { display: none; }
-.ph-space { display: grid; place-items: center; width: calc(196 * var(--dp)); height: calc(34 * var(--dp)); white-space: nowrap; border-radius: calc(18 * var(--dp)); background: var(--ph-key); }
+.ph-space .ph-on { gap: calc(3 * var(--dp)); }
+.ph-space { display: flex; align-items: center; justify-content: center; gap: calc(6 * var(--dp)); width: calc(196 * var(--dp)); height: calc(34 * var(--dp)); white-space: nowrap; border-radius: calc(18 * var(--dp)); background: var(--ph-key); }
 
 /* What stands beside the phone, whole: drawn in units of the strip it has, 260 across. */
 .ph-beside { flex: 1; min-width: 0; height: 100%; margin-right: 10px; container-type: inline-size; }
 .ph-at.is-tv-and-car { --dp: calc(100cqw / 260); height: 100%; }
 .is-tv-and-car .ph-draw { display: flex; flex-direction: column; justify-content: center; gap: calc(180 * var(--dp)); color: var(--text); font-size: 11px; }
 .ph-at .ph-tv, .ph-at .ph-car { position: relative; display: block; width: 100%; text-align: center; }
-.is-tv-and-car .ph-label { display: block; margin-top: 6px; }
+.is-tv-and-car .ph-label { justify-content: center; margin-top: 6px; }
 .ph-glass { display: flex; align-items: center; justify-content: center; gap: calc(14 * var(--dp)); border: 3px solid var(--ph-edge); border-radius: 9px; background: var(--p-container); color: var(--p-on); }
 .ph-at .ph-glass { --ph-ico: 100; }
 .ph-at .ph-tv .ph-glass { height: calc(170 * var(--dp)); }
@@ -160,6 +164,12 @@
   .is-tv-and-car .ph-glass > :nth-child(n + 2) { display: none; }
   .is-tv-and-car .ph-glass .ph-on { padding: 0 4px; border-radius: 9px; gap: 3px; }
   .is-tv-and-car .ph-none { line-height: 1.1; }
+  .ph-car .ph-none { width: min-content; }
+}
+
+/* On a phone the sentence starts below the button that leads to it, so it is never seen in part. 126px: the header, the stage's margin and the button. */
+@media (max-width: 1023.98px) {
+  .stage:has(+ .list > p.say) { margin-bottom: max(2px, calc(100svh - var(--nav-h) - var(--safe-b) - 126px - var(--ph-h))); }
 }
 
 /* The way to the list, over the bottom bar. */
@@ -167,6 +177,10 @@
 .ph-show .btn { width: 100%; min-height: 48px; }
 .ph-show::before { content: ""; position: absolute; inset: auto 0 100%; height: 8px; background: linear-gradient(transparent, var(--bg)); pointer-events: none; }
 .view-phone .list { outline: none; }
+/* Long enough for its sentence to reach the top of the screen, however few its apps. */
+@media (max-width: 1023.98px) {
+  .view-phone .list { min-height: calc(100svh - var(--nav-h) - var(--safe-b)); }
+}
 
 /* ---------- A place open ---------- */
 
@@ -237,7 +251,6 @@ button.ph-all { cursor: pointer; font-weight: 700; }
 .is-widget .ph-app { justify-content: center; padding: 0 20px; border-radius: 28px; background: var(--ph-shade); font: 700 19px/1.15 var(--font-display); }
 .ph-menu { flex: none; border-radius: 24px; background: var(--ph-shade); overflow: hidden; }
 .ph-menu .ph-choice { width: 100%; }
-.ph-menu p { padding: 0 14px 6px 48px; font-size: 12px; color: var(--p-on-2); }
 
 .ph-open .ph-dialog { flex: none; padding: 8px 10px 8px 14px; border-radius: 28px; }
 .ph-ask { display: flex; align-items: center; gap: 7px; min-height: 52px; font: 600 13.5px/1.2 var(--font-ui); }

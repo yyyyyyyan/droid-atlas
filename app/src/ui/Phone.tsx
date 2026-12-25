@@ -54,6 +54,13 @@ const NAMES: Readonly<Record<Exclude<PlaceId, "tv-and-car" | "permissions">, str
 
 const NO_APPS = "No apps";
 
+/** A closed place's name, with the sign that it opens, unless it holds nothing. */
+function Label({ text, opens }: { text: string; opens: boolean }) {
+  return <span class="ph-label"><span>{text}</span>{opens && <Icon name="next" size={14} />}</span>;
+}
+
+const opens = (place: PhonePlace): boolean => place.count > 0 || place.on.length > 0;
+
 /** The most apps each closed place has room for. */
 const ROOM: Readonly<Record<string, number>> = { "quick-settings": 4, automation: 3, "home-screen": 4, "share-sheet": 4, tv: 3, car: 3 };
 
@@ -134,7 +141,7 @@ const CLOSED: Readonly<Record<PlaceId, (drawn: Drawn) => ComponentChildren>> = {
   "quick-settings": ({ place, shown }) => (
     <>
       <StatusBar />
-      <span class="ph-label">{NAMES["quick-settings"]}</span>
+      <Label text={NAMES["quick-settings"]} opens={opens(place)} />
       <Slider />
       <span class="ph-tiles">
         {place.on.length > 0 && <span class="ph-tile is-on"><Chosen ids={place.on} /></span>}
@@ -145,7 +152,7 @@ const CLOSED: Readonly<Record<PlaceId, (drawn: Drawn) => ComponentChildren>> = {
   automation: ({ place, shown }) => (
     <span class={`ph-rule${place.on.length > 0 ? " is-on" : ""}`}>
       <span class="ph-when">
-        <span class="ph-label">{NAMES.automation}</span>
+        <Label text={NAMES.automation} opens={opens(place)} />
         {place.on.length > 0 ? <Chosen ids={place.on} /> : <span class="ph-hour"><Icon name="alarm" size={20} />7:00</span>}
       </span>
       <Icon name="next" size={18} />
@@ -154,7 +161,7 @@ const CLOSED: Readonly<Record<PlaceId, (drawn: Drawn) => ComponentChildren>> = {
   ),
   "home-screen": ({ place, shown }) => (
     <>
-      <span class="ph-label">{NAMES["home-screen"]}</span>
+      <Label text={NAMES["home-screen"]} opens={opens(place)} />
       <span class={`ph-widget${place.on.length > 0 ? " is-on" : ""}`}>
         {place.on.length > 0
           ? <Chosen ids={place.on} />
@@ -166,7 +173,7 @@ const CLOSED: Readonly<Record<PlaceId, (drawn: Drawn) => ComponentChildren>> = {
   permissions: ({ place }) => (
     <span class="ph-dialog">
       <span class="ph-asked">{place.on.length > 0 ? <Pictures ids={place.on} /> : <Icon name="person" size={24} />}</span>
-      <span class="ph-about">{askedFor(place.on)}{place.count === 0 && ` · ${NO_APPS}`}</span>
+      <span class="ph-about"><Label text={`${askedFor(place.on)}${place.count === 0 ? ` · ${NO_APPS}` : ""}`} opens={opens(place)} /></span>
       <span class="ph-answer">Allow</span>
       <span class={`ph-answer${place.on.length > 0 ? " is-on" : ""}`}>{place.on.length > 0 && <Icon name="check" size={18} />}Don’t allow</span>
     </span>
@@ -174,7 +181,7 @@ const CLOSED: Readonly<Record<PlaceId, (drawn: Drawn) => ComponentChildren>> = {
   "share-sheet": ({ place, shown }) => (
     <>
       <i class="ph-handle" />
-      <span class="ph-share-title"><Icon name="share" size={18} />{NAMES["share-sheet"]}{place.on.length > 0 && <Chosen ids={place.on} />}</span>
+      <span class="ph-share-title"><Icon name="share" size={18} /><Label text={NAMES["share-sheet"]} opens={opens(place)} />{place.on.length > 0 && <Chosen ids={place.on} />}</span>
       <span class="ph-row"><Icons apps={shown(place.id)} /></span>
     </>
   ),
@@ -182,7 +189,7 @@ const CLOSED: Readonly<Record<PlaceId, (drawn: Drawn) => ComponentChildren>> = {
     <>
       <Keys />
       <LastKeys>
-        <span class={`ph-space${place.on.length > 0 ? " is-on" : ""}`}>{place.on.length > 0 ? <Chosen ids={place.on} /> : place.count === 0 ? `${NAMES.typing} · ${NO_APPS}` : NAMES.typing}</span>
+        <span class={`ph-space${place.on.length > 0 ? " is-on" : ""}`}>{place.on.length > 0 ? <>{place.on.length < 3 && NAMES.typing}<Chosen ids={place.on} /></> : place.count === 0 ? `${NAMES.typing} · ${NO_APPS}` : <Label text={NAMES.typing} opens />}</span>
       </LastKeys>
     </>
   ),
@@ -191,11 +198,11 @@ const CLOSED: Readonly<Record<PlaceId, (drawn: Drawn) => ComponentChildren>> = {
     const quiet = (id: "tv" | "car"): string => (shown(id).length === 0 && !place.on.includes(id) ? " is-none" : "");
     return (
       <>
-        <span class={`ph-tv${quiet("tv")}`}>{glass("tv")}<span class="ph-label">TV</span></span>
+        <span class={`ph-tv${quiet("tv")}`}>{glass("tv")}<Label text="TV" opens={opens(place)} /></span>
         <span class={`ph-car${quiet("car")}`}>
           {glass("car")}
           <svg viewBox="0 0 200 106"><path d="M0 32h200" /><path d="M6 53a50 50 0 1 0 100 0a50 50 0 1 0 -100 0zM41 53a15 15 0 1 0 30 0a15 15 0 1 0 -30 0zM7 50h34M71 50h34M56 68v35" /></svg>
-          <span class="ph-label">Car</span>
+          <Label text="Car" opens={opens(place)} />
         </span>
       </>
     );
@@ -228,7 +235,7 @@ function Name({ text }: { text: string }) {
  * (`onAll`) where the list holds just these apps, or does once the place's
  * own choice is made.
  */
-function Fill({ apps, columns, row, size, kind, onAll }: { apps: readonly Entry[]; columns: number; row: number; size: number; kind: string; onAll?: (() => void) | undefined }) {
+function Fill({ apps, columns, row, size, kind, total = apps.length, onAll }: { apps: readonly Entry[]; columns: number; row: number; size: number; kind: string; total?: number; onAll?: (() => void) | undefined }) {
   const ref = useRef<HTMLUListElement>(null);
   const [{ rows, cols }, setCells] = useState({ rows: 0, cols: columns });
   useLayoutEffect(() => {
@@ -255,7 +262,7 @@ function Fill({ apps, columns, row, size, kind, onAll }: { apps: readonly Entry[
       {cells > 0 && shown.length < apps.length && kind !== "widget" && (
         <li>
           {onAll
-            ? <button type="button" class="ph-app ph-all" onClick={onAll}><span class="ph-all-sign"><Icon name="next" size={20} /></span><span class="ph-name">All {plural(apps.length, "app")}</span></button>
+            ? <button type="button" class="ph-app ph-all" onClick={onAll}><span class="ph-all-sign"><Icon name="next" size={20} /></span><span class="ph-name">All {plural(total, "app")}</span></button>
             : <span class="ph-app ph-all"><span class="ph-name">{(apps.length - shown.length).toLocaleString("en")} more</span></span>}
         </li>
       )}
@@ -320,7 +327,7 @@ const OPEN: Readonly<Record<PlaceId, (props: OpenProps) => ComponentChildren>> =
     <>
       {drawn.head}
       {drawn.with("widget").length > 0 && <Fill apps={drawn.with("widget").slice(0, 1)} columns={1} row={104} size={56} kind="widget" />}
-      <Fill apps={drawn.place.apps.filter((entry) => entry !== drawn.with("widget")[0])} columns={4} row={84} size={46} kind="grid" onAll={drawn.all} />
+      <Fill apps={drawn.place.apps.filter((entry) => entry !== drawn.with("widget")[0])} columns={4} row={84} size={46} kind="grid" total={drawn.place.count} onAll={drawn.all} />
       <div class="ph-menu">
         {drawn.place.choices.map((choice) => <Choice key={choice.id} choice={choice} choose={drawn.choose} kind="row" />)}
       </div>
@@ -341,7 +348,6 @@ const OPEN: Readonly<Record<PlaceId, (props: OpenProps) => ComponentChildren>> =
       </div>
       <div class="ph-menu">
         <Choice choice={choiceOf(place, "no-internet")} choose={choose} kind="row" />
-        <p>Android doesn’t ask about the internet.</p>
         <Choice choice={choiceOf(place, "no-permissions")} choose={choose} kind="row" />
       </div>
     </>
@@ -430,6 +436,8 @@ function Open({ drawn, choose, onClose }: { drawn: Drawn; choose: Choose; onClos
       const active = document.activeElement;
       if (active === null || active === document.body || panel?.contains(active)) {
         requestAnimationFrame(() => {
+          /* What was pressed to close the place may have taken the focus on by now. */
+          if (document.activeElement && document.activeElement !== document.body) return;
           const button = stage?.querySelector<HTMLElement>(`[data-place="${place.id}"]`);
           button?.focus({ preventScroll: true });
           if (stage && document.activeElement !== button) document.getElementById("main")?.focus({ preventScroll: true });

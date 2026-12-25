@@ -29,7 +29,12 @@ export function ShowList({ count }: { count: number | undefined }) {
   useEffect(() => {
     const list = listOnPage();
     if (wide || !list) return undefined;
-    const observer = new IntersectionObserver(([entry]) => setNear(entry?.isIntersecting ?? true), { rootMargin: "0px 0px -40% 0px" });
+    const observer = new IntersectionObserver(([entry]) => {
+      const here = entry?.isIntersecting ?? true;
+      /* The button goes; a reader who scrolled with it in focus goes on from the list. */
+      if (here && document.activeElement?.closest(".ph-show")) list.focus({ preventScroll: true });
+      setNear(here);
+    }, { rootMargin: "0px 0px -40% 0px" });
     observer.observe(list);
     return () => observer.disconnect();
   }, [wide]);
