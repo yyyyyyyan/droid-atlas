@@ -166,7 +166,9 @@ const indexFactsShape = object({
   declaresInternet: boolean,
 });
 const indexFacts: Check = (v, p, e) => {
-  indexFactsShape(v, p, e);
+  const { noManifest = true, ...stated } = (v && typeof v === "object" ? v : {}) as { noManifest?: unknown };
+  indexFactsShape(v && typeof v === "object" && !Array.isArray(v) ? stated : v, p, e);
+  if (noManifest !== true) fail(e, `${p}.noManifest`, "expected true or nothing");
   const facts = v as { antiFeatures?: unknown; antiFeatureReasons?: unknown } | null;
   if (!facts || !Array.isArray(facts.antiFeatures) || !facts.antiFeatureReasons || typeof facts.antiFeatureReasons !== "object") return;
   for (const key of Object.keys(facts.antiFeatureReasons)) {

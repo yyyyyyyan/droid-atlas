@@ -255,8 +255,8 @@ test("filters chosen in the panel combine, and the panel's option counts are wha
   }
   await panel.getByRole("button", { name: /^(Show \d+ entr|No entries match|Show them|Close$)/ }).click();
   await expect(panel).toBeHidden();
-  const expected = countMatches(build, "", ["shizuku", "no-internet"]);
-  await expect(countStatus(page)).toHaveText(new RegExp(`^${expected} ${packagesOf(build) ? "app" : "of "}`));
+  const both = ["shizuku", "no-internet"];
+  await expect(countStatus(page)).toHaveText(filteredCount(build, matchingApps(build, "", both), both));
 });
 
 test("typing and a filter, then the field's clear and the filter's chip, reset to the whole catalog without adding history; nothing else offers to clear", async ({ page }) => {

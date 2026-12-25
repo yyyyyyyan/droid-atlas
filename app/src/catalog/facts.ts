@@ -15,7 +15,7 @@
  */
 
 import { androidVersion, compactNumber, fileSize, formatDate, formatDateRange, parseTime, plural, shortDate, timeAgo } from "../lib/format.ts";
-import { ABILITIES, abilityLabel, answerOf, choiceLabel, declaredWords, ownPermissions, quotedIndex, untilWords, type AbilityId, type RowWords } from "./abilities.ts";
+import { ABILITIES, abilityLabel, answerOf, choiceLabel, declaredWords, ownPermissions, quotedIndex, type AbilityId, type RowWords } from "./abilities.ts";
 import { isBareLicense, licenseTerms, ownerLabel, repositoryOwner } from "./fact-tokens.ts";
 import { antiFeatureMeaning, antiFeatureName, downloadSortOrigin, type SortId } from "./filters.ts";
 import { originName, type Entry, type Model } from "./model.ts";
@@ -660,7 +660,9 @@ function indexFacts(model: Model, entry: Entry, facts: Fact[]): void {
   each((index, source) => {
     if (index.sizeBytes) state(facts, "size", "APK size", "neutral", fileSize(index.sizeBytes), source);
   });
-  each((index, source) => state(facts, "permissions", "Permissions", "neutral", String(index.permissionCount), source, ownPermissions(entry, index.permissionCount)));
+  each((index, source) => {
+    if (!index.noManifest) state(facts, "permissions", "Permissions", "neutral", String(index.permissionCount), source, ownPermissions(entry, index.permissionCount));
+  });
   each((index, source) => {
     if (index.author) state(facts, "author", "Author", "neutral", index.author, source);
   });
@@ -790,11 +792,8 @@ export function abilitiesFor(model: Model, entry: Entry): AbilityFact[] {
 
 /** "Never asks for" and each permission by name, with the source quoted for them. */
 function neverAsked(model: Model, entry: Entry, facts: Fact[]): void {
-  const links = ABILITIES.filter(({ id, place }) => place === "permissions" && answerOf(entry, id) === "yes").map(({ id }) => {
-    const name = id === "no-permissions" ? "Anything else" : choiceLabel(id).replace(/^No (.)/, (_, first: string) => first.toUpperCase());
-    const until = untilWords(entry, id);
-    return abilityLink(model, id, until ? `${name} (declared ${until})` : name);
-  });
+  const links = ABILITIES.filter(({ id, place }) => place === "permissions" && answerOf(entry, id) === "yes").map(({ id }) =>
+    abilityLink(model, id, id === "no-permissions" ? "Anything else but its own" : choiceLabel(id).replace(/^No (.)/, (_, first: string) => first.toUpperCase())));
   if (links.length === 0) return;
   const index = quotedIndex(entry);
   facts.push({ key: "never", label: "Never asks for", lines: [{ value: "", tone: "neutral", detail: null, quote: null, sources: [index ? originName(model, index.origin) : packageSource(entry)], links }] });
@@ -846,13 +845,13 @@ export function factsFor(model: Model, entry: Entry): Fact[] {
   }
   /* The package's own count stands beside an index's only where it is another one. */
   const counted = entry.can?.read?.permissions;
-  if (counted !== undefined && !app.index.some((index) => index.permissionCount === counted)) {
+  if (counted !== undefined && !app.index.some((index) => !index.noManifest && index.permissionCount === counted)) {
     state(facts, "permissions", "Permissions", "neutral", String(counted), [packageSource(entry)], ownPermissions(entry, counted));
   }
-  /* No index carries the app, so nobody states these two. "Unknown" is said where a reader would otherwise take silence for "none". */
-  if (!entry.resource && app.index.length === 0) {
-    if (counted === undefined) state(facts, "permissions", "Permissions", "neutral", "Unknown", []);
-    state(facts, "anti-unknown", "Anti-features", "neutral", "Unknown", []);
+  /* Nobody states these. "Unknown" is said where a reader would otherwise take silence for "none". */
+  if (!entry.resource) {
+    if (counted === undefined && app.index.every((index) => index.noManifest)) state(facts, "permissions", "Permissions", "neutral", "Unknown", []);
+    if (app.index.length === 0) state(facts, "anti-unknown", "Anti-features", "neutral", "Unknown", []);
   }
   return facts;
 }

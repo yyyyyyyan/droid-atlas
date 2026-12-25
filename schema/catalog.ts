@@ -272,6 +272,11 @@ export interface IndexFacts {
   permissionCount: number;
   declaresShizuku: boolean;
   declaresInternet: boolean;
+  /**
+   * Set when the index states no version whose manifest it read. The count is
+   * then 0 and the two declarations false for want of a list, not as answers.
+   */
+  noManifest?: true;
 }
 
 /**

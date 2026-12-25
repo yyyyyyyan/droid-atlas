@@ -386,6 +386,18 @@ test("facets and evidence: Shizuku declared vs listed, openness by its most rest
   assert.equal(closed.facets.paid, true);
 });
 
+test("an index entry without a version says nothing of the internet, and another index that asks for it still does", () => {
+  const result = run({
+    entries: ["Silent", "Asked", "Agreed"].map((name) => entry({ name, url: `https://github.com/ex/${name.toLowerCase()}`, channels: [fdroidLink(`org.ex.${name.toLowerCase()}`), { type: "izzy", pkg: `org.ex.${name.toLowerCase()}`, variant: null }] })),
+    fdroid: { "org.ex.silent": { versions: false }, "org.ex.asked": { versions: false }, "org.ex.agreed": {} },
+    izzy: { "org.ex.silent": {}, "org.ex.asked": { permissions: ["android.permission.INTERNET"] }, "org.ex.agreed": {} },
+  });
+  const said = (name: string) => [appOf(result, name).facets.noInternet, appOf(result, name).evidence.noInternet];
+  assert.deepEqual(said("Silent"), [null, ["izzy"]]);
+  assert.deepEqual(said("Asked"), [false, []]);
+  assert.deepEqual(said("Agreed"), [true, ["fdroid", "izzy"]]);
+});
+
 test("the result does not depend on the order of the entries", () => {
   const entries = [
     entry({ name: "A", url: "https://github.com/ex/a", channels: [fdroidLink("org.ex.a")] }),

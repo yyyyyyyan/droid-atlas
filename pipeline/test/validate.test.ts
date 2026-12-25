@@ -14,11 +14,11 @@ import { loadSpdxList } from "../lib/spdx.ts";
 import { CATEGORIES, REGIONS } from "../taxonomy.ts";
 import { HEADER_LICENSES, partHeaders, splitCatalog } from "../split.ts";
 import { loadPrevious, upgradeParts, validate, type BaselineEntry, type ValidationContext } from "../validate.ts";
-import { entry, fakeGithub, fakeIndex, fakeRepo, SOURCE_CATEGORIES } from "./fixtures.ts";
+import { entry, fakeGithub, fakeIndex, fakeRepo, SOURCE_CATEGORIES, type FakePackage } from "./fixtures.ts";
 
 const spdx = loadSpdxList();
 
-function makeBuild(previous: Catalog | null = null): { catalog: Catalog; parts: CatalogParts; context: ValidationContext } {
+function makeBuild(previous: Catalog | null = null, first: FakePackage = {}): { catalog: Catalog; parts: CatalogParts; context: ValidationContext } {
   const entries = [
     ...Array.from({ length: 12 }, (_, i) =>
       entry({ name: `Tool ${i}`, url: `https://github.com/ex/tool${i}`, order: i, channels: [{ type: "fdroid", pkg: `org.ex.tool${i}`, variant: null }] }),
@@ -26,7 +26,7 @@ function makeBuild(previous: Catalog | null = null): { catalog: Catalog; parts: 
     entry({ source: "awesome-shizuku", category: "awesome-shizuku/audio", name: "Shiz", url: "https://github.com/ex/shiz", description: "Listed text", license: "MIT" }),
   ];
   const fdroidPackages = {
-    ...Object.fromEntries(entries.slice(0, 12).map((_, i) => [`org.ex.tool${i}`, { summary: `Tool ${i} summary`, license: "GPL-3.0-or-later" }])),
+    ...Object.fromEntries(entries.slice(0, 12).map((_, i) => [`org.ex.tool${i}`, { summary: `Tool ${i} summary`, license: "GPL-3.0-or-later", ...(i === 0 ? first : {}) }])),
     "org.ex.unlisted": { sourceCode: "https://github.com/ex/tool0" },
   };
   const identity = identify({
@@ -97,6 +97,16 @@ test("a correct build passes every gate", () => {
   const result = validate(catalog, context);
   assert.deepEqual(result.failures, []);
   assert.equal(result.ok, true);
+});
+
+test("a build whose index has an entry without a version passes every gate, and only the true mark of it does", () => {
+  const { catalog, context } = makeBuild(null, { versions: false });
+  assert.deepEqual(validate(catalog, context).failures, []);
+  const marked = catalog.apps.find((app) => app.index[0]?.noManifest);
+  assert.equal(marked?.facets.noInternet, null);
+  const broken = clone(catalog);
+  for (const app of broken.apps) for (const facts of app.index) (facts as { noManifest?: unknown }).noManifest = false;
+  assert.ok(failedGates(broken, context).includes("schema"));
 });
 
 test("the parts join back into the catalog", () => {

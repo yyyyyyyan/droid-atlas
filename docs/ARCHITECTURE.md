@@ -363,7 +363,7 @@ shows, and how yes, no or unknown follows from a package reading.
 | Typing | `keyboard`, `selection`, `passwords` | an input method, an action for selected text, an autofill service |
 | Automation | `tasker` | a Tasker (Locale) plug-in component |
 | TV and car | `tv`, `car` | a television launcher entry, an Android Auto entry |
-| Permissions | `no-internet`, `no-location`, `no-camera`, `no-microphone`, `no-contacts`, `no-permissions` | none of the permissions behind it; for `no-permissions`, no permission at all |
+| Permissions | `no-internet`, `no-location`, `no-camera`, `no-microphone`, `no-contacts`, `no-permissions` | none of the permissions behind it, for any Android version; for `no-permissions`, no permission but the app's own |
 
 - **Unknown is never no.** A package nobody read is unknown. So is a component
   the manifest disables, because the app may enable it while it runs, and one
@@ -371,6 +371,11 @@ shows, and how yes, no or unknown follows from a package reading.
 - **What another app starts** (a share target, a text action, a Tasker
   plug-in) does not count when it is declared `exported="false"`. The system
   starts the rest itself.
+- **What only the system may bind.** Android passes over a tile, a live
+  wallpaper, a keyboard or an autofill service that does not require its
+  `BIND_…` permission, so such a service is no answer to the ability.
+- **A Tasker plug-in** counts by its edit screen, which is what Tasker lists it
+  by. A component that only runs a setting cannot be chosen.
 - **A share target** counts when Android would offer it for one shared item:
   its filter names `SEND`, has the `DEFAULT` category, and names no scheme,
   since shared content has no address to match. A reading of format 1 does not
@@ -378,18 +383,20 @@ shows, and how yes, no or unknown follows from a package reading.
   unknown, and none for the type is no. An action for selected text has to take
   `text/plain`.
 - **Content types** match with a wildcard on either side, as Android matches
-  them: `image/png` and `*/*` both take a photo.
-- **Permissions.** A permission declared only up to an Android version before
-  the release `pipeline/android/permissions.json` is pinned to is not asked for
-  there, so it does not count, except against `no-permissions`. The part keeps
-  the last API level it is declared for (`until`), and the app says it: "camera
-  permission up to Android 11", never "no camera permission". The app's own
-  permissions, named under its package id, never count. Contacts includes
+  them: `image/png` and `*/*` both take a photo. An image type no photo comes in,
+  such as `image/svg+xml`, does not.
+- **Permissions.** A permission asked for on any Android version is asked for,
+  whatever `maxSdkVersion` it is declared with. The app's own
+  permissions, named under its package id, never count, and the app says so:
+  "no permissions but its own". Contacts includes
   `GET_ACCOUNTS`, which Android puts in the same prompt.
 - **Who answers for permissions.** Every list there is: F-Droid's,
   IzzyOnDroid's, and the package's own when it was read in the current format.
   They can be of different versions. One that asks makes the answer no, all of
-  them have to say "never" for a yes, and anything else is unknown.
+  them have to say "never" for a yes, and anything else is unknown. An index
+  entry that states no version, or none whose manifest the index read, has no
+  list (`IndexFacts.noManifest`): its count of 0 is not an answer, and
+  `Facets.noInternet` is then null unless another index's list asks for it.
 - **One answer for the internet.** `no-internet` follows the same rule, and the
   filter, the chip, the lens and every count use it. Where an index's list is
   cut short, its own statement about the internet (`declaresInternet`) stands
@@ -397,7 +404,7 @@ shows, and how yes, no or unknown follows from a package reading.
   build without the part.
 - **Who is quoted.** A row and the details name one source: the package with
   its version when its permissions were read, else the first index that lists
-  the app, by name and without a version. `until` is of the list quoted.
+  the app, by name and without a version.
 - **Whose reading.** An app takes the reading of the package F-Droid lists for
   it, else of its repository's latest release (`ownerOf`, `readingOwner`). A
   repository can ship several apps, so a release's file is an app's only when
@@ -696,12 +703,17 @@ list is seen to change beside it.
 While a sentence stands over a list, the list has the pin toggle of Search
 (`ui/PinToggle.tsx`). The pin holds the whole question, with what the page
 itself stands for (a category, a filter), and opens in Search, where pins are
-kept, with the same apps. Saved lists
+kept, with the same apps. A category chosen on a region's page stands for both,
+since two places in one query are alternatives. Saved lists
 the pins a person made (`ui/Pins.tsx`), since kept things are looked for there,
 and has no toggle: no query names its apps.
 
 One line above the rows says whose word the answers are and how many apps have
-none (`abilityNote`; `COPY.md`). The list starts with the apps made for what is
+none (`abilityNote`; `COPY.md`). It names those who state something of an app
+the list holds, or of one left out on a "no". The build does not say which of
+several sources gave a "no", so all that state something of that app are named.
+The number is of the apps the list would hold if their answer were yes. The
+list starts with the apps made for what is
 asked, by the words of their name, summary and category (`aboutCount`), and
 among those with the most starred. One line says so. A row says what is
 particular to its app about each ability in force, in place of the category: "9

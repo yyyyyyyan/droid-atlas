@@ -1,11 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ABILITIES, askedUntil, permissionAnswers, permissionsFrom, PLACES, proofOf, surfaceAnswers, typesMeet, type AbilityId, type Answer } from "../../schema/abilities.ts";
+import { ABILITIES, permissionAnswers, permissionsFrom, PLACES, proofOf, surfaceAnswers, typesMeet, type AbilityId, type Answer } from "../../schema/abilities.ts";
 import type { CurrentReading, DeclaredComponent, PackageInterfaces, PackageSurfaces, RequestedPermission } from "../../schema/package-reading.ts";
 import { earlierReading, reading } from "./readings.ts";
 
-const LEVEL = 37;
 const part = (more: Partial<DeclaredComponent> = {}): DeclaredComponent => ({ type: "activity", name: "org.example.C", exported: true, enabled: null, permission: null, ...more });
+/** The permission each service of the system's must require. */
+const BINDS: Partial<Record<string, string>> = { tile: "BIND_QUICK_SETTINGS_TILE", wallpaper: "BIND_WALLPAPER", keyboard: "BIND_INPUT_METHOD", passwords: "BIND_AUTOFILL_SERVICE" };
+const tile = (more: Partial<DeclaredComponent> = {}): DeclaredComponent => part({ permission: `android.permission.${BINDS["tile"]}`, ...more });
 const REF = { unread: "resource-reference", ref: "0x7f050001" } as const;
 
 function answer(id: Exclude<AbilityId, `no-${string}`>, interfaces: Partial<PackageInterfaces>, surfaces: Partial<PackageSurfaces> = {}): Answer {
@@ -36,7 +38,8 @@ const EMPTY = reading();
 
 for (const [id, { started, make }] of Object.entries(CARRIERS)) {
   test(`${id}: declared is yes, absent no, disabled or unread unknown; started ${started}`, () => {
-    const of = (component: DeclaredComponent): Answer => surfaceAnswers({ ...EMPTY, ...make(component) })[id as "tile"];
+    const bind = BINDS[id] === undefined ? {} : { permission: `android.permission.${BINDS[id]}` };
+    const of = (component: DeclaredComponent): Answer => surfaceAnswers({ ...EMPTY, ...make({ ...bind, ...component, permission: component.permission ?? bind.permission ?? null }) })[id as "tile"];
     assert.equal(surfaceAnswers(EMPTY)[id as "tile"], "no");
     assert.equal(of(part()), "yes");
     assert.equal(of(part({ exported: null, enabled: true })), "yes");
@@ -48,8 +51,22 @@ for (const [id, { started, make }] of Object.entries(CARRIERS)) {
   });
 }
 
+test("a service of the system's counts only when it requires the permission that binds it", () => {
+  for (const [id, permission] of Object.entries(BINDS)) {
+    const of = (required: DeclaredComponent["permission"]): Answer => surfaceAnswers({ ...EMPTY, ...CARRIERS[id]?.make(part({ permission: required })) })[id as "tile"];
+    assert.deepEqual([of(null), of("org.example.OTHER"), of(REF), of(`android.permission.${permission}`)], ["no", "no", "unknown", "yes"], id);
+  }
+  assert.equal(proofOf(reading({ interfaces: { tiles: [part(), tile()] } })).tiles, 1);
+});
+
+test("Tasker lists a plug-in by its edit screen, so one without is no", () => {
+  const plugin = (...roles: ("action-edit" | "action-fire" | "condition-query")[]) => ({ taskerPlugin: roles.map((role) => ({ role, component: part() })) });
+  assert.equal(answer("tasker", plugin("action-fire", "condition-query")), "no");
+  assert.deepEqual(proofOf(reading({ interfaces: plugin("action-edit", "action-fire", "condition-query") })).tasker, ["action-edit"]);
+});
+
 test("one enabled component is enough beside a disabled one", () => {
-  assert.equal(answer("tile", { tiles: [part({ enabled: false }), part()] }), "yes");
+  assert.equal(answer("tile", { tiles: [tile({ enabled: false }), tile()] }), "yes");
 });
 
 test("car follows from the application's own entry", () => {
@@ -61,7 +78,7 @@ test("a content type matches with a wildcard on either side and nowhere else", (
   for (const [declared, asked] of [["image/*", "image/*"], ["image/png", "image/*"], ["*/*", "application/pdf"], ["application/*", "application/pdf"], ["text/plain", "text/plain"], ["*/*", "image/*"]] as const) {
     assert.equal(typesMeet(declared, asked), true, `${declared} takes ${asked}`);
   }
-  for (const [declared, asked] of [["text/markdown", "text/plain"], ["image/png", "video/*"], ["application/json", "application/pdf"], ["*", "image/*"], ["image", "image/*"], ["*/pdf", "application/pdf"], ["Text/plain", "text/plain"]] as const) {
+  for (const [declared, asked] of [["text/markdown", "text/plain"], ["image/png", "video/*"], ["application/json", "application/pdf"], ["*", "image/*"], ["image", "image/*"], ["*/pdf", "application/pdf"], ["image/svg+xml", "image/*"], ["image/vnd.djvu", "image/*"], ["Text/plain", "text/plain"]] as const) {
     assert.equal(typesMeet(declared, asked), false, `${declared} does not take ${asked}`);
   }
 });
@@ -101,7 +118,7 @@ test("the earlier format cannot say yes to sharing: a target that may count is u
 
 test("nothing read is unknown, and the earlier format answers only what it holds", () => {
   assert.ok(Object.values(surfaceAnswers(null)).every((one) => one === "unknown"));
-  const answers = surfaceAnswers(earlierReading({ interfaces: { tiles: [part()] } }));
+  const answers = surfaceAnswers(earlierReading({ interfaces: { tiles: [tile()] } }));
   const known = Object.entries(answers).filter(([, one]) => one !== "unknown").map(([id]) => id);
   assert.deepEqual(known, ["tile", "photo", "text", "video", "sound", "document", "tasker"]);
   assert.equal(answers.tile, "yes");
@@ -115,7 +132,7 @@ const list = (...permissions: (string | [RequestedPermission["name"], RequestedP
 });
 
 test("a package that asks for nothing never asks for anything", () => {
-  assert.ok(Object.values(permissionAnswers(list(), LEVEL)).every((one) => one === "yes"));
+  assert.ok(Object.values(permissionAnswers(list())).every((one) => one === "yes"));
 });
 
 test("each permission answers its own ability, and any of them rules out no-permissions", () => {
@@ -128,45 +145,39 @@ test("each permission answers its own ability, and any of them rules out no-perm
     ["android.permission.WRITE_CONTACTS", "no-contacts"],
     ["android.permission.GET_ACCOUNTS", "no-contacts"],
   ] as const) {
-    const answers = permissionAnswers(list(name), LEVEL);
+    const answers = permissionAnswers(list(name));
     assert.deepEqual(Object.entries(answers).filter(([, one]) => one === "no").map(([key]) => key), [id, "no-permissions"], name);
   }
 });
 
-test("a permission asked for only up to an earlier Android does not count, except against no-permissions", () => {
-  const capped = permissionAnswers(list(["android.permission.CAMERA", LEVEL - 1]), LEVEL);
-  assert.equal(capped["no-camera"], "yes");
-  assert.equal(capped["no-permissions"], "no");
-  assert.equal(permissionAnswers(list(["android.permission.CAMERA", LEVEL]), LEVEL)["no-camera"], "no");
-  assert.equal(permissionAnswers(list(["android.permission.CAMERA", 22], "android.permission.CAMERA"), LEVEL)["no-camera"], "no", "asked for again without a limit");
-  assert.equal(permissionAnswers(list(["android.permission.CAMERA", { unread: "unexpected-value" }]), LEVEL)["no-camera"], "unknown");
-});
-
-test("a permission still asked for on earlier versions is named with the last of them", () => {
-  assert.deepEqual(askedUntil(list(["android.permission.ACCESS_FINE_LOCATION", 30], ["android.permission.ACCESS_COARSE_LOCATION", 28], "android.permission.CAMERA", ["android.permission.READ_CONTACTS", LEVEL]), LEVEL), { "no-location": 30 });
+test("a permission asked for at any Android version is asked for, whatever limit it is declared with", () => {
+  for (const cap of [null, 1, 22, 30, 1000, { unread: "unexpected-value" } as const]) {
+    const answers = permissionAnswers(list(["android.permission.CAMERA", cap], ["android.permission.INTERNET", cap]));
+    assert.deepEqual([answers["no-camera"], answers["no-internet"], answers["no-permissions"], answers["no-location"]], ["no", "no", "no", "yes"], JSON.stringify(cap));
+  }
 });
 
 test("the app's own permissions never count, and another app's whose name only starts alike does", () => {
-  assert.equal(permissionAnswers(list("org.example.app.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"), LEVEL)["no-permissions"], "yes");
-  assert.equal(permissionAnswers(list("org.example.application.READ"), LEVEL)["no-permissions"], "no");
+  assert.equal(permissionAnswers(list("org.example.app.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"))["no-permissions"], "yes");
+  assert.equal(permissionAnswers(list("org.example.application.READ"))["no-permissions"], "no");
 });
 
 test("a name that was not read, or a list that is not whole, leaves every no unproven", () => {
   for (const partial of [list([REF, null]), { ...list(), complete: false }]) {
-    assert.ok(Object.values(permissionAnswers(partial, LEVEL)).every((one) => one === "unknown"));
+    assert.ok(Object.values(permissionAnswers(partial)).every((one) => one === "unknown"));
   }
-  const asked = permissionAnswers({ ...list("android.permission.INTERNET"), complete: false }, LEVEL);
+  const asked = permissionAnswers({ ...list("android.permission.INTERNET"), complete: false });
   assert.deepEqual([asked["no-internet"], asked["no-camera"], asked["no-permissions"]], ["no", "unknown", "no"]);
   for (const [internet, said] of [[true, "no"], [false, "yes"]] as const) {
-    const answers = permissionAnswers({ ...list(), complete: false, internet }, LEVEL);
+    const answers = permissionAnswers({ ...list(), complete: false, internet });
     assert.deepEqual([answers["no-internet"], answers["no-camera"]], [said, "unknown"], "an index says so of the internet whatever names it lists");
   }
 });
 
 test("of two lists for one app, one that asks decides", () => {
-  assert.equal(permissionsFrom([list(), list("android.permission.CAMERA")], LEVEL)["no-camera"], "no");
-  assert.equal(permissionsFrom([list(), { ...list(), complete: false }], LEVEL)["no-camera"], "unknown");
-  assert.equal(permissionsFrom([], LEVEL)["no-camera"], "unknown");
+  assert.equal(permissionsFrom([list(), list("android.permission.CAMERA")])["no-camera"], "no");
+  assert.equal(permissionsFrom([list(), { ...list(), complete: false }])["no-camera"], "unknown");
+  assert.equal(permissionsFrom([])["no-camera"], "unknown");
 });
 
 test("the proof counts what answers yes and names the narrowest type", () => {
@@ -174,13 +185,13 @@ test("the proof counts what answers yes and names the narrowest type", () => {
   assert.deepEqual(
     proofOf(reading({
       interfaces: {
-        tiles: [part(), part(), part({ enabled: false })],
-        taskerPlugin: [{ role: "condition-query", component: part() }, { role: "action-fire", component: part() }, { role: "action-fire", component: part() }, { role: "event-edit", component: part({ exported: false }) }],
+        tiles: [tile(), tile(), tile({ enabled: false })],
+        taskerPlugin: [{ role: "condition-edit", component: part() }, { role: "action-edit", component: part() }, { role: "action-edit", component: part() }, { role: "event-edit", component: part({ exported: false }) }],
         shareTargets: [share(["*/*"]), share(["image/*", "text/plain"]), share(["image/png"], { exported: false })],
       },
       surfaces: { widgets: [part({ enabled: false })] },
     })),
-    { tiles: 2, tasker: ["action-fire", "condition-query"], types: { photo: "image/*", text: "text/plain", video: "*/*", sound: "*/*", document: "*/*" } },
+    { tiles: 2, tasker: ["action-edit", "condition-edit"], types: { photo: "image/*", text: "text/plain", video: "*/*", sound: "*/*", document: "*/*" } },
   );
   assert.deepEqual(proofOf(reading()), {});
 });

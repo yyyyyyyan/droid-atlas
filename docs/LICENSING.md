@@ -1104,8 +1104,7 @@ by hand (`pipeline/NOTES.md`).
 holds `AndroidManifest.xml` and keeps what it declares (`ARCHITECTURE.md`,
 "Package readings"). The build reduces that to answers ("declares a home
 screen widget"), counts, content types such as `image/*`, Tasker roles, the
-Android version a permission is declared up to, the version name, the host and
-the day of the reading. No file, icon, label, description or other text of an
+version name, the host and the day of the reading. No file, icon, label, description or other text of an
 app is taken from a package.
 
 **Facts (SETTLED as to copyright).** Action names, permission names and content

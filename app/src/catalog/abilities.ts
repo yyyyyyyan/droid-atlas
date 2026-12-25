@@ -11,7 +11,7 @@
 
 import { ABILITIES, SHARED_TYPES, type AbilityId, type Answer, type PlaceId, type ShareAbility } from "../../../schema/abilities.ts";
 import type { AppAbilities, PackageRead, PackagesPart } from "../../../schema/parts.ts";
-import { androidName, fold } from "../lib/format.ts";
+import { fold } from "../lib/format.ts";
 import type { Query, Vocabulary } from "./filters.ts";
 import type { Entry } from "./model.ts";
 
@@ -37,10 +37,6 @@ interface Words {
   declares: string;
   /** How the words begin that an app made for this has in its name, summary or category. */
   about?: string;
-  /** On a row, where it differs from `choice`. */
-  row?: string;
-  /** On a row with less room. */
-  brief?: string;
 }
 
 const WORDS: Readonly<Record<AbilityId, Words>> = {
@@ -60,12 +56,12 @@ const WORDS: Readonly<Record<AbilityId, Words>> = {
   tasker: { phrase: "work with Tasker", choice: "Works with Tasker", declares: "Tasker", about: "tasker|automat" },
   tv: { phrase: "show up on a TV", choice: "TV", declares: "a TV app", about: "tv(?![a-z])|television" },
   car: { phrase: "show up in Android Auto", choice: "Android Auto", declares: "Android Auto", about: "android auto|cars?(?![a-z])" },
-  "no-internet": { phrase: "never ask for the internet", choice: "No internet", declares: "no internet permission", row: "No internet permission", brief: "No internet" },
-  "no-location": { phrase: "never ask for your location", choice: "No location", declares: "no location permission", row: "No location permission", brief: "No location" },
-  "no-camera": { phrase: "never ask for the camera", choice: "No camera", declares: "no camera permission", row: "No camera permission", brief: "No camera" },
-  "no-microphone": { phrase: "never ask for the microphone", choice: "No microphone", declares: "no microphone permission", row: "No microphone permission", brief: "No microphone" },
-  "no-contacts": { phrase: "never ask for your contacts", choice: "No contacts", declares: "no contacts permission", row: "No contacts permission", brief: "No contacts" },
-  "no-permissions": { phrase: "ask for no permission at all", choice: "No permissions", declares: "no permissions" },
+  "no-internet": { phrase: "never ask for the internet", choice: "No internet", declares: "no internet permission" },
+  "no-location": { phrase: "never ask for your location", choice: "No location", declares: "no location permission" },
+  "no-camera": { phrase: "never ask for the camera", choice: "No camera", declares: "no camera permission" },
+  "no-microphone": { phrase: "never ask for the microphone", choice: "No microphone", declares: "no microphone permission" },
+  "no-contacts": { phrase: "never ask for your contacts", choice: "No contacts", declares: "no contacts permission" },
+  "no-permissions": { phrase: "ask for no permissions but their own", choice: "No permissions but its own", declares: "no permissions but its own" },
 };
 
 /** The phrase after "1 app that": "never asks for the camera", "shows shortcuts when you hold its icon". */
@@ -129,8 +125,7 @@ export function readPackages(value: unknown): PackagesPart["apps"] | null {
   for (const [id, entry] of Object.entries(value.apps)) {
     if (!isRecord(entry) || !Array.isArray(entry.yes) || !Array.isArray(entry.unknown)) continue;
     const read = readRead(entry.read);
-    const until = isRecord(entry.until) ? Object.fromEntries(Object.entries(entry.until).filter(([, level]) => typeof level === "number")) : null;
-    apps[id] = { yes: ids(entry.yes), unknown: ids(entry.unknown), ...(until ? { until } : {}), ...(read ? { read } : {}) };
+    apps[id] = { yes: ids(entry.yes), unknown: ids(entry.unknown), ...(read ? { read } : {}) };
   }
   return apps;
 }
@@ -145,10 +140,22 @@ export function answerOf(entry: { app: Entry["app"]; can: AppAbilities | null },
   return can.yes.includes(id) ? "yes" : can.unknown.includes(id) ? "unknown" : "no";
 }
 
+/** Who can state an answer, in the order they are named. */
+export const ANSWERERS = ["fdroid", "izzy", "packages"] as const;
+export type Answerer = (typeof ANSWERERS)[number];
+
+/** Who states something of an ability for an entry: its package where that was read, and, of a permission, each index that read a manifest of it. */
+export function answerersOf(entry: Entry, id: AbilityId): Answerer[] {
+  const read = entry.can?.read;
+  if (!id.startsWith("no-")) return read ? ["packages"] : [];
+  const indexes = entry.app.index.filter((index) => !index.noManifest).map((index) => index.origin);
+  return read?.permissions === undefined ? indexes : [...indexes, "packages"];
+}
+
 /**
  * The index whose list of permissions the app quotes for an entry: the first
  * that lists it, and none where the package's own list was read, which is
- * then the one quoted (`AppAbilities.until`).
+ * then the one quoted.
  */
 export function quotedIndex(entry: Entry): Entry["app"]["index"][number] | null {
   return entry.can?.read?.permissions === undefined ? entry.app.index[0] ?? null : null;
@@ -197,19 +204,10 @@ export function sentenceFor(vocabulary: Vocabulary, query: Query, count: number,
 
 const TASKER_WORDS = { action: "actions", condition: "conditions", event: "events" };
 
-/** "up to Android 11", for a permission the package still asks for on earlier versions; null for any other. */
-export function untilWords(entry: Entry, id: AbilityId): string | null {
-  const level = entry.can?.until?.[id];
-  return level === undefined ? null : `up to ${androidName(level)}`;
-}
-
 /** What the package declares behind one ability, with the numbers and types the reading kept. */
 export function declaredWords(entry: Entry, id: AbilityId): string {
   const words = WORDS[id].declares;
-  const until = untilWords(entry, id);
-  if (until) return `${words.slice(3)} ${until}`;
   const read = entry.can?.read;
-  if (id === "no-permissions" && (read?.permissions ?? quotedIndex(entry)?.permissionCount ?? 0) > 0) return `${words} but the app’s own`;
   if (id === "tile" || id === "widget") {
     const count = (id === "tile" ? read?.tiles : read?.widgets) ?? 1;
     return count === 1 ? `1 ${words}` : `${count.toLocaleString("en")} ${words.replace(/(switch)|(tile|widget)/g, (word) => (word === "switch" ? "switches" : `${word}s`))}`;
@@ -236,20 +234,14 @@ function taskerKinds(entry: Entry): string | null {
 
 /** What is particular to this app about one choice; null when it is only what the sentence over the list says of every app. */
 function rowWord(entry: Entry, id: AbilityId): RowWords | null {
-  const { row, choice, brief } = WORDS[id];
-  const text = row ?? choice;
+  const text = WORDS[id].choice;
   const read = entry.can?.read;
-  const until = untilWords(entry, id);
-  if (until) {
-    const asks = (words: string): string => `${words.replace(/^No (.)/, (_, first: string) => first.toUpperCase())} ${until}`;
-    return { text: asks(text), brief: asks(brief ?? text) };
-  }
   if (id === "tile" || id === "widget") {
     const count = (id === "tile" ? read?.tiles : read?.widgets) ?? 1;
     const words = `${count.toLocaleString("en")} ${id === "tile" ? "switches" : "widgets"}`;
     return count > 1 ? { text: words, brief: words } : null;
   }
-  if (id === "no-permissions" && (read?.permissions ?? quotedIndex(entry)?.permissionCount ?? 0) > 0) return { text: `${text} but its own`, brief: text };
+  if (id === "no-permissions") return (read?.permissions ?? 0) > 0 || entry.app.index.some((index) => index.permissionCount > 0) ? { text, brief: "Own permissions" } : null;
   if (id === "tasker") {
     const kinds = taskerKinds(entry);
     return kinds ? { text: `${text}: ${kinds}`, brief: text } : null;

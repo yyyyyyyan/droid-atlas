@@ -88,6 +88,8 @@ export interface IndexRecord {
     permissionCount: number;
     declaresShizuku: boolean;
     declaresInternet: boolean;
+    /** The index states no version whose manifest it read, so the count and what is declared are no answers. */
+    noManifest?: true;
     updatedAt: string | null;
   };
   summary: string | null;

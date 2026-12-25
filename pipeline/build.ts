@@ -279,7 +279,7 @@ export async function build(argv: string[]): Promise<BuildOutcome> {
   }));
   const androidTable = readAndroidTable();
   const { header: androidHeader, ...androidStatements } = androidPermissionsPart(androidTable, identity.details, generatedAt.slice(0, 10));
-  const packages = await time("packages", () => readPackageStatements(values.readings, identity.apps, identity.details, androidTable.apiLevel));
+  const packages = await time("packages", () => readPackageStatements(values.readings, identity.apps, identity.details));
   const catalog: Catalog = assembleCatalog(
     {
       sources,

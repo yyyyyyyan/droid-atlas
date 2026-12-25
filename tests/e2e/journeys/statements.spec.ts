@@ -1,8 +1,8 @@
 /**
  * What the app says when it has nothing to show is true of the entry it says
  * it on, and is a row, not a sentence. Checked on entries of every shape the
- * served catalog holds: permissions and anti-features read "Unknown" exactly
- * for an app no index carries, nothing is called "none", the one source the
+ * served catalog holds: anti-features read "Unknown" exactly for an app no
+ * index carries, permissions for one no index read a manifest of either, nothing is called "none", the one source the
  * details' heading names is one the entry is in, an app is never said to be
  * absent from a store, and a row without a summary shows where the entry
  * lives instead of an apology.
@@ -16,6 +16,7 @@ import { launch, sheet } from "../lib/app.ts";
 const sorted = [...build.apps].sort((a, b) => a.id.localeCompare(b.id));
 const isApp = (app: App): boolean => app.listings.some((listing) => listing.kind === "app");
 const indexed = (app: App): boolean => app.fdroid !== null || app.izzy !== null;
+const counted = (app: App): boolean => [app.fdroid, app.izzy].some((record) => record !== null && !record.facts.noManifest) || packagesOf(build)?.[app.id]?.read?.permissions !== undefined;
 const gone = (app: App): boolean => app.atlas.channels.some((channel) => channel.type !== "play" && channel.listed === false);
 const linked = (app: App): boolean => app.atlas.channels.some((channel) => channel.type !== "play");
 
@@ -61,11 +62,12 @@ for (const [shape, app] of Object.entries(SHAPES)) {
     const details = sheet(page).getByRole("region", { name: /^Details/ });
     const stated = (await details.count()) > 0 ? (await details.innerText()).replace(/\s+/g, " ") : "";
     if (isApp(app) && !indexed(app)) {
-      const counted = packagesOf(build)?.[app.id]?.read?.permissions;
-      expect(stated, "what neither an index nor the package states is unknown").toMatch(counted === undefined ? /Permissions Unknown/i : new RegExp(`Permissions ${counted}\\b`, "i"));
+      const count = packagesOf(build)?.[app.id]?.read?.permissions;
+      expect(stated, "what neither an index nor the package states is unknown").toMatch(count === undefined ? /Permissions Unknown/i : new RegExp(`Permissions ${count}\\b`, "i"));
       expect(stated).toMatch(/Anti-features Unknown/i);
     } else {
-      expect(stated, "an entry an index carries, or a link, has nothing unknown").not.toMatch(/\bUnknown\b/);
+      if (isApp(app) && !counted(app)) expect(stated).toMatch(/Permissions Unknown/i);
+      else expect(stated, "an entry an index carries, or a link, has nothing unknown").not.toMatch(/\bUnknown\b/);
     }
     expect(stated, "unknown is never worded as none").not.toMatch(/(Permissions|Anti-features) (None|No)\b/i);
     expect(text, "what is missing is a row, not a sentence").not.toMatch(/gives? (no|a) (summary|working link)|has (no|a) long description|is linked for this entry|not the same as|states anything more/);
