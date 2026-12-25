@@ -539,6 +539,12 @@ html.has-keyboard .undo-bar { bottom: 10px; }
 .entry .sheet-section > .entry-list { margin-inline: calc(var(--gutter) * -1); }
 .entry article > .credit { margin: 14px var(--gutter) 0; }
 .entry .view > .credit { margin: 12px var(--gutter) 0; }
+.entry-script { margin: 20px var(--gutter) 0; font-size: 13.5px; line-height: 1.45; color: var(--text-2); }
+.entry .facts { margin-top: 12px; }
+.entry .fact-line.has-source { grid-template-columns: fit-content(70%) auto; justify-content: start; }
+.entry .sheet-section + .sheet-section { margin-top: 10px; }
+/* A license's name moves to the next line whole. */
+.entry .credit a:not(:first-of-type) { display: inline-block; max-width: 100%; }
 .entry .view > .overline { margin: 18px var(--gutter) 0; }
 .entry-place { font: 700 22px/1.12 var(--font-display); letter-spacing: -0.015em; text-wrap: balance; }
 /* The region's link above reaches down over this line; the category's own link lies on top of it. */
@@ -555,6 +561,8 @@ noscript .entry-list { text-align: center; }
  * read, under the header.
  */
 @media (scripting: enabled) {
+  /* The display typeface is a fifth of all a first visit loads. It comes with the app and not ahead of the catalog. */
+  .entry .sheet-title h1, .entry-place { font-family: var(--font-ui); }
   .entry article {
     position: fixed;
     inset: auto 0 0 0;

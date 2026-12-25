@@ -15,7 +15,7 @@ import { servable } from "../../../app/src/router/address.ts";
 import { expect, test } from "../lib/fixtures.ts";
 import { back, closeSheetButton, isWide, launch, ready, resultList, rowOf, sheet, snapshot, typeHash } from "../lib/app.ts";
 import { ABILITY_TOKENS, hasAbility, packagesOf, sheetHash } from "../lib/catalog.ts";
-import { appsInCategory, build, featuredApp, regionName, requireShape, TALL_LIST } from "../lib/pick.ts";
+import { appsInCategory, build, featuredApp, regionName, requireShape, SYNTHETIC, TALL_LIST } from "../lib/pick.ts";
 import { siteDir } from "../site.ts";
 
 const APP = featuredApp();
@@ -73,6 +73,22 @@ test.describe("without script", () => {
     await expect(page).toHaveURL(new RegExp(`/region/${category?.region}$`));
   });
 
+  test("every page's text ends with what the script adds, and only the start page says that it needs it", async ({ page }) => {
+    for (const address of [PAGE, `/cat/${APP.atlas.category}`, ...(CHOICE ? ["/phone", `/can/${CHOICE.id}`] : [])]) {
+      await page.goto(address);
+      const line = page.getByRole("main").getByText("JavaScript adds search, filters and full details.", { exact: true });
+      await expect(line).toBeVisible();
+      await expect(page.locator(".noscript")).toHaveCount(0);
+      const gap = await line.evaluate((node) => {
+        const before = node.closest("noscript")?.previousElementSibling ?? node.previousElementSibling;
+        return node.getBoundingClientRect().top - (before?.getBoundingClientRect().bottom ?? 0);
+      });
+      expect(gap, address).toBeLessThanOrEqual(32);
+    }
+    await page.goto("/");
+    await expect(page.getByText("Droid Atlas needs JavaScript to read the catalog.", { exact: true })).toBeVisible();
+  });
+
   for (const width of [360, 1280]) {
     test(`nothing is wider than a window of ${width} px, and every link of the page itself answers`, async ({ page, request }) => {
       await page.setViewportSize({ width, height: 800 });
@@ -112,14 +128,58 @@ test.describe("without script", () => {
   }
 });
 
-test("every category, region and app whose id can have one has a page of its own that answers 200", async ({ request }) => {
+/** The apps the '#' address alone leads to, by the rule the page writer and the app go by. */
+const PAGELESS = build.apps.filter((app) => !servable(app.id));
+
+test("every category, region and app has a page of its own that answers 200, and a place in the sitemap, but for the apps whose id can have none, which have neither", async ({ request }) => {
+  test.info().annotations.push({ type: "apps without a page", description: PAGELESS.map((app) => app.id).join(", ") || "none" });
+  if (SYNTHETIC) expect(PAGELESS.map((app) => app.id)).toEqual(["org.fixture.html"]);
   const held = CATEGORIES.filter((category) => appsInCategory(category.id).length > 0);
-  const addresses = [...build.apps.filter((app) => servable(app.id)).map((app) => `/app/${app.id}`), ...held.map((category) => `/cat/${category.id}`), ...new Set(held.map((category) => `/region/${category.region}`)), ...ABLE.map(({ id }) => `/can/${id}`), ...(ABLE.length > 0 ? ["/phone"] : [])];
+  const paged = new Set(PAGELESS.map((app) => app.id));
+  const addresses = [...build.apps.filter((app) => !paged.has(app.id)).map((app) => `/app/${app.id}`), ...held.map((category) => `/cat/${category.id}`), ...new Set(held.map((category) => `/region/${category.region}`)), ...ABLE.map(({ id }) => `/can/${id}`), ...(ABLE.length > 0 ? ["/phone"] : [])];
+  const linked = new Set<string>();
   await inTurns(addresses, async (address) => {
     const response = await request.get(address, { maxRedirects: 0 });
     expect(response.status(), address).toBe(200);
-    expect(await response.text(), address).toContain('<main id="entry"');
+    const text = await response.text();
+    expect(text, address).toContain('<main id="entry"');
+    for (const [, href = ""] of text.matchAll(/<a [^>]*href="(\.[^"#]*)/g)) linked.add(new URL(href, `http://site${address}`).pathname);
   });
+  expect([...linked].filter((link) => link !== "/" && !addresses.includes(link) && !link.startsWith("/data/licenses/")), "links to a page that is not there").toEqual([]);
+  if (SITE !== null) expect(LISTED.map((address) => `/${address.slice(SITE.length)}`).sort()).toEqual(["/", ...addresses].sort());
+  for (const { id } of PAGELESS) expect((await request.get(`/app/${encodeURIComponent(id)}`)).status(), id).toBe(404);
+});
+
+/** One app for each mix of what a caution can rest on. */
+const CAUTIONED = [...new Map(build.apps.filter((app) => servable(app.id)).map((app) => {
+  const { openness, shizuku, root, paid, archived, staleLink } = app.atlas.facets;
+  const tags = app.listings.flatMap((listing) => listing.tags).sort();
+  return [JSON.stringify([openness, shizuku, root, paid, archived, staleLink, app.atlas.repoMissing, tags, [app.fdroid, app.izzy].map((index) => index?.facts.antiFeatures)]), app] as const;
+})).values()].slice(0, 24);
+
+test("a page states every caution the app's own details state, before its links", async ({ page, request }) => {
+  let stated = 0;
+  for (const app of CAUTIONED) {
+    await launch(page, `#/app/${app.id}`);
+    await expect(sheet(page, app.name)).toBeVisible();
+    const cautions = await sheet(page).evaluate((panel) => [
+      ...[...panel.querySelectorAll(".fchip-caution, .fchip-alert, .sheet-warning")].map((node) => [node.textContent?.trim() ?? ""]),
+      ...[...panel.querySelectorAll(".fact-caution .fact-value")].map((node) => [node.textContent?.trim() ?? "", node.closest(".fact")?.querySelector("dt")?.textContent?.trim() ?? ""]),
+    ]);
+    const said = await page.evaluate((text) => {
+      const article = new DOMParser().parseFromString(text, "text/html").querySelector("article");
+      const links = article?.querySelector("h2");
+      return [...(article?.querySelectorAll(".fchip, .sheet-warning, .fact-value") ?? [])]
+        .filter((node) => !links || (node.compareDocumentPosition(links) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0).map((node) => node.textContent?.trim() ?? "");
+    }, await html(request, `/app/${app.id}`));
+    stated += cautions.length;
+    for (const words of cautions) {
+      /* "Gone" marks a link, which the page leaves out; a list's own tag is worded "Uses root" where the details say "Root". */
+      if (words[0] === "Gone") continue;
+      expect(words.some((word) => said.includes(word)) || (words[0] === "Uses root" && said.includes("Root")), `${app.id}: ${words.join(" / ")} in ${said.join(" / ")}`).toBe(true);
+    }
+  }
+  expect(stated).toBeGreaterThan(0);
 });
 
 test("an ability's page names every app that has it and says how many have no answer; the drawn phone's leads to each; neither stands in a build that does not say", async ({ request }) => {
@@ -354,27 +414,42 @@ test("the manifest and the icons are found from every address the app shows", as
   for (const address of open) expect((await request.get(address)).status(), address).toBe(200);
 });
 
-test("an app whose id can have no page is opened, copied and named as canonical by the form behind the '#'", async ({ page, context, baseURL }) => {
+test("an app whose id can have no page is opened, shared, gone back to and loaded again by the form behind the '#', a retired id that leads to it included", async ({ page, context, baseURL }) => {
   const id = `${APP.id}.html`;
+  const retired = "org.example.retired";
   await page.route("**/data/c/*/**", async (route) => {
     const response = await route.fetch();
-    const body = (await response.text()).replaceAll(`"${APP.id}"`, `"${id}"`);
+    const body = (await response.text()).replaceAll(`"${APP.id}"`, `"${id}"`).replace('"redirects":{', `"redirects":{"${retired}":"${id}",`).replace(",}", "}");
     await route.fulfill({ response, body });
   });
   /* The parts no longer match the manifest, which only a page without `crypto.subtle` accepts. */
   await page.addInitScript(() => Object.defineProperty(crypto, "subtle", { value: undefined }));
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-  await launch(page, `#/app/${id}`);
-  await expect(sheet(page, APP.name)).toBeVisible();
-  expect(shown(page)).toBe(`/#/cat/${APP.atlas.category}?app=${id}`);
-  await sheet(page).getByRole("button", { name: "Copy link to this page" }).click();
+  const list = `/cat/${APP.atlas.category}#/cat/${APP.atlas.category}`;
+  const open = `/#/cat/${APP.atlas.category}?app=${id}`;
   const address = `#/app/${id}`;
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(baseURL + address);
-  if (SITE !== null) await expect(page.locator("link[rel=canonical]")).toHaveAttribute("href", SITE + address);
-  await page.goto("about:blank");
-  await page.goto(`/${address}`);
+  for (const asked of [address, `#/app/${retired}`]) {
+    await page.goto("about:blank");
+    await launch(page, asked);
+    await expect(sheet(page, APP.name)).toBeVisible();
+    expect(shown(page), asked).toBe(open);
+    await sheet(page).getByRole("button", { name: "Copy link to this page" }).click();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(baseURL + address);
+    if (SITE !== null) await expect(page.locator("link[rel=canonical]")).toHaveAttribute("href", SITE + address);
+  }
+
+  await closeSheetButton(page).click();
+  await expect.poll(() => shown(page)).toBe(list);
+  await rowOf(page, id).click();
+  await expect(sheet(page, APP.name)).toBeVisible();
+  expect(shown(page)).toBe(open);
+  await page.reload();
   await ready(page);
   await expect(sheet(page, APP.name)).toBeVisible();
+  expect(shown(page)).toBe(open);
+  await back(page);
+  await expect(sheet(page)).toBeHidden();
+  expect(shown(page)).toBe(list);
 });
 
 test("a '#' typed on an app's page goes where it says", async ({ page }) => {
@@ -396,6 +471,31 @@ test("an address nothing stands at answers 404 with the way back to the map", as
   await page.getByRole("link", { name: "Back to the map" }).click();
   await ready(page);
   await expect.poll(() => shown(page), "the map, not the last place").toBe("/#/");
+});
+
+test("an address of no app says so with the same way back without a service worker, and with one online and offline", async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ baseURL, serviceWorkers: "allow" });
+  const page = await context.newPage();
+  const visit = async (): Promise<{ status: number | undefined; worker: boolean | undefined }> => {
+    const response = await page.goto("/app/unknown.app");
+    await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toHaveText("Not found");
+    const seen = { status: response?.status(), worker: response?.fromServiceWorker() };
+    await expect(page).toHaveTitle("Not found · Droid Atlas");
+    await page.getByRole("link", { name: "Back to the map", exact: true }).click();
+    await ready(page);
+    await expect.poll(() => shown(page)).toBe("/#/");
+    await expect(page.getByRole("heading", { level: 1, name: "Droid Atlas" })).toBeVisible();
+    return seen;
+  };
+  expect(await visit()).toEqual({ status: 404, worker: false });
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+    if (!navigator.serviceWorker.controller) await new Promise((resolve) => navigator.serviceWorker.addEventListener("controllerchange", resolve, { once: true }));
+  });
+  expect(await visit()).toEqual({ status: 200, worker: true });
+  await context.setOffline(true);
+  expect(await visit()).toEqual({ status: 200, worker: true });
+  await context.close();
 });
 
 test("the page's text stays until the app draws, is never followed by an empty screen, and focus stays where a launch leaves it", async ({ page }) => {

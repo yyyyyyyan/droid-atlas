@@ -1,10 +1,13 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
-import type { App, Catalog, IndexFacts, SourceInfo } from "../../schema/catalog.ts";
+import type { App, Catalog, IndexFacts, ListingTag, SourceInfo } from "../../schema/catalog.ts";
+import type { IconRecord } from "../../schema/parts.ts";
 import { app, catalog, listing } from "../src/catalog/fixtures.ts";
+import { factsFor, privilegeWarning, sheetChips, TAG_LABELS } from "../src/catalog/facts.ts";
+import { buildModel } from "../src/catalog/model.ts";
 import { ENTRY_PATHS, servable } from "../src/router/address.ts";
 import { NEUTRAL_TONE, REGION_TONES } from "../src/ui/place.ts";
-import { clip, ENTRY_PAGES, entryPages, escape, notFoundPage, renderPage, robots, siteAddress, sitemap, statementOf, type EntryPage, type EntrySource } from "./entry-pages.ts";
+import { clip, ENTRY_PAGES, entryPages, escape, iconsByApp, notFoundPage, renderPage, robots, siteAddress, sitemap, statementOf, type EntryPage, type EntrySource } from "./entry-pages.ts";
 import { fillTemplate } from "./site-files.ts";
 
 const TEMPLATE = fillTemplate(readFileSync(new URL("../index.html", import.meta.url), "utf8"));
@@ -56,6 +59,14 @@ describe("the table of entry pages", () => {
     expect(entryPages(from).filter((page) => page.path.startsWith("app/")).map((page) => [page.path, page.canonical])).toEqual([["app/org.new", undefined], ["app/org.old", "app/org.new"]]);
     expect(render(from, "app/org.old")).toContain('<link rel="canonical" href="https://atlas.example/app/org.new"');
     expect(sitemap(entryPages(from), SITE)).not.toContain("org.old");
+  });
+
+  test("a retired id whose successor can have no page has none either, and nothing links to one", () => {
+    const from = source([make({ id: "org.new.html", name: "New" })], { redirects: { "org.old": "org.new.html" } });
+    const pages = entryPages(from);
+    expect(pages.filter((page) => page.path.startsWith("app/"))).toEqual([]);
+    for (const page of pages) expect(render(from, page.path)).not.toMatch(/href="[^"]*app\/org/);
+    expect(sitemap(pages, SITE)).not.toContain("org.new");
   });
 
   test("a renamed category's address has the page of the one that replaced it, or of its region while that holds nothing", () => {
@@ -196,6 +207,93 @@ describe("one source per page", () => {
   });
 });
 
+describe("cautions", () => {
+  const evidence = (fields: Partial<App["evidence"]>): App["evidence"] => ({ ...base.apps[0]?.evidence, shizuku: [], root: [], archived: [], noInternet: [], openness: [], pricing: [], repository: [], ...fields });
+  const facets = (fields: Partial<App["facets"]>): App["facets"] => ({ ...app().facets, ...fields });
+  const foss = "android-foss" as const;
+  const tagged = (tag: ListingTag, kind: "app" | "resource" = "app"): App => make({ listings: [listing({ kind, tags: [tag] })] });
+  const closed = { openness: [{ value: "closed-source", origin: foss }] } as const;
+  const KINDS: Record<string, [App, ...string[]]> = {
+    "closed source": [make({ facets: facets({ openness: "closed-source" }), evidence: evidence({ openness: [...closed.openness] }) }), "Closed source"],
+    "closed source with root": [make({ facets: facets({ openness: "closed-source", root: true }), evidence: evidence({ openness: [...closed.openness], root: [foss] }) }), "Closed source, with root access.", "Closed source", "Root"],
+    "closed source with Shizuku": [make({ facets: facets({ openness: "closed-source", shizuku: true }), evidence: evidence({ openness: [...closed.openness], shizuku: [foss] }) }), "Closed source, with ADB-level access through Shizuku."],
+    "closed source with both": [make({ facets: facets({ openness: "closed-source", shizuku: true, root: true }) }), "Closed source, with root and Shizuku access."],
+    "source-available": [make({ facets: facets({ openness: "source-available" }) }), "Source-available"],
+    "one of two sources says it is closed": [make({ facets: facets({ openness: "open-source" }), evidence: evidence({ openness: [...closed.openness, { value: "open-source", origin: "fdroid" }] }) }), "Closed source"],
+    root: [make({ facets: facets({ root: true }), evidence: evidence({ root: [foss] }) }), "Root"],
+    paid: [make({ facets: facets({ paid: true }), evidence: evidence({ pricing: [{ value: "paid", origin: foss }, { value: "trial", origin: foss }] }) }), "Paid", "Free trial"],
+    "in-app purchases": [make({ facets: facets({ paid: true }), evidence: evidence({ pricing: [{ value: "iap", origin: foss }] }) }), "In-app purchases"],
+    archived: [make({ facets: facets({ archived: true }), evidence: evidence({ archived: ["github"] }) }), "Archived"],
+    "a repository that is gone": [make({ repoMissing: true }), "No longer exists"],
+    "a listing that is gone": [make({ facets: facets({ staleLink: true }), channels: [{ type: "fdroid", pkg: "org.a", variant: null, listed: false }] }), "No longer in F-Droid"],
+    "anti-features": [make({ index: [{ ...index("fdroid", "org.a"), antiFeatures: ["Tracking", "Else"], antiFeatureReasons: { Tracking: "Words of the index." } }] }), "Tracking", "Else"],
+    ...Object.fromEntries((["paid", "iap", "trial", "ads", "root", "source-available", "closed-source", "archived"] as const).flatMap((tag) => [
+      [`a list's tag: ${tag}`, [tagged(tag), TAG_LABELS[tag]]], [`a list's tag on a link: ${tag}`, [tagged(tag, "resource"), TAG_LABELS[tag]]],
+    ])),
+  };
+  /** The whole texts of a page's elements, down to where its links begin. */
+  const said = (html: string): string[] => html.slice(html.indexOf("<article>"), html.includes(">Links</h2>") ? html.indexOf(">Links</h2>") : undefined).split(/<[^>]*>/).map((text) => text.trim()).filter(Boolean);
+
+  test.each(Object.entries(KINDS))("%s", (_, [subject, ...words]) => {
+    const from = source([{ ...subject, id: "org.a" }]);
+    const html = render(from, "app/org.a");
+    for (const word of words) expect(said(html)).toContain(word);
+    expect(html).not.toContain("Words of the index.");
+    const model = buildModel(from.catalog, 0, null);
+    const [entry] = model.entries;
+    if (!entry || entry.resource) return;
+    const texts = said(html);
+    for (const chip of sheetChips(entry)) expect(texts.includes(chip.text), chip.text).toBe(chip.tone === "caution" || chip.tone === "alert");
+    const warning = privilegeWarning(entry);
+    if (warning !== null) expect(texts).toContain(warning);
+    for (const fact of factsFor(model, entry)) for (const line of fact.lines) {
+      if (line.tone === "caution" || line.tone === "alert") expect(texts.includes(line.value) || texts.includes(fact.label), `${fact.label}: ${line.value}`).toBe(true);
+    }
+  });
+
+  test("each is said once, and an app that calls for none has none", () => {
+    const [subject] = KINDS["closed source with root"] ?? [];
+    const texts = said(render(source([{ ...(subject as App), id: "org.a", listings: [listing({ tags: ["root", "closed-source"] })] }]), "app/org.a"));
+    expect(texts.filter((text) => /root|closed/i.test(text))).toEqual(["Closed source", "Root", "Closed source, with root access."]);
+    expect(render(source([make({ id: "org.a", name: "A", listings: [listing({ tags: ["recommended"] })] })]), "app/org.a")).not.toMatch(/fchip|sheet-warning|class="fact|Recommended/);
+  });
+});
+
+describe("what a page says to a reader without script", () => {
+  test("is what the script adds, in the page's own text, and the start page keeps its line", () => {
+    const from = source([make({ id: "org.a", name: "A" })]);
+    for (const path of ["app/org.a", `cat/${place.category}`, `region/${place.region}`]) {
+      const html = render(from, path);
+      expect(html).toMatch(/<noscript><p class="entry-script">JavaScript adds search, filters and full details\.<\/p><\/noscript>\n<\/div><\/main>/);
+      expect(html.match(/<noscript>/g)).toHaveLength(1);
+      expect(html).not.toContain("needs JavaScript");
+    }
+    expect(TEMPLATE).toContain("needs JavaScript to read the catalog.");
+  });
+});
+
+describe("whose icon it is", () => {
+  const SHARED = "icons/0123456789abcdef.webp";
+  const record = (id: string, author: string, license: string): IconRecord => ({
+    file: SHARED, fileLarge: SHARED, app: id, name: id, rule: "repo-launcher", original: { url: "https://example.org/icon.png", sha256: "0".repeat(64) },
+    revision: null, retrieved: "2026-11-01T00:00:00Z", author, license, project: null, changes: "Resized.",
+  });
+
+  test("two apps that show the same picture each keep their own credit and license, in whatever order the records come", () => {
+    const records = [record("org.a", "the First developers", "MIT"), record("org.b", "the Second developers", "Apache-2.0")];
+    for (const given of [records, records.toReversed()]) {
+      const from = { ...source([make({ id: "org.a", name: "A", icon: SHARED }), make({ id: "org.b", name: "B", icon: SHARED })]), icons: iconsByApp(given) };
+      expect(render(from, "app/org.a")).toContain('<p class="credit">Icon: First developers · repository · MIT</p>');
+      expect(render(from, "app/org.b")).toContain('<p class="credit">Icon: Second developers · repository · Apache-2.0</p>');
+    }
+  });
+
+  test("an app without a record of its own is given nobody else's credit", () => {
+    const from = { ...source([make({ id: "org.a", name: "A", icon: SHARED })]), icons: iconsByApp([record("org.b", "the Second developers", "MIT")]) };
+    expect(render(from, "app/org.a")).not.toContain("Icon:");
+  });
+});
+
 describe("hostile names and texts", () => {
   const NAME = `"><script>alert(1)</script></title>' onload=x $& $' $\` ="./ <!--/head-->`;
   const TEXT = `</p></main><script src=//evil.example></script> "quoted" & <img src=x onerror=y> \u0000\u0007`;
@@ -208,6 +306,18 @@ describe("hostile names and texts", () => {
     expect(tags(html)).toEqual(tags(plain));
     expect(html).not.toMatch(/[\u0000-\u0008]|javascript:/);
     expect(html).toContain("$&amp; $&#39; $`");
+  });
+
+  test.each(["constructor", "toString", "__proto__"])("a license, an icon's license and an anti-feature called %s are written as they are", (word) => {
+    const id = "org.a";
+    const from: EntrySource = {
+      ...source([make({ id, name: "A", icon: "icons/0123456789abcdef.webp", summary: { value: "Text.", origin: "fdroid" }, index: [{ ...index("fdroid", id), antiFeatures: [word] }], licenses: [{ value: word, origin: "fdroid" }] })]),
+      icons: iconsByApp([{ file: "", fileLarge: "", app: id, name: "A", rule: "fdroid-index", original: { url: "", sha256: "" }, revision: null, retrieved: "", author: "Ann", license: word, project: null, changes: "" }]),
+      hasLicenseText: () => false,
+    };
+    const html = render(from, "app/org.a");
+    expect(html).toContain(` · App: ${word} · `);
+    expect(html).toContain(`<p class="credit">Icon: Ann · F-Droid · ${word}</p>`);
   });
 
   test("the structured data parses back to the name", () => {

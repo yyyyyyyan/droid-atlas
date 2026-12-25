@@ -110,6 +110,7 @@ const ANDROID_FOSS_HISTORY = [
       "### • Weather",
       "",
       "* [**Fixture Weather**](https://github.com/fixture-org/fixture-weather)",
+      "* [**Fixture Weather Pages**](https://codeberg.org/fixture/weather-pages) [[F-Droid](https://f-droid.org/packages/org.fixture.html/)]",
       "",
       "---",
       "",
@@ -248,6 +249,7 @@ const INDEX_ICONS = {
     "org.fixture.store": { path: "/org.fixture.store/en-US/icon_fixture.png", bytes: fixtureIcon(256, [40, 90, 200]) },
     "org.fixture.browser": { path: "/org.fixture.browser/en-US/icon_fixture.png", bytes: fixtureIcon(512, [230, 120, 20]) },
     "org.fixture.lite": { path: "/org.fixture.lite/en-US/icon_fixture.png", bytes: fixtureIcon(192, [120, 60, 180]) },
+    "org.fixture.html": { path: "/org.fixture.html/en-US/icon_fixture.png", bytes: fixtureIcon(192, [120, 60, 180]) },
   },
   izzy: {
     "org.fixture.notes": { path: "/org.fixture.notes/en-US/icon_fixture.png", bytes: fixtureIcon(192, [30, 160, 90]) },
@@ -334,6 +336,16 @@ const FDROID_PACKAGES = {
     sourceCode: "https://codeberg.org/fixture/lite-browser",
     permissions: ["android.permission.INTERNET"],
     icon: INDEX_ICONS.fdroid["org.fixture.lite"],
+  }),
+  /* An id that can have no page of its own, and another app's picture under a license of its own. */
+  "org.fixture.html": indexPackage({
+    name: "Fixture Weather Pages",
+    summary: "Invented weather app whose id ends as a page's file name does",
+    description: "An invented weather app that shows the same picture as the second browser.",
+    license: "MIT",
+    sourceCode: "https://codeberg.org/fixture/weather-pages",
+    permissions: ["android.permission.INTERNET"],
+    icon: INDEX_ICONS.fdroid["org.fixture.html"],
   }),
 };
 

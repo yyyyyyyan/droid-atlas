@@ -8,6 +8,7 @@
  * its new name, and is addressed by the old one in the same places.
  */
 
+import { ownValue } from "../../../schema/join.ts";
 import { fold } from "../lib/format.ts";
 import type { Model } from "./model.ts";
 
@@ -35,7 +36,7 @@ export const RENAMED_CATEGORIES: Readonly<Record<string, string>> = {
  * went different ways.
  */
 export function formerCategory(model: Model, id: string): { category?: string; region?: string } {
-  const renamed = Object.hasOwn(RENAMED_CATEGORIES, id) ? RENAMED_CATEGORIES[id] : undefined;
+  const renamed = ownValue(RENAMED_CATEGORIES, id);
   if (renamed !== undefined) {
     if (model.categoryById.has(renamed)) return { category: renamed };
     const region = model.catalog.categories.find((category) => category.id === renamed)?.region;

@@ -4,7 +4,7 @@ import { describe, expect, test } from "vitest";
 import sharp from "sharp";
 import { faviconSvg } from "../scripts/build-icons.ts";
 import { PRODUCT_APP_ID, PRODUCT_NAME, PRODUCT_SHORT_NAME, THEME_COLORS } from "../src/product.ts";
-import { CONTENT_SECURITY_POLICY, fillTemplate, headersFile, isShellFile, MANIFEST_ICONS, releaseBlockers, shellVersion, webManifest } from "./site-files.ts";
+import { CONTENT_SECURITY_POLICY, fillTemplate, headersFile, isShellFile, MANIFEST_ICONS, moveScriptFirst, releaseBlockers, shellVersion, webManifest } from "./site-files.ts";
 
 const app = fileURLToPath(new URL("..", import.meta.url));
 
@@ -151,6 +151,20 @@ describe("the _headers file", () => {
       expect(headers.length).toBeGreaterThan(0);
       for (const header of headers) expect(header).toMatch(/^ {2}[A-Za-z-]+: \S/);
     }
+  });
+});
+
+describe("the order of the scripts in the page", () => {
+  const module = '<script type="module" crossorigin src="./assets/index-abc.js"></script>';
+
+  test("the app's script stands above theme.js, which the browser waits for before it looks further", () => {
+    expect(moveScriptFirst(`<head>\n  <script src="./theme.js"></script>\n  ${module}\n  <link rel="stylesheet" href="./a.css">\n</head>`))
+      .toBe(`<head>\n  ${module}\n  <script src="./theme.js"></script>\n  <link rel="stylesheet" href="./a.css">\n</head>`);
+  });
+
+  test("a page that lacks either fails the build", () => {
+    expect(() => moveScriptFirst('<script src="./theme.js"></script>')).toThrow("no module script");
+    expect(() => moveScriptFirst(module)).toThrow("no theme.js");
   });
 });
 

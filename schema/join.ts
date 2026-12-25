@@ -11,6 +11,11 @@
 import type { AntiFeature, App, Catalog, DownloadSource, DownloadStat, GithubFacts, IndexFacts, Listing, SourceCategory, Sourced, SourceId, SourceInfo } from "./catalog.ts";
 import type { AtlasPart, GithubPart, IndexPart, SourcePart } from "./parts.ts";
 
+/** What a record holds under a key a source gave: never what every object inherits, such as `constructor`. */
+export function ownValue<T>(record: Readonly<Record<string, T>>, key: string): T | undefined {
+  return Object.hasOwn(record, key) ? record[key] : undefined;
+}
+
 /** Source priority for the primary listing and for listing order. */
 export const SOURCE_PRIORITY: readonly SourceId[] = ["android-foss", "awesome-shizuku", "droid-atlas"];
 
@@ -131,7 +136,7 @@ export function deriveAntiFeatures(apps: readonly Pick<App, "index">[], indexes:
     .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
     .map((id) => {
       const definitions = ordered.flatMap((index) => {
-        const definition = Object.hasOwn(index.antiFeatures, id) ? index.antiFeatures[id] : undefined;
+        const definition = ownValue(index.antiFeatures, id);
         return definition ? [{ origin: index.origin, name: definition.name, description: definition.description }] : [];
       });
       return { id, name: definitions[0]?.name ?? id, definitions };
@@ -194,9 +199,9 @@ function joinApp(
 ): App {
   const statements: AppStatements = {
     listings,
-    fdroid: indexes.get("fdroid")?.apps[atlas.id] ?? null,
-    izzy: indexes.get("izzy")?.apps[atlas.id] ?? null,
-    github: github.apps[atlas.id] ?? null,
+    fdroid: ownValue(indexes.get("fdroid")?.apps ?? {}, atlas.id) ?? null,
+    izzy: ownValue(indexes.get("izzy")?.apps ?? {}, atlas.id) ?? null,
+    github: ownValue(github.apps, atlas.id) ?? null,
     packages: atlas.packages,
     repoSlug: atlas.repo?.slug ?? null,
     categoryName,

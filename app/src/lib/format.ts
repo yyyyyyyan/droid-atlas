@@ -1,6 +1,6 @@
 /** Small, pure formatting helpers shared by rows, the sheet and the filters. */
 
-import { foldText } from "../../../schema/join.ts";
+import { foldText, ownValue } from "../../../schema/join.ts";
 
 const DAY_MS = 86_400_000;
 
@@ -128,7 +128,7 @@ const LICENSE_NAMES: Record<string, string> = {
 
 /** An SPDX license identifier in the form people write it. Unknown identifiers are shown as they are. */
 export function licenseName(spdx: string): string {
-  return LICENSE_NAMES[spdx] ?? spdx;
+  return ownValue(LICENSE_NAMES, spdx) ?? spdx;
 }
 
 /**

@@ -43,8 +43,8 @@ import {
 } from "./filters.ts";
 import { descriptionBlocks, descriptionSize } from "./description.ts";
 import { app, catalog, listing, sourceCategory } from "./fixtures.ts";
-import { buildModel, type Entry, type Model } from "./model.ts";
-import type { AntiFeature, App, IndexFacts } from "./schema.ts";
+import { buildModel, originName, type Entry, type Model } from "./model.ts";
+import type { AntiFeature, App, IndexFacts, Origin } from "./schema.ts";
 
 const NOW = Date.parse("2026-11-11T00:00:00Z");
 const DAY = 86_400_000;
@@ -482,6 +482,10 @@ describe("facts", () => {
     expect(rowChips(model, elan, none)[0]?.title).toBe("Anti-features: Tracking; Non-free network services");
     expect(antiFeatureLabel(model, "NonFreeNet")).toBe("Non-free network services");
     expect(antiFeatureLabel(model, "SomethingNew")).toBe("SomethingNew");
+    for (const inherited of ["constructor", "toString", "__proto__"]) {
+      expect(allChips(model, { ...elan, antiFeatures: [inherited] }).find((chip) => chip.key === "anti")?.text).toBe(inherited);
+      expect(originName(model, inherited as Origin)).toBe(inherited);
+    }
     for (const entry of model.entries) {
       for (const chip of allChips(model, entry)) expect(chip.text).not.toMatch(/NonFree|TetheredNet|NoSourceSince/);
     }

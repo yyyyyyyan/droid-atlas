@@ -64,7 +64,7 @@ More scripts, all in `app/`:
 
 | Command | What it does |
 |---|---|
-| `pnpm --filter @droid-atlas/app data:fixture` | Writes a seven-app synthetic build beside the real one. In a dev server only, `/?catalog=fixture#/` loads it. It holds states real data rarely shows together |
+| `pnpm --filter @droid-atlas/app data:fixture` | Writes a seven-app synthetic build beside the real one. In a dev server only, `/?catalog=fixture#/` loads it, and an address such as `/app/<id>?catalog=fixture` has its page. It holds states real data rarely shows together |
 | `pnpm --filter @droid-atlas/app measure` | Times parse, join, model build and queries on the real parts in Node |
 | `pnpm --filter @droid-atlas/app icons` | Regenerates `public/icons/*.png` and `public/favicon.svg` from the drawings in `icons/` (needs `sharp`, a devDependency used by nothing else) |
 | `node scripts/e2e-offline.ts <cdp-url> [--only <n>]` | The offline and update rules, end to end, in Chromium against `dist/` (below) |
@@ -108,7 +108,8 @@ index.html            the page template; %PRODUCT_NAME% and colors are filled fr
 manifest, sw.js, _headers   are generated into dist/ (build/); the entry pages, cards/, sitemap.xml, robots.txt
                       and 404.html are written into the built site by scripts/entry-pages.mjs at the repository root
 public/theme.js       applies stored theme and density before first paint (the CSP allows no inline script), fixes the
-                      manifest's and icons' addresses, and drops an entry page's text when the hash is about another place
+                      manifest's and icons' addresses, drops an entry page's text when the hash is about another
+                      place, and asks a first visit's `version.json` and manifest while the app's script is on its way
 public/icons/         generated PNG icons (committed);  icons/  the drawings they come from (below)
 public/data/          written by the pipeline; gitignored
 build/
@@ -130,6 +131,7 @@ src/
                       `platformOf`, the one place the platform (Android, iOS, a computer) is decided
   catalog/
     load.ts           version.json → manifest → parts, sha256 check, part headers, on-demand files
+    early.ts          the answers `theme.js` asked for before the script had arrived
     source.ts         loadCatalog: fetch the parts, joinCatalog (schema/join.ts)
     model.ts          Catalog → Model
     facts.ts          what a row, the sheet's facts and its statistics say about an entry; the measure a sorted row shows
@@ -313,7 +315,10 @@ these addresses without a hash opens the route of the same name
 1. A launch first looks in Cache Storage for the build stored on the device
    (`offline/client.ts`). With one, `version.json` is not fetched: the stored
    build is rendered. Without one (first visit, no service worker), `load.ts`
-   fetches `data/version.json` past the HTTP cache.
+   fetches `data/version.json` past the HTTP cache. `theme.js` has asked for it
+   and for the manifest while the script was on its way, unless a worker answered
+   for the page, and `early.ts` hands those answers over. On a slow line that is
+   two round trips less before the first view.
 2. `load.ts` fetches the manifest and `source.ts` the atlas, source, index and
    GitHub parts, and Android's permission statements and what the packages declare
    where the build has them (`LoadedCatalog.android`, read by

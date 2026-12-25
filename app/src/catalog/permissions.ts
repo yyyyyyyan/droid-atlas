@@ -33,6 +33,7 @@
  * app's own, and is counted apart from the groups.
  */
 
+import { ownValue } from "../../../schema/join.ts";
 import type { AndroidPermission } from "../../../schema/parts.ts";
 import { androidName, plural } from "../lib/format.ts";
 import { isRecord } from "./load.ts";
@@ -183,7 +184,7 @@ export function groupNames(
       own.push(name);
       continue;
     }
-    const cap = Object.hasOwn(caps, name) ? (caps[name] ?? null) : null;
+    const cap = ownValue(caps, name) ?? null;
     const below = cap !== null && (!android || cap < android.apiLevel);
     const id = android && below ? "earlier" : groupOf(android?.permissions.get(name)?.protectionLevel);
     const shown = { name, label: id === "earlier" ? null : (android?.permissions.get(name)?.label ?? null), upTo: below ? cap : null };
@@ -228,7 +229,7 @@ export function permissionLists(model: Model, entry: Entry, loaded: readonly Loa
   return byIndex(model, loaded, (item) => {
     const hidden = Math.max(0, item.count - item.names.length);
     if (item.names.length === 0 && hidden === 0) return null;
-    const key = `${item.names.map((name) => `${name} ${item.caps[name] ?? ""}`).join("\n")}\n${hidden}`;
+    const key = `${item.names.map((name) => `${name} ${ownValue(item.caps, name) ?? ""}`).join("\n")}\n${hidden}`;
     return [key, { hidden, ...groupNames(item.names, item.caps, packages, android) }];
   });
 }
