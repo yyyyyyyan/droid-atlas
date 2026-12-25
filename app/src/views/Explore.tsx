@@ -87,7 +87,7 @@ export function Explore() {
         <RouteLink route={ALL_APPS} class="guides-line find-line" onFollow={openFiltersOnArrival}>
           <span class="guides-name">
             {QUESTION}{" "}
-            <span class="find-such">Accept a photo you share, never ask for the internet</span>
+            <span class="find-such">Takes a photo you share, never goes online</span>
           </span>
           <Icon name="next" size={18} />
         </RouteLink>

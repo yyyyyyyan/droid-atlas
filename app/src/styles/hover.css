@@ -84,6 +84,8 @@
   .btn:hover:not(:disabled), .note-field:hover { background-color: var(--surface-3); }
   .settings-block .btn:hover:not(:disabled), .btn.save-btn:hover, .btn.btn-primary.is-stale:hover { background-color: color-mix(in oklch, var(--surface-3) 88%, var(--text)); }
 
+  .guides-line.find-line:hover { background-color: color-mix(in oklch, var(--text) 88%, var(--bg)); }
+
   /* In a region's color. */
   .chip:hover:not(:disabled) { background-color: var(--p-container); }
   .chip-plain:hover:not(:disabled) { background-color: var(--surface-2); }
