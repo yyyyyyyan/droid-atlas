@@ -26,7 +26,8 @@ function first(test: (app: App) => boolean): App | undefined {
 /** Everyone who states something about the entry, by the names the app uses. */
 function statedBy(app: App): string[] {
   const catalogs = build.sources.filter((source) => app.sources.has(source.info.id)).map((source) => source.info.name);
-  return [...catalogs, ...(app.fdroid ? ["F-Droid"] : []), ...(app.izzy ? ["IzzyOnDroid"] : []), ...(app.github ? ["GitHub"] : [])];
+  const read = packagesOf(build)?.[app.id]?.read;
+  return [...catalogs, ...(read ? [read.version ? `its package (${read.version})` : "its package"] : []), ...(app.fdroid ? ["F-Droid"] : []), ...(app.izzy ? ["IzzyOnDroid"] : []), ...(app.github ? ["GitHub"] : [])];
 }
 
 const SHAPES: Record<string, App | undefined> = {
