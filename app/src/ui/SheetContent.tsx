@@ -387,9 +387,9 @@ function Described({ entry, actions, description }: { entry: Entry; actions: Act
 
 function IconCredit({ entry }: { entry: Entry }) {
   const { onDemand } = useServices();
-  const path = entry.app.icon ?? "";
-  const record = useOnDemand<IconRecord | null>(path, () => (path ? onDemand.iconRecord(path) : Promise.resolve(null)));
-  if (!path || record.state !== "ready" || !record.value) return null;
+  const { id, icon } = entry.app;
+  const record = useOnDemand<IconRecord | null>(id, () => (icon ? onDemand.iconRecord(id) : Promise.resolve(null)));
+  if (record.state !== "ready" || !record.value) return null;
   const { rule, license, author } = record.value;
   return (
     <p class="credit">Icon: {iconOwner(author)} · {iconSourceWords(rule)} · {license === "not stated" ? "no license stated" : licenseName(license)}</p>

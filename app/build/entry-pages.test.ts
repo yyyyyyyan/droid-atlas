@@ -1,10 +1,11 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import type { App, Catalog, IndexFacts, SourceInfo } from "../../schema/catalog.ts";
+import type { IconRecord } from "../../schema/parts.ts";
 import { app, catalog, listing } from "../src/catalog/fixtures.ts";
 import { ENTRY_PATHS, servable } from "../src/router/address.ts";
 import { NEUTRAL_TONE, REGION_TONES } from "../src/ui/place.ts";
-import { clip, ENTRY_PAGES, entryPages, escape, notFoundPage, renderPage, robots, siteAddress, sitemap, statementOf, type EntryPage, type EntrySource } from "./entry-pages.ts";
+import { clip, ENTRY_PAGES, entryPages, escape, iconsByApp, notFoundPage, renderPage, robots, siteAddress, sitemap, statementOf, type EntryPage, type EntrySource } from "./entry-pages.ts";
 import { fillTemplate } from "./site-files.ts";
 
 const TEMPLATE = fillTemplate(readFileSync(new URL("../index.html", import.meta.url), "utf8"));
@@ -180,6 +181,28 @@ describe("one source per page", () => {
     expect(named("fdroid")).toContain("By F-Droid");
     expect(named("izzy")).toContain("By Izzy");
     expect(named("izzy")).not.toContain("By F-Droid");
+  });
+});
+
+describe("whose icon it is", () => {
+  const SHARED = "icons/0123456789abcdef.webp";
+  const record = (id: string, author: string, license: string): IconRecord => ({
+    file: SHARED, fileLarge: SHARED, app: id, name: id, rule: "repo-launcher", original: { url: "https://example.org/icon.png", sha256: "0".repeat(64) },
+    revision: null, retrieved: "2026-11-01T00:00:00Z", author, license, project: null, changes: "Resized.",
+  });
+
+  test("two apps that show the same picture each keep their own credit and license, in whatever order the records come", () => {
+    const records = [record("org.a", "the First developers", "MIT"), record("org.b", "the Second developers", "Apache-2.0")];
+    for (const given of [records, records.toReversed()]) {
+      const from = { ...source([make({ id: "org.a", name: "A", icon: SHARED }), make({ id: "org.b", name: "B", icon: SHARED })]), icons: iconsByApp(given) };
+      expect(render(from, "app/org.a")).toContain('<p class="credit">Icon: First developers · repository · MIT</p>');
+      expect(render(from, "app/org.b")).toContain('<p class="credit">Icon: Second developers · repository · Apache-2.0</p>');
+    }
+  });
+
+  test("an app without a record of its own is given nobody else's credit", () => {
+    const from = { ...source([make({ id: "org.a", name: "A", icon: SHARED })]), icons: iconsByApp([record("org.b", "the Second developers", "MIT")]) };
+    expect(render(from, "app/org.a")).not.toContain("Icon:");
   });
 });
 

@@ -38,6 +38,7 @@ export interface EntrySource {
   catalog: Catalog;
   /** Each catalog's credit line, from the header its part opens with. */
   attribution: Readonly<Record<string, string>>;
+  /** Each app's icon record, by the app's id. */
   icons: ReadonlyMap<string, IconRecord>;
   /** What the apps' packages declare; null in a build that does not say. */
   packages: PackagesPart["apps"] | null;
@@ -188,7 +189,7 @@ function appPage(app: App, source: EntrySource, places: Places): EntryPage {
   const statement = statementOf(app, source);
   const resource = isResource(app);
   const icon = !resource && app.icon && /^icons\/[0-9a-f]+\.webp$/.test(app.icon) ? app.icon : null;
-  const record = icon ? source.icons.get(icon) : undefined;
+  const record = icon ? source.icons.get(app.id) : undefined;
   const authors = app.index.filter((index) => index.author);
   const author = (authors.find((index) => index.origin === app.summary?.origin) ?? authors[0])?.author ?? null;
   /* What a catalog calls a link or a store's variant is that catalog's text: the links it adds are left to the app, and a variant is told by its package. */
@@ -431,6 +432,11 @@ export function robots(site: string | null): string {
   return `User-agent: *\nAllow: /\n${site ? `\nSitemap: ${site}sitemap.xml\n` : ""}`;
 }
 
+/** The icon records by app: two apps may show the same file, each with a credit of its own. */
+export function iconsByApp(records: readonly IconRecord[]): EntrySource["icons"] {
+  return new Map(records.map((record) => [record.app, record]));
+}
+
 /** Reads the current build of a site's `data/` directory, as the app would load it. */
 export function readSource(data: string): EntrySource {
   const json = (path: string): unknown => JSON.parse(readFileSync(join(data, path), "utf8"));
@@ -448,7 +454,7 @@ export function readSource(data: string): EntrySource {
     catalog: joinCatalog({ atlas, github, sources, indexes: parts<IndexPart>("index") }),
     attribution: Object.fromEntries(sources.map((part) => [part.info.id, part.header.attribution])),
     packages: packages === undefined ? null : readPackages(packages),
-    icons: new Map((credits?.icons ?? []).map((record) => [record.file, record])),
+    icons: iconsByApp(credits?.icons ?? []),
     hasLicenseText: (id) => /^[A-Za-z0-9.+-]+$/.test(id) && existsSync(join(data, "licenses", `${id}.txt`)),
   };
 }

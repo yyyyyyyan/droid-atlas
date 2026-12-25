@@ -230,8 +230,8 @@ export interface OnDemand {
    * cannot be loaded.
    */
   permissionNames(appId: string, origin: "fdroid" | "izzy"): Promise<DeclaredNames>;
-  /** The attribution record of a self-hosted icon, by the path `App.icon` holds. Null when there is none. */
-  iconRecord(iconPath: string): Promise<IconRecord | null>;
+  /** The attribution record of an app's self-hosted icon, by the app's id: two apps may show the same file, each with a credit of its own. Null when there is none. */
+  iconRecord(appId: string): Promise<IconRecord | null>;
   /** Every icon attribution record of the build, with the header of the file that holds them. Rejects when the file cannot be loaded. */
   iconCredits(): Promise<{ header: PartHeader | null; records: IconRecord[] }>;
 }
@@ -305,16 +305,16 @@ export function createOnDemand(build: LoadedBuild, fetcher: Fetch = fetch, diges
     async permissionNames(appId, origin) {
       return namesOf(await detailsEntry(appId, origin));
     },
-    async iconRecord(iconPath) {
+    async iconRecord(appId) {
       if (!iconsFile) return null;
       icons ??= listed(iconsFile).then((value) => {
         const records = isRecord(value) && Array.isArray(value.icons) ? (value.icons as unknown[]).filter(isIconRecord) : [];
-        return new Map(records.flatMap((record) => [[record.file, record], [record.fileLarge, record]]));
+        return new Map(records.map((record) => [record.app, record]));
       });
       icons.catch(() => {
         icons = null;
       });
-      return (await icons).get(iconPath) ?? null;
+      return (await icons).get(appId) ?? null;
     },
     async iconCredits() {
       if (!iconsFile) return { header: null, records: [] };
