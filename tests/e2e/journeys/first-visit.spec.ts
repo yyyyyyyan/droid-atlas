@@ -7,6 +7,7 @@
 
 import type { Page, Route } from "@playwright/test";
 import { expect, test } from "../lib/fixtures.ts";
+import { servable } from "../../../app/src/router/address.ts";
 import { detailsOf, loadBuild } from "../lib/catalog.ts";
 import { launch, openFilters, sheet } from "../lib/app.ts";
 import { needs } from "../lib/pick.ts";
@@ -103,6 +104,15 @@ test("a press in the filter panel changes the counts before the rows behind it",
   expect((await drawn())[0]).toBe("panel");
 });
 
+test("an app's own address asks for what its details show, and leaves the display typeface to the app", async ({ page }) => {
+  const app = build.apps.find((candidate) => candidate.atlas.icon !== null && servable(candidate.id));
+  if (!app) throw new Error("the build has an app with an icon and a page");
+  const files = (await beforeUse(page, `/app/${app.id}`)).filter(isOurs);
+  expect(files.filter((file) => /^data\/(?!icons\/)/.test(file)).sort()).toEqual(CATALOG);
+  expect(files.filter((file) => file.startsWith("data/icons/")), "the picture its page shows").toEqual([`data/${app.atlas.icon}`]);
+  expect(files.filter((file) => !file.startsWith("data/")).sort()).toEqual(["assets/figtree-latin-wght-normal.woff2", "assets/index.css", "assets/index.js", "theme.js"]);
+});
+
 test("a description that arrives late moves nothing under it", async ({ page }) => {
   const app = build.apps.find((candidate) => candidate.fdroid && detailsOf(build, candidate.id, "fdroid")?.description?.trim());
   needs(app !== undefined, "app F-Droid describes");
@@ -117,4 +127,23 @@ test("a description that arrives late moves nothing under it", async ({ page }) 
   const before = await below();
   await expect(sheet(page).getByText("Loading…", { exact: true })).toHaveCount(0);
   expect(Math.abs(await below() - before)).toBeLessThanOrEqual(1);
+});
+
+test("an app's page says that more is on its way until its details stand there", async ({ page }) => {
+  const app = build.apps.find((candidate) => servable(candidate.id));
+  if (!app) throw new Error("the build has an app with a page");
+  let release = (): void => undefined;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/atlas.json", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto(`/app/${app.id}`, { waitUntil: "commit" });
+  const wait = page.getByRole("status").filter({ hasText: "Loading…" });
+  await expect(wait).toBeInViewport({ ratio: 1 });
+  release();
+  await expect(sheet(page, app.name)).toBeVisible();
+  await expect(wait).toHaveCount(0);
 });

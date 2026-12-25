@@ -3,7 +3,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { HEADER_LICENSES } from "../../pipeline/split.ts";
-import { sha256 } from "../lib/files.mjs";
+import { sha256, walk } from "../lib/files.mjs";
 import { checkAge, dataRoot, mirror } from "../live-build.mjs";
 import { digest, fixtureBuild, quietStderr, serve, tempDir, writeTree } from "./helpers.mjs";
 
@@ -141,4 +141,20 @@ test("age passes within the limit and fails beyond it or without a catalog", asy
   const none = await checkAge(await serve(t, tempDir(t)), 3, fast);
   assert.equal(none.ok, false);
   assert.match(none.message, /serves no catalog/);
+});
+
+test("entry pages, cards and the sitemap are left to the next build: the mirror neither asks for them nor needs them", async (t) => {
+  quietStderr(t);
+  const site = tempDir(t);
+  await fixtureBuild(t, join(site, "data"));
+  writeTree(site, { "app/org.fixture.browser.html": "page", "cards/0123456789abcdef.png": "card", "sitemap.xml": "map" });
+  const out = join(tempDir(t), "data");
+  const requested = [];
+  await mirror(await serve(t, site, {}, requested), out, fast);
+  const isData = (file) => /^(c|icons|licenses|upstream)\/|^version\.json$/.test(file);
+  assert.deepEqual(requested.filter((path) => !path.startsWith("/data/") || !isData(path.slice("/data/".length))), []);
+  assert.equal(new Set(requested).size, requested.length, "each address is asked for once");
+  const written = walk(out);
+  assert.deepEqual(written.filter((file) => !isData(file)), []);
+  assert.deepEqual(written.filter((file) => !requested.includes(`/data/${file}`)), [], "and what is written is what was asked for");
 });

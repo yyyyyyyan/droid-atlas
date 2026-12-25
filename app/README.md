@@ -34,7 +34,9 @@ pnpm --filter @droid-atlas/app test       # vitest: every *.test.ts under app/
 pnpm --filter @droid-atlas/app typecheck  # the app, then the service worker
 pnpm --filter @droid-atlas/app build      # both type-checks, then dist/
 pnpm --filter @droid-atlas/app preview    # serve dist/ (CSP and service worker active)
-pnpm run site                             # third-party notice + completeness check of app/dist
+pnpm run site                             # third-party notice, entry pages, completeness check of app/dist
+                                          # SITE_URL=https://…/ gives the pages their canonical and preview addresses;
+                                          # their pictures are kept in .cache/cards
 pnpm run test:e2e                         # the independent journeys in tests/e2e, against app/dist
 
 # 4. A build meant for publication: fails while PRODUCT_REPOSITORY in src/product.ts is missing or a placeholder
@@ -43,6 +45,10 @@ DROID_ATLAS_RELEASE=1 pnpm --filter @droid-atlas/app build
 
 `--offline` needs the upstream cache in `.cache/` at the repository root; see
 the pipeline's own documentation for a build that fetches.
+
+The development server writes an entry page when it is asked for, from
+`public/data`. A preview serves the ones `pnpm run site` wrote, so run that
+between `build` and `preview`.
 
 Vite does not notice files added to `public/` while it runs. Restart the dev
 server after rebuilding the data, or icons and parts will 404.
@@ -58,7 +64,7 @@ More scripts, all in `app/`:
 
 | Command | What it does |
 |---|---|
-| `pnpm --filter @droid-atlas/app data:fixture` | Writes a seven-app synthetic build beside the real one. In a dev server only, `/?catalog=fixture#/` loads it. It holds states real data rarely shows together |
+| `pnpm --filter @droid-atlas/app data:fixture` | Writes a seven-app synthetic build beside the real one. In a dev server only, `/?catalog=fixture#/` loads it, and an address such as `/app/<id>?catalog=fixture` has its page. It holds states real data rarely shows together |
 | `pnpm --filter @droid-atlas/app measure` | Times parse, join, model build and queries on the real parts in Node |
 | `pnpm --filter @droid-atlas/app icons` | Regenerates `public/icons/*.png` and `public/favicon.svg` from the drawings in `icons/` (needs `sharp`, a devDependency used by nothing else) |
 | `node scripts/e2e-offline.ts <cdp-url> [--only <n>]` | The offline and update rules, end to end, in Chromium against `dist/` (below) |
@@ -99,14 +105,20 @@ rail's 24 px mark is the full drawing.
 
 ```
 index.html            the page template; %PRODUCT_NAME% and colors are filled from src/product.ts
-manifest, sw.js, _headers   are generated into dist/ (build/)
-public/theme.js       applies stored theme and density before first paint (the CSP allows no inline script), and asks a
-                      first visit's `version.json` and manifest while the app's script is on its way
+manifest, sw.js, _headers   are generated into dist/ (build/); the entry pages, cards/, sitemap.xml, robots.txt
+                      and 404.html are written into the built site by scripts/entry-pages.mjs at the repository root
+public/theme.js       applies stored theme and density before first paint (the CSP allows no inline script), fixes the
+                      manifest's and icons' addresses, drops an entry page's text when the hash is about another
+                      place, and asks a first visit's `version.json` and manifest while the app's script is on its way
 public/icons/         generated PNG icons (committed);  icons/  the drawings they come from (below)
 public/data/          written by the pipeline; gitignored
 build/
   site-files.ts       pure: the web app manifest, the _headers file, the CSP, the shell file list
   shell.ts            the Vite plugins that write them and bundle the service worker in a second pass
+  entry-pages.ts      the page of every app, category, region and ability and of the drawn phone: `ENTRY_PAGES`, the table of them, the tags, the text of
+                      one source with its credit, the sitemap, robots.txt and the page for an unknown address
+  cards.ts            the preview picture of a shared link, drawn from the site's own fonts and the regions' colors
+  static-host.ts      which file answers an address, as the host decides it; the local servers follow it
   site-version.ts     the site's own version at build time: the commit, from GITHUB_SHA or the checkout, and its date
 scripts/              fixture build, timing scripts, icon generation, the offline end-to-end check
 src/
@@ -138,7 +150,9 @@ src/
     store.ts          the stored catalog: download into memory, verify, store, make current (shared by page and worker)
     client.ts         the page's side: takeover as the page loads, stored build, check after launch, status
   sw/sw.ts            the service worker (own tsconfig: tsconfig.sw.json)
-  router/             route.ts (pure), router.ts (history rules), browser.ts, fake-browser.ts
+  router/             route.ts (pure), router.ts (history rules), address.ts (the path in front of the hash, and the
+                      list of entry addresses), browser.ts, fake-browser.ts
+  site.ts             the site's root, from the script's own address
   state/
     storage.ts        createStore: versioned localStorage, cross-tab refresh, corrupt and newer-version data
     saved.ts          saved apps, notes, merge
@@ -288,6 +302,14 @@ UI helpers worth knowing before changing a screen:
 | `#/about/notices`, `#/about/license/<SPDX id>` | The third-party notices and the text of one license, as pages of the app |
 | `…?app=<id>` on any list route | That list with the app sheet open |
 | `#/app/<id>` | Share form, normalized on arrival |
+| `#/can/<ability>` | The same for an ability: `#/all?f=<ability>` |
+
+In front of the hash, the address bar shows `/app/<id>` while that app's
+details are open, `/cat/<id>` or `/region/<id>` while that list is on screen,
+`/can/<ability>` while that is all `#/all` or `#/phone` is asked for, `/phone`
+with nothing chosen on the drawn phone, and the site's root otherwise. Each of
+these addresses without a hash opens the route of the same name
+(`docs/ARCHITECTURE.md` § The path in front of the hash).
 
 ## Data flow
 
@@ -394,7 +416,7 @@ names are identifiers on users' devices. They deliberately do not follow
 | 5. Details shards and icons are cached as viewed | `sw.ts` `buildFile`, `iconFile`: cache-first, and a fetched file is kept only if its bytes match the stored manifest's sha256 (or, for an icon, its own name). Nothing of a build that is not stored is kept |
 | 6. A waiting worker takes over at the next load of the page, never under an open one | `client.ts` `takeOverIfWaiting` asks before the first render and tells the worker to take over; `sw.ts` calls `skipWaiting`; the page reloads once on `controllerchange`, and only then (below). A window open on an older shell keeps its files: `mayPurge`, `tidy()` and the `other-shell` request kind |
 | 7. A newer schema keeps the stored catalog and asks for a reload | `decideUpdate` → `newer-schema`; `chooseLaunchBuild` falls back to the previous build when a newer shell stored a format this one cannot read; `ReloadPrompt` |
-| 8. Navigations resolve to `index.html` ignoring the query | `classifyRequest` → `navigate`; the document is stored without the `redirected` flag some hosts' `/index.html → /` leaves |
+| 8. Navigations to the root and to entry addresses resolve to `index.html` ignoring the query | `classifyRequest` → `navigate`; `sw.ts` `shellDocument` makes the stored page's links climb for a deeper address; the document is stored without the `redirected` flag some hosts' `/index.html → /` leaves |
 
 **What is stored, and how each cache is bounded.**
 
@@ -569,7 +591,8 @@ Settings → Install offers a button when the browser fires
 
 ## Router rules, as implemented
 
-`router/router.ts` is the only code that touches `history`. It is written
+`router/router.ts` is the only code that decides what goes into `history`;
+`browser.ts` puts the path in front of each hash it writes. The router is written
 against `RouterEnv`, so `router.test.ts` drives it with a fake that records
 every push and replace. The numbered rules are those of
 `docs/ARCHITECTURE.md`.
@@ -710,11 +733,12 @@ phrase of the sentence over a list reads its words followed by ", remove".
 
 ## Tests
 
-`pnpm --filter @droid-atlas/app test` runs these files, among others:
+`pnpm --filter @droid-atlas/app test` runs every `*.test.ts` file. Among them:
 
 | File | Covers |
 |---|---|
 | `router/router.test.ts` | history rules 1–8, cold start, resume and its setting, restoration incl. loads without `history.state`, header back, a sheet that holds Back with an entry of its own |
+| `router/address.test.ts` | which hash an address stands for, an address without a page, which path stands in front of a hash, entry addresses and nothing beside them, links that climb |
 | `catalog/catalog.test.ts` | model, redirects, filters, sorts, counts, each anti-feature as its own filter, whose statement an anti-feature filter rests on and how many apps it leaves out, row chips fitted beside the category name at each width, cautions said shorter or counted, the width of a name, how much of a summary a row shows, the note above a download sort, the measure a sorted row shows, statistics, sheet facts, search ranking, marked matches and where a search matched, descriptions as paragraphs and lists, marks for same-named categories, Saved's archived and release marks pinned first on comfortable and compact rows |
 | `catalog/abilities.test.ts` | the sentence for no, one, two and three choices, in both numbers, with places and a search; the ability filters, their counts and the one internet filter; the line that counts apps with no answer; what a row and the details say; a build without the part; a part that is damaged or from a newer build |
 | `catalog/phone.test.ts` | what each place on the drawn phone holds: which apps, in which order, how many, none, no answer; the counts of its choices; a build without the part |
@@ -737,6 +761,9 @@ phrase of the sentence over a list reads its words followed by ", remove".
 | `ui/plate.test.ts` | which icons stand on the other plate: a white or black glyph on transparency, and every icon that covers its plate or keeps its shape on both |
 | `styles/contrast.test.ts` | WCAG contrast of every text/surface token pair, per region tone and theme; hue spacing |
 | `build/site-files.test.ts` | the manifest (fixed id, relative URLs, icons exist at their stated sizes), the icon source, the page template, `_headers`, the shell file list and version, what blocks a release build |
+| `build/entry-pages.test.ts` | the table of pages, retired ids (one whose successor can have no page too), ids the host cannot serve, who says each caution, an ability's page with its apps and those with no answer, the drawn phone's, and neither without the part, one source per page with its credit, hostile and right-to-left names and texts, texts that look like a relative address, 600 characters, sub-paths, no address, the sitemap, the region tones in the stylesheet |
+| `build/cards.test.ts` | a card's size and colors, the same bytes for the same text, letters the fonts lack, long names |
+| `build/static-host.test.ts` | the host's answers as `wrangler dev` gave them, and nothing outside the site |
 | `build/site-version.test.ts` | the site's version: nothing stated without git and `GITHUB_SHA`, a local HEAD with its date and a modified tree, `GITHUB_SHA` in Actions, and a link to the commit only when `PROJECT_URL` names the repository the workflow ran in |
 
 The app's own browser checks are scripts rather than a test runner:

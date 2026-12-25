@@ -14,12 +14,13 @@
  * side by side and never added together or ranked against each other.
  */
 
+import { ownValue } from "../../../schema/join.ts";
 import { androidVersion, compactNumber, fileSize, formatDate, formatDateRange, parseTime, plural, shortDate, timeAgo } from "../lib/format.ts";
 import { ABILITIES, abilityLabel, aboutCount, answerOf, choiceLabel, declaredWords, ownPermissions, quotedIndex, type AbilityId, type RowWords } from "./abilities.ts";
 import { isBareLicense, licenseTerms, ownerLabel, repositoryOwner } from "./fact-tokens.ts";
 import { antiFeatureMeaning, antiFeatureName, downloadSortOrigin, type SortDef, type SortId } from "./filters.ts";
 import { originName, type Entry, type Model } from "./model.ts";
-import { type DownloadOrigin, type DownloadStat, type IndexFacts, type Openness, type Origin, type Pricing, type Sourced } from "./schema.ts";
+import { type DownloadOrigin, type DownloadStat, type IndexFacts, type ListingTag, type Openness, type Origin, type Pricing, type Sourced } from "./schema.ts";
 
 export type Tone = "neutral" | "good" | "caution" | "alert" | "place";
 
@@ -63,6 +64,19 @@ const PRICING_LABEL: Record<Pricing, string> = {
   trial: "Free trial",
 };
 
+/** What a list's own tags are called. */
+export const TAG_LABELS: Record<ListingTag, string> = {
+  recommended: "Recommended",
+  paid: "Paid",
+  iap: "In-app purchases",
+  trial: "Free trial",
+  ads: "Contains ads",
+  root: "Uses root",
+  "source-available": "Source-available",
+  "closed-source": "Closed source",
+  archived: "Archived",
+};
+
 /** An anti-feature's name: the defining index's, in sentence case; the bare key when the catalog does not define it. */
 export function antiFeatureLabel(model: Model, id: string): string {
   const feature = model.antiFeatures.get(id);
@@ -70,7 +84,7 @@ export function antiFeatureLabel(model: Model, id: string): string {
 }
 
 function antiFeatureShort(model: Model, id: string): string {
-  return ANTI_FEATURE_SHORT[id] ?? antiFeatureLabel(model, id);
+  return ownValue(ANTI_FEATURE_SHORT, id) ?? antiFeatureLabel(model, id);
 }
 
 /** How a paid app is paid for, in the most specific wording a source gives. */
@@ -180,7 +194,7 @@ export function allChips(model: Model, entry: Entry): Chip[] {
 export function sheetChips(entry: Entry): Chip[] {
   const offline: Chip = { key: "no-internet", text: "No internet permission", tone: "good" };
   return [
-    ...termChips(entry),
+    ...termChips(entry).map((chip) => (chip.key === "paid" ? { ...chip, text: pricingLabel(entry) } : chip)),
     ...(answerOf(entry, "no-internet") === "yes" ? [offline] : []),
     ...(entry.releasedAt !== null ? [{ key: "released", text: `Updated ${formatDate(entry.releasedAt)}`, tone: "neutral" } as const] : []),
     ...(entry.app.index[0]?.minSdk ? [{ key: "android", text: androidVersion(entry.app.index[0].minSdk), tone: "neutral" } as const] : []),
@@ -685,10 +699,10 @@ function indexFacts(model: Model, entry: Entry, facts: Fact[]): void {
   });
   each((index, source) => {
     /* A catalog built before reasons were kept has none. */
-    const reasons: Partial<Record<string, string>> = index.antiFeatureReasons ?? {};
+    const reasons: Record<string, string> = index.antiFeatureReasons ?? {};
     for (const id of index.antiFeatures) {
       const feature = model.antiFeatures.get(id);
-      const reason = Object.hasOwn(reasons, id) ? reasons[id] : undefined;
+      const reason = ownValue(reasons, id);
       state(facts, `anti-${id}`, "Anti-feature", "caution", antiFeatureLabel(model, id), source, feature ? antiFeatureMeaning(feature, index.origin) : null, reason ?? null);
     }
   });

@@ -79,6 +79,14 @@ export function choiceLabel(id: AbilityId): string {
   return WORDS[id].choice;
 }
 
+/** The question the choices answer, in the words that stand over them and lead to them. */
+export const QUESTION = "What should the app do?";
+
+/** What a list of the apps with one ability holds: "Apps that put a widget on the home screen". */
+export function abilityTitle(id: AbilityId): string {
+  return `Apps that ${WORDS[id].phrase}`;
+}
+
 /** One app's ability as a line of its own: "Puts a widget on the home screen". */
 export function abilityLabel(id: AbilityId): string {
   const text = singular(WORDS[id].phrase);

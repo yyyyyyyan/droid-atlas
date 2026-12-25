@@ -4,7 +4,7 @@
  * Built once, in a single pass, when the catalog arrives.
  */
 
-import { categoryAnswers, sortListings } from "../../../schema/join.ts";
+import { categoryAnswers, ownValue, sortListings } from "../../../schema/join.ts";
 import type { AppAbilities, PackageAnswers } from "../../../schema/parts.ts";
 import { compareText, fold, parseTime, withinDays } from "../lib/format.ts";
 import { indexFacts, type FactIndex } from "./fact-tokens.ts";
@@ -137,7 +137,7 @@ export function buildModel(catalog: Catalog, now: number, packages: PackageAnswe
       isNew: withinDays(addedAt, now, RECENT_DAYS),
       isFresh: withinDays(release?.at ?? null, now, RECENT_DAYS),
       antiFeatures: [...new Set(app.index.flatMap((index) => index.antiFeatures))],
-      can: packages && Object.hasOwn(packages, app.id) ? packages[app.id] ?? null : null,
+      can: ownValue(packages ?? {}, app.id) ?? null,
     };
   });
 
@@ -179,7 +179,7 @@ export function buildModel(catalog: Catalog, now: number, packages: PackageAnswe
     for (let hops = 0; current !== null && hops < 8; hops += 1) {
       const entry = byId.get(current);
       if (entry) return entry;
-      current = Object.hasOwn(catalog.redirects, current) ? catalog.redirects[current] ?? null : null;
+      current = ownValue(catalog.redirects, current) ?? null;
     }
     return null;
   };
@@ -244,5 +244,5 @@ const ORIGIN_NAMES: Record<string, string> = { fdroid: "F-Droid", izzy: "IzzyOnD
 
 /** The display name of whoever states a fact: an index, GitHub, or one of the catalogs. */
 export function originName(model: Model, origin: Origin): string {
-  return ORIGIN_NAMES[origin] ?? model.sourceById.get(origin as SourceId)?.name ?? origin;
+  return ownValue(ORIGIN_NAMES, origin) ?? model.sourceById.get(origin as SourceId)?.name ?? origin;
 }

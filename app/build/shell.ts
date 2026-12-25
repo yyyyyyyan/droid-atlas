@@ -5,9 +5,12 @@
  * bundled in a second pass once the first has written the files it must list.
  */
 
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { build, type Plugin, type ResolvedConfig } from "vite";
+import { versionFile } from "../src/catalog/version-file.ts";
+import { isEntryPath } from "../src/router/address.ts";
+import { entryPages, notFoundPage, readSource, renderPage } from "./entry-pages.ts";
 import {
   CONTENT_SECURITY_POLICY,
   fillTemplate,
@@ -22,6 +25,7 @@ import {
   webManifest,
   WORKER_FILE,
 } from "./site-files.ts";
+import { hostAnswer } from "./static-host.ts";
 
 /** The product's name and colors in `index.html` come from one module. */
 export function pageTemplate(): Plugin {
@@ -78,6 +82,58 @@ export function siteFiles(): Plugin {
         }
         response.setHeader("Content-Type", "application/manifest+json");
         response.end(manifest());
+      });
+    },
+  };
+}
+
+/**
+ * Serves entry addresses while developing and previewing. Development writes
+ * each page when it is asked for, from the catalog in `public/data` that the
+ * address asks for (`?catalog=`), at its own address only; a preview serves
+ * the pages `pnpm run site` has written into the build and redirects as the
+ * host does (`static-host.ts`).
+ */
+export function entryAddresses(): Plugin {
+  let config: ResolvedConfig;
+  return {
+    name: "droid-atlas:entry-addresses",
+    configResolved(resolved) {
+      config = resolved;
+    },
+    configureServer(server) {
+      const data = join(config.publicDir, "data");
+      return () => {
+        server.middlewares.use((request, response, next) => {
+          const url = request.originalUrl ?? "/";
+          const [asked = "", query = ""] = url.split("?");
+          const path = asked.slice(1).replace(/\/$/, "");
+          const version = versionFile(query);
+          if (path === "" || path === "index.html" || !existsSync(join(data, version))) {
+            next();
+            return;
+          }
+          const page = isEntryPath(path) ? entryPages(readSource(data, version)).find((candidate) => candidate.path === path) : undefined;
+          /* The entry's text goes in last: Vite fills `%NAME%` wherever it stands, in an app's name too. */
+          server.transformIndexHtml("/index.html", readFileSync(join(config.root, "index.html"), "utf8")).then((template) => {
+            response.writeHead(page ? 200 : 404, { "Content-Type": "text/html; charset=utf-8" }).end(page ? renderPage(template, page, null, null) : notFoundPage(template, null));
+          }).catch(next);
+        });
+      };
+    },
+    configurePreviewServer(server) {
+      const root = resolve(config.root, config.build.outDir);
+      server.middlewares.use((request, response, next) => {
+        const answer = hostAnswer(root, request.url ?? "/");
+        if (answer.status === 307) {
+          response.writeHead(307, { Location: answer.location }).end();
+          return;
+        }
+        if (answer.file === null || !answer.file.endsWith(".html")) {
+          next();
+          return;
+        }
+        response.writeHead(answer.status, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache" }).end(readFileSync(answer.file));
       });
     },
   };

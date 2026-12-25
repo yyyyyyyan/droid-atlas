@@ -13,15 +13,17 @@ import { buildVocabulary } from "./catalog/filters.ts";
 import { CatalogError, createOnDemand, sha256 } from "./catalog/load.ts";
 import { buildModel } from "./catalog/model.ts";
 import { loadCatalog } from "./catalog/source.ts";
+import { versionFile } from "./catalog/version-file.ts";
 import { isFramed, platformOf } from "./links.ts";
 import { QUIET_MS, quietLimited } from "./lib/quiet.ts";
 import { afterLaunch, launchedFromNetwork, prepareLaunch, storedFetch, takeOverIfWaiting } from "./offline/client.ts";
 import { watchInstall } from "./state/install.ts";
 import { PRODUCT_NAME } from "./product.ts";
-import { browserEnv, catalogPlaces } from "./router/browser.ts";
-import { Router, type Navigation } from "./router/router.ts";
-import { destinationOf, parseHash, placeOf, type Place } from "./router/route.ts";
+import { browserEnv, catalogPlaces, currentHash } from "./router/browser.ts";
+import { Router, type Navigation, type ScrollPlan } from "./router/router.ts";
+import { destinationOf, parseHash, placeOf, type Place, type Route } from "./router/route.ts";
 import { ServicesContext, type Services } from "./services.ts";
+import { SITE_ROOT } from "./site.ts";
 import { createPinsStore } from "./state/pins.ts";
 import { createSaved, createSavedStore } from "./state/saved.ts";
 import { applySettings, createSettingsStore } from "./state/settings.ts";
@@ -30,8 +32,11 @@ import { createLastVisit, createVisitStore } from "./state/visit.ts";
 import { Mark } from "./ui/Icon.tsx";
 import { whenIdle } from "./ui/idle.ts";
 import { bringParts } from "./ui/later.ts";
+import { sampleGlyph } from "./ui/plate.ts";
 import { captureScroll } from "./ui/scroll.ts";
 import "./styles/index.css";
+
+const DATA_ROOT = `${SITE_ROOT}data/`;
 
 const settings = createSettingsStore();
 const pins = createPinsStore();
@@ -45,11 +50,21 @@ applySettings(settings);
 listenForStorageChanges();
 watchInstall();
 
-function versionFile(): string {
-  if (!import.meta.env.DEV) return "version.json";
-  const requested = new URLSearchParams(window.location.search).get("catalog") ?? "";
-  return /^[a-z0-9-]+$/.test(requested) ? `version.${requested}.json` : "version.json";
+/**
+ * The readable text an entry page is served with (`build/entry-pages.ts`).
+ * It stays on screen until the app has something to draw in its place. There is
+ * none when the hash asks for another place than the text is about (`theme.js`).
+ */
+const entry = document.getElementById("entry");
+
+/** Where the reader has scrolled to in a category's text, as the place in the app's list that shows the same app. */
+function readTo(): ScrollPlan | null {
+  if (!entry?.isConnected || window.scrollY < 1) return null;
+  const row = [...entry.querySelectorAll<HTMLAnchorElement>("li a:not([href*='can/'])")].find((link) => link.getBoundingClientRect().top >= 0);
+  return row ? { kind: "restore", memo: { y: window.scrollY, anchor: { key: row.pathname.split("/").pop() ?? "", offset: row.getBoundingClientRect().top } } } : null;
 }
+
+const VERSION_FILE = import.meta.env.DEV ? versionFile(window.location.search) : "version.json";
 
 /** Waits for the part a place needs, as long as any request may stay silent. */
 async function partAt(place: Place): Promise<void> {
@@ -58,14 +73,14 @@ async function partAt(place: Place): Promise<void> {
 }
 
 async function start(): Promise<Services> {
-  void partAt(placeOf(parseHash(window.location.hash)));
-  const dataRoot = new URL("./data/", document.baseURI).href;
+  void partAt(placeOf(parseHash(currentHash())));
+  const dataRoot = DATA_ROOT;
   const fetcher = quietLimited(withEarly((url, init) => fetch(url, init)), QUIET_MS);
   const stored = await prepareLaunch(dataRoot);
-  let build = stored ? await loadCatalog(dataRoot, versionFile(), storedFetch(dataRoot, stored) ?? fetcher, sha256, stored).catch(() => null) : null;
+  let build = stored ? await loadCatalog(dataRoot, VERSION_FILE, storedFetch(dataRoot, stored) ?? fetcher, sha256, stored).catch(() => null) : null;
   if (!build) {
     if (stored) launchedFromNetwork();
-    build = await loadCatalog(dataRoot, versionFile(), fetcher, sha256);
+    build = await loadCatalog(dataRoot, VERSION_FILE, fetcher, sha256);
   }
   /* Parsing, joining and indexing are each kept to a task of their own, so none of them blocks input for long. */
   await new Promise((resolve) => setTimeout(resolve, 0));
@@ -73,11 +88,14 @@ async function start(): Promise<Services> {
   const model = buildModel(build.catalog, Date.now(), build.packages);
   const vocabulary = buildVocabulary(model);
   performance.measure("atlas:model-build", "atlas:catalog-loaded");
-  const router = new Router(browserEnv(catalogPlaces(model, vocabulary), captureScroll, settings.value.peek().resume));
+  const places = catalogPlaces(model, vocabulary);
+  const router = new Router(browserEnv(places, captureScroll, settings.value.peek().resume));
   const noteVisit = (next: Navigation): void => {
     if (placeOf(next.route).kind === "saved") visit.open(model.catalog);
   };
-  const first = router.start();
+  const read = readTo();
+  const started = router.start();
+  const first = read && started.scroll.kind === "top" ? { ...started, scroll: read } : started;
   noteVisit(first);
   const navigation = signal<Navigation>(first);
   router.subscribe((next) => {
@@ -91,6 +109,7 @@ async function start(): Promise<Services> {
     build,
     onDemand: createOnDemand(build, quietLimited((url, init) => fetch(url, init), QUIET_MS)),
     router,
+    places,
     navigation,
     saved: createSaved(model, savedStore),
     visit,
@@ -114,7 +133,8 @@ const FAILURE_TEXT: Record<CatalogError["kind"], { title: string; text: string |
  * guides is known only once the catalog has arrived. A plain page below About
  * has a back control beside its title, which sets the height of its line.
  */
-function frameColumn(place: Place): string | null {
+function frameColumn(route: Route): string | null {
+  const place = placeOf(route);
   switch (place.kind) {
     case "explore":
       return null;
@@ -130,7 +150,8 @@ function frameColumn(place: Place): string | null {
     case "about":
       return place.page === "home" ? "view-page view-about" : "view-page";
     default:
-      return "view-page";
+      /* An ability's address opens a list too. */
+      return route.path[0] === "can" ? "view-list" : "view-page";
   }
 }
 
@@ -167,7 +188,7 @@ function Boot() {
     if (shown === null) return;
     /* The frame after the first commit is the first one that can show the list; the mark is what the paint budget is measured against. */
     requestAnimationFrame(() => requestAnimationFrame(() => performance.mark("atlas:first-view")));
-    afterLaunch(new URL("./data/", document.baseURI).href, shown);
+    afterLaunch(DATA_ROOT, shown);
   }, [shown]);
   useEffect(() => {
     if (!model) return undefined;
@@ -197,6 +218,15 @@ function Boot() {
     };
   }, [model]);
 
+  if (state.phase !== "loading" && entry?.isConnected) {
+    const picture = entry.querySelector<HTMLImageElement>(".ico img");
+    if (picture?.complete && picture.naturalWidth > 0) sampleGlyph(picture);
+    entry.remove();
+    /* The sheet takes the text's place where it stands, instead of rising into it. */
+    const { classList } = document.documentElement;
+    classList.add("from-entry");
+    setTimeout(() => classList.remove("from-entry"), 1000);
+  }
   if (state.phase === "ready") {
     return <ServicesContext.Provider value={state.services}><App /></ServicesContext.Provider>;
   }
@@ -207,8 +237,18 @@ function Boot() {
      * name where Explore draws it, over the map in outline; for any other page,
      * "Loading…" after a moment where its title will stand.
      */
-    const route = parseHash(window.location.hash);
-    const column = frameColumn(placeOf(route));
+    const route = parseHash(currentHash());
+    const column = frameColumn(route);
+    if (entry?.isConnected) {
+      return (
+        <>
+          <NavBar current={destinationOf(route)} />
+          {entry.querySelector("article")
+            ? <p class="entry-wait" role="status">Loading…</p>
+            : <div role="status" aria-label="Loading" />}
+        </>
+      );
+    }
     return (
       <>
         <NavBar current={destinationOf(route)} />

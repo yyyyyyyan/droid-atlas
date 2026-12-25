@@ -4,8 +4,8 @@
  * phone it is a bottom sheet at half or full height; from 1024 px it is a
  * panel beside the list.
  *
- * Its pinned parts are the top strip (result stepping, the handle, the close
- * control) and the foot (Save and the primary action). Everything else
+ * Its pinned parts are the top strip (result stepping, the handle, Share, the
+ * close control) and the foot (Save and the primary action). Everything else
  * scrolls. The height is not history and not stored: it resets with each
  * opening.
  */
@@ -24,7 +24,7 @@ import { placeStyle } from "./place.ts";
 import { positionOf, resultSet } from "./results.ts";
 import { SaveButton } from "./Row.tsx";
 import { Tip } from "./Tip.tsx";
-import { ActionLink, SheetContent, actionGlyph, primaryParts } from "./SheetContent.tsx";
+import { ActionLink, HandOn, SheetContent, actionGlyph, primaryParts } from "./SheetContent.tsx";
 
 /**
  * Returns focus to the list when the sheet goes away: to the row of the app it
@@ -138,6 +138,7 @@ function Frame({ appId, expanded, onToggleHeight, onClose }: FrameProps) {
             <span class="bsheet-handle" />
           </button>
         )}
+        {entry && <HandOn entry={entry} />}
         <button type="button" class="icon-btn sheet-close" aria-label="Close details" aria-keyshortcuts="Escape" onClick={onClose}><Icon name="close" /><Tip text="Close" keys="Esc" at="end" /></button>
       </div>
       <div class="sheet-body" key={appId} ref={bodyRef} tabIndex={-1} data-sheet-scroll>
@@ -239,7 +240,7 @@ function PanelSheet({ appId }: { appId: string }) {
   useEffect(() => {
     previous.current = appId;
     const panel = frameRef.current;
-    if (panel && !panel.contains(document.activeElement)) panel.focus({ preventScroll: true });
+    if (panel && !panel.contains(document.activeElement)) panel.focus(quietFocus());
   }, [appId]);
 
   return (

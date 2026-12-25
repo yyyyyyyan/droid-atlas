@@ -17,11 +17,12 @@
 
 import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
+import { ownValue } from "../../../schema/join.ts";
 import { iconOwner, iconSourceWords } from "../catalog/credits.ts";
-import { abilitiesFor, detailsSource, factLinkName, factsFor, hasStatistics, licenseLinks, ownerOthers, pricingLabel, privilegeWarning, sheetChips, statisticsFor, type Fact, type FactLink, type Statistics, valueLink } from "../catalog/facts.ts";
+import { abilitiesFor, detailsSource, factLinkName, factsFor, hasStatistics, licenseLinks, ownerOthers, privilegeWarning, sheetChips, statisticsFor, TAG_LABELS, type Fact, type FactLink, type Statistics, valueLink } from "../catalog/facts.ts";
 import type { DetailsRead, IconRecord } from "../catalog/load.ts";
 import { originName, type Entry } from "../catalog/model.ts";
-import type { Listing, ListingTag } from "../catalog/schema.ts";
+import type { Listing } from "../catalog/schema.ts";
 import { descriptionBlocks, descriptionSize, type DescriptionBlock } from "../catalog/description.ts";
 import { framedNote } from "../catalog/statements.ts";
 import { formatDate, licenseName, parseTime, timeAgo } from "../lib/format.ts";
@@ -29,6 +30,7 @@ import { actionsFor, hostOf, platformOf, readableUrl, safeWebUrl, shareUrl, type
 import { PRODUCT_NAME } from "../product.ts";
 import { categoryRoute, filterRoute, HOW_COUNTED, regionRoute } from "../router/route.ts";
 import { announce, useServices } from "../services.ts";
+import { SITE_ROOT } from "../site.ts";
 import { AppIcon } from "./AppIcon.tsx";
 import { CopyButton, copyText } from "./Copy.tsx";
 import { Icon, type IconName } from "./Icon.tsx";
@@ -37,6 +39,7 @@ import { NoteEditor } from "./NoteEditor.tsx";
 import { PermissionDetails } from "./Permissions.tsx";
 import { NotLoaded, useOnDemand, type Loadable } from "./on-demand.tsx";
 import { qrDrawing } from "./qr.ts";
+import { Tip } from "./Tip.tsx";
 import { Breakable, Names } from "./Whole.tsx";
 
 const GROUPS: { id: string; kinds: readonly ActionKind[]; title: string }[] = [
@@ -50,18 +53,6 @@ const ACTION_GLYPH: Record<ActionKind, IconName> = { store: "store", import: "im
 export function actionGlyph(action: Action): IconName {
   return action.id === "releases" ? "store" : ACTION_GLYPH[action.kind];
 }
-
-const TAG_LABELS: Record<ListingTag, string> = {
-  recommended: "Recommended",
-  paid: "Paid",
-  iap: "In-app purchases",
-  trial: "Free trial",
-  ads: "Contains ads",
-  root: "Uses root",
-  "source-available": "Source-available",
-  "closed-source": "Closed source",
-  archived: "Archived",
-};
 
 /**
  * The words on the sheet's main button, in two parts: what a tap does, and
@@ -326,7 +317,7 @@ function ListingBlock({ listing, entry }: { listing: Listing; entry: Entry }) {
       )}
       {listing.tags.length > 0 && (
         <p class="listing-tags">
-          {listing.tags.map((tag) => <span key={tag} class={`fchip ${tag === "recommended" ? "fchip-neutral" : "fchip-caution"}`}>{TAG_LABELS[tag] ?? tag}</span>)}
+          {listing.tags.map((tag) => <span key={tag} class={`fchip ${tag === "recommended" ? "fchip-neutral" : "fchip-caution"}`}>{ownValue(TAG_LABELS, tag) ?? tag}</span>)}
         </p>
       )}
       <dl class="listing-facts">
@@ -398,17 +389,42 @@ function Described({ entry, actions, description }: { entry: Entry; actions: Act
 
 function IconCredit({ entry }: { entry: Entry }) {
   const { onDemand } = useServices();
-  const path = entry.app.icon ?? "";
-  const record = useOnDemand<IconRecord | null>(path, () => (path ? onDemand.iconRecord(path) : Promise.resolve(null)));
-  if (!path || record.state !== "ready" || !record.value) return null;
+  const { id, icon } = entry.app;
+  const record = useOnDemand<IconRecord | null>(id, () => (icon ? onDemand.iconRecord(id) : Promise.resolve(null)));
+  if (record.state !== "ready" || !record.value) return null;
   const { rule, license, author } = record.value;
   return (
     <p class="credit">Icon: {iconOwner(author)} · {iconSourceWords(rule)} · {license === "not stated" ? "no license stated" : licenseName(license)}</p>
   );
 }
 
+/** Hands the app's address on from the sheet's top strip: to the device's own share sheet, else to the clipboard. */
+export function HandOn({ entry }: { entry: Entry }) {
+  const url = shareUrl(entry.app.id, SITE_ROOT);
+  /* The control stays while results are stepped through, and what it says is of the app that was copied. */
+  const { id } = entry.app;
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+  const copied = copiedId === id;
+  const sends = typeof navigator.share === "function";
+  const label = sends ? "Share this app" : "Copy link to this app";
+  const press = async (): Promise<void> => {
+    if (sends) return navigator.share({ title: `${entry.app.name} · ${PRODUCT_NAME}`, url }).catch(() => undefined);
+    const ok = await copyText(url);
+    announce(ok ? "Link copied" : "Copying failed");
+    if (!ok) return setCopiedId(null);
+    setCopiedId(id);
+    setTimeout(() => setCopiedId((last) => (last === id ? null : last)), 1800);
+    return undefined;
+  };
+  return (
+    <button type="button" class={`icon-btn sheet-hand-on${copied ? " is-said" : ""}`} aria-label={label} onClick={() => void press()}>
+      <Icon name={copied ? "check" : "share"} size={20} />{copied && <span aria-hidden="true">Copied</span>}<Tip text={sends ? "Share" : "Copy link"} at="end" />
+    </button>
+  );
+}
+
 function ShareRow({ entry }: { entry: Entry }) {
-  const url = shareUrl(entry.app.id, window.location.href);
+  const url = shareUrl(entry.app.id, SITE_ROOT);
   const [label, setLabel] = useState("Copy link to this page");
   const copy = async (): Promise<void> => {
     const ok = await copyText(url);
@@ -586,7 +602,7 @@ export function SheetContent({ entry }: { entry: Entry }) {
       <section class="sheet-section">
         {chips.length > 0 && (
           <p class="sheet-terms">
-            {chips.map((chip) => <span key={chip.key} class={`fchip fchip-${chip.tone}`} title={chip.title}>{chip.key === "paid" ? pricingLabel(entry) : chip.text}</span>)}
+            {chips.map((chip) => <span key={chip.key} class={`fchip fchip-${chip.tone}`} title={chip.title}>{chip.text}</span>)}
           </p>
         )}
         {warning && (

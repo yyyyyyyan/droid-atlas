@@ -12,7 +12,7 @@
  */
 
 import { useEffect, useMemo } from "preact/hooks";
-import type { AbilityId } from "../catalog/abilities.ts";
+import { QUESTION, type AbilityId } from "../catalog/abilities.ts";
 import type { Entry } from "../catalog/model.ts";
 import { formatDay, licenseName, parseTime, plural, timeAgo } from "../lib/format.ts";
 import { safeWebUrl } from "../links.ts";
@@ -21,7 +21,6 @@ import { PRODUCT_NAME } from "../product.ts";
 import { ALL_APPS, PHONE, aboutRoute, lensRoute, regionRoute, sheetOf } from "../router/route.ts";
 import { useServices } from "../services.ts";
 import { Icon, Mark } from "../ui/Icon.tsx";
-import { QUESTION } from "../ui/Lead.tsx";
 import { LensGlyph } from "../ui/LevelHead.tsx";
 import { RouteLink } from "../ui/Link.tsx";
 import { Mosaic } from "../ui/Mosaic.tsx";

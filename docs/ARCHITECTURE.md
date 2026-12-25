@@ -14,7 +14,7 @@ schema/      the catalog contract (TypeScript), imported by both sides
 pipeline/    sources → enrichment → identity → validate → emit    (Node, TypeScript)
 app/         the PWA                                              (Preact, TypeScript, Vite)
 tests/e2e/   user-journey tests against the built app             (Playwright)
-scripts/     release tooling: site assembly, the daily refresh's helpers, the public export
+scripts/     release tooling: site assembly, the entry pages, the daily refresh's helpers, the public export
 docs/        this document, licensing, release, the copy standard, the taxonomy
 ```
 
@@ -29,7 +29,8 @@ docs/        this document, licensing, release, the copy standard, the taxonomy
 | Hand-written router on the History API | Navigation rules are the product's hardest requirement and must be explicit and testable, not a library's defaults |
 | Hand-written service worker | Few rules, and they must be exactly right |
 | Vitest, Playwright, axe-core | Units; navigation journeys at 384×688; accessibility checks inside the journeys |
-| `sharp` (pipeline only) | Icon thumbnails |
+| `sharp` (pipeline and app build) | Icon thumbnails, preview cards |
+| `fontkit` (app build only) | Reads the outlines of the site's own typefaces for the preview cards (§ Entry pages) |
 | pnpm | Strict, fast, single lockfile |
 
 No CSS framework, no component library, no state library, no router library.
@@ -601,12 +602,67 @@ Hash routes, so the app runs from any static host and any sub-path.
 | `…?app=<id>` on any list route | That list with the app sheet open |
 | `#/app/<id>` | Share form: replaced on arrival by the app's primary category with the sheet open |
 
+#### The path in front of the hash
+
+The route is the hash, on every page. A server, a crawler or a chat app never
+sees a hash, so the path in front of it says the one thing they need to know:
+
+- While an app's details are open, the address bar shows `/app/<id>` followed
+  by the hash. While a category or region is on screen it shows `/cat/<id>` or
+  `/region/<id>`. While one ability is all that `#/all` or `#/phone` is asked
+  for, it shows `/can/<id>`, and with nothing asked on `#/phone` it shows
+  `/phone`. A second choice, another filter, a search or a sort is no page's
+  subject. There and everywhere else it shows the site's root. A query string
+  stays as it arrived.
+- An address of the form `/app/<id>`, `/cat/<id>`, `/region/<id>`, `/phone` or
+  `/can/<id>` with no hash opens what the same words behind `#/` open.
+  `#/can/<id>` becomes `#/all?f=<id>` on arrival, as `#/app/<id>` becomes a
+  list with the app open; an ability this catalog has no app for is "Not
+  found". With a hash, the hash decides.
+- An address without a hash that the host has no page for is "Not found" with
+  the service worker as without it, also where the same words behind `#/` lead
+  on: a source's category or a region's id under `/cat/`, an app whose id can
+  have no page, `/phone` in a build without package readings (`pageless` in
+  `router/browser.ts`). The bar then shows the whole address as one name
+  behind the `#`, so loading it again says the same.
+- Share, at the top of an app's details and at their end, Copy link and the QR
+  code hand out `/app/<id>`. Links with a hash
+  keep working.
+- A path is shown or handed out only where a page stands. An app whose id can
+  have no page (§ Entry pages, Ids) keeps the root in the bar and is handed
+  out as `#/app/<id>`; an id, category or region the catalog does not have,
+  an ability no app has, and the drawn phone in a build without package
+  readings show the root. `servable` in `router/address.ts` decides about ids for the
+  page writer and the app alike.
+- An address with both a path and a hash is only as lasting as its path. When
+  a later catalog retires the app without a successor, or empties the
+  category, the host answers 404 and the hash is never read. So it is with
+  `/can/<id>` and `/phone` on a day the build has no package readings. A
+  visitor with
+  the service worker still gets the app.
+- The last place is resumed only at the site's root.
+
+This is done at the router's environment (`router/browser.ts`, with the
+mapping in `router/address.ts`). The router writes and reads hashes and knows
+nothing of the path, so every rule below is about hashes.
+
+The site's root is one directory above the app's own script (`site.ts`).
+Nothing assumes where the site is: data, the worker and its scope are
+resolved against that root. The page's links to the manifest and the icons
+are made absolute by `theme.js` before the path can change, because a browser
+reads a relative link against the path of the moment.
+
+A link copied by hand from inside a page (a browser's "Copy link address" on
+an app in a category's list) carries the path of the page it was copied from
+in front of its own hash. It opens the right place; its preview is that
+page's.
+
 Explore, Search, Saved and About are the bottom-bar destinations. Settings is
 reached from About and belongs to it.
 
-A category address of a build before this taxonomy (a source's category id,
-or the `<region>/<slug>` of source categories once merged by name) is not
-"Not found": it is replaced on arrival by the category that took it in, or by
+A category address behind the `#` of a build before this taxonomy (a source's
+category id, or the `<region>/<slug>` of source categories once merged by
+name) is not "Not found": it is replaced on arrival by the category that took it in, or by
 its region when no single category did (a catch-all, a merged name whose
 parts went different ways). With `?app=` it leads to that app's own category
 with the sheet open. A stored pin is read the same way: a part that names an
@@ -744,7 +800,7 @@ The list's filter panel stays the way to a precise choice.
   the drawing: a place would be under 44 px high. `#/phone` then shows the list
   of all apps, whose own question leads to the same choices. The address and
   the choices stay, so the phone is back when the window is.
-- **A build without package readings** has no door, and the address leads on
+- **A build without package readings** has no door, and `#/phone` leads on
   to all apps.
 
 The proportions come from `platform/frameworks/base`, read on 2026-12-24 in
@@ -823,6 +879,133 @@ app's details that need it, so the start of the app does not pay for about a
 thousand owners. A token whose owner or license the catalog no longer holds is dropped
 like any unknown token, and a pin that stored one is named by what it still
 filters (`storedQueryName`).
+
+### Entry pages
+
+Each app, each category that holds apps and each region has a page of its own,
+written at build time from the built catalog: `app/<id>.html`,
+`cat/<id>.html`, `region/<id>.html`. In a build with the packages part so has
+each ability some app has (§ Abilities), `can/<id>.html`, and the drawn phone,
+`phone.html`. `app/build/entry-pages.ts` writes them,
+with `sitemap.xml`, `robots.txt` and `404.html`, and
+`scripts/assemble-site.mjs` runs it and checks the result.
+
+- **What a page is.** The app's index page with a title, a description, a
+  canonical address, Open Graph and X card tags and a readable text: name,
+  category and region, what to be careful about, the text of one source with
+  its credit and license, and plain links. The page's own links climb one
+  level (`../`). The text ends with one line on what the script adds; only
+  the start page says that it needs the script.
+- **Cautions.** An app's page states every caution its details state, in the
+  same words and before the links: the labels, the sentence on privileged
+  access, and each fact with who states it (`catalog/cautions.ts`). A label
+  names nobody, so the fact behind it stands under it with its source, as in
+  the details; a tag that only a list gives is such a fact too. They are
+  taken by tone from the functions the details are drawn from, so a new
+  caution is on both. The reason an index gives for an anti-feature is that
+  index's text, and is left to the app.
+- **One source per page.** The text is the index's summary (F-Droid's, else
+  IzzyOnDroid's), else awesome-shizuku's description, else there is none and
+  the page gives facts only (`LICENSING.md` §2.C). GitHub's descriptions are
+  not used. The page of a category, region or ability and the drawn phone's
+  hold names and counts. What a
+  catalog calls a further link or a store's variant is its wording and is left
+  off, whichever source the text is from; a variant is told by its package.
+  The author is the one the text's own index names, where it names one.
+- **An ability's page** is called what the sentence over the list says, "Apps
+  that put a switch in the quick settings", and so is the app's window while
+  that address is shown. It has the number of apps, the line that says whose
+  word it is and how many apps have no answer (`abilityNote`), and the apps'
+  names. It asks the app's own model and filters, so it cannot count
+  otherwise than the list it opens. The drawn phone's page lists the places
+  and in each the choices, with their numbers, as links to those pages.
+- **Structured data** is the way down to the page (region, category, app; or the
+  drawn phone, ability) and
+  nothing else. A `SoftwareApplication` record would need a price or a rating,
+  which no source states.
+- **The table.** `ENTRY_PAGES` has one row per kind of page. To add one, name
+  its address in `ENTRY_PATHS` (`router/address.ts`) and add its row; the type
+  checker asks for the second once the first is there. An address ending in
+  `/*` has a page per id, any other is one page. The service worker, `_headers`, the sitemap, the
+  site check and the local servers follow the table.
+- **Retired ids.** An app id with a successor (`Catalog.redirects`) has its
+  successor's page, and a renamed category (`RENAMED_CATEGORIES`) that of the
+  category that replaced it or of its region. Such a page names the
+  successor's canonical address and is not in the sitemap. Where
+  the successor's own id can have no page (Ids, below), the retired id keeps
+  one all the same: it has the successor's text, names its `#/app/<id>`
+  address as canonical, and the app opens that. An app id without
+  a successor has no page, and answers 404.
+- **Links.** A link to another site follows § External links: a new tab, with
+  `rel="noopener"`. The page offers no hand-off, because those depend on the
+  platform and a written page cannot ask for it.
+- **Framing.** The app offers no action inside another page's frame, which
+  takes script to find out. A page read without script relies on the host:
+  `_headers` sends `frame-ancestors 'none'` with every file, and a browser
+  then refuses to show it in a frame. A policy in a `<meta>` tag cannot say
+  this, so a host that reads no `_headers` file (GitHub Pages) does not
+  prevent it.
+- **Ids.** Each page is one file named by the id, so ids that differ only in
+  case are two pages on a file system that tells case apart, as the build's
+  and the host's do. `index`, a name of dots and one ending in `.html` mean
+  something else to the host, and one longer than 250 characters is no file
+  name. They get no page and no place in the sitemap, and are opened, shared
+  and loaded again by their `#/app/<id>` address alone. The build names
+  each it leaves out.
+- **The site's address** is an argument (`--site-url`, from `SITE_URL`).
+  Without it the pages have relative links and no canonical address, no
+  preview picture and no sitemap, and the site check says so.
+- **The canonical address** keeps the site's configured origin while the app
+  is in use, on whatever host it runs, and follows the place on screen: a
+  browser's own Share hands it out.
+
+**The app takes over.** The text stands in the page until the app has a view
+to draw, and both change in one frame. Where script runs, the text stands
+where the app's details will: in the half-height sheet on a phone, in the
+panel on a wide screen, under the category's header in its place. "Loading…"
+stands where the details' buttons will, so that nobody takes the text for the
+whole. Without script it is a page to read. When the hash asks for another place than the
+page is about, `theme.js` removes the text and the ordinary loading frame
+shows. A category or an ability read down to some app stays at that app. On a slow line (2 s latency, 400 kbit/s, a processor slowed four times, 1,306
+invented apps) an app's name is on screen after 6.9 seconds instead of 17.4,
+and the app itself is ready at the same time as before.
+
+**The preview picture** is a card of 1200 × 630 pixels, drawn from the app's
+name, category and region on the region's color (`app/build/cards.ts`).
+
+| App | What it takes | Read |
+|---|---|---|
+| Discord | PNG, GIF, JPEG, WebP, AVIF; a large picture only with `twitter:card` `summary_large_image` | its documentation, `developers/link-previews/overview.mdx` in `discord/discord-api-docs` |
+| Signal | Desktop: PNG, JPEG, GIF, ICO, WebP, at most 1 MiB. Android: what the phone decodes, at most 2 MB | its source, `linkPreviewFetch.dom.ts` and `LinkPreviewRepository.java` |
+| X | JPG, PNG, WebP, GIF under 5 MB; no SVG | its cards markup reference, as quoted by a search |
+| WhatsApp | Under 600 kB, at least 300 px wide, at most 4:1; no list of formats | its link preview documentation, as quoted by a search |
+| Telegram, Slack, iMessage | No statement on formats or sizes was found | |
+
+(Read 2026-12-24.) PNG is in every list there is, and WebP is unstated for
+four of the seven, so the card is a PNG. The other choices:
+
+- *The app's icon as a PNG* is 192 or 384 px. WhatsApp's 300 px rules out the
+  small one, and none fills the wide picture that Discord and X offer. The
+  icon policy allows an icon to be resized and nothing else, so an icon could
+  not stand on a card either (`LICENSING.md` §1.3 rule 6).
+- *One picture for the whole site* says nothing about the app that was shared.
+- *A card* shows the name in letters that read at thumbnail size, looks like
+  the app, and needs nobody's artwork.
+
+The card's text is drawn as outlines from the font files the site serves. The
+image library's own text cannot read those files and silently takes a font of
+the machine. A letter the fonts lack is drawn as one that looks the same ("DAVx⁵"
+as "DAVx5"), and a last part in brackets that they lack is left out. A name that
+still has such a letter is left off its card, and the category stands in its
+place. A card is named by the hash of its bytes,
+so a changed card has a new address, and a page fetched again never leads to
+the old picture. When a chat app fetches a page again is its own decision:
+until then it can show the preview it stored. 1,369 cards take 13 seconds and 27 MB. Nearly all of that is the image library's
+work, so with `--card-store` a picture is kept from one run to the next and
+found again by its drawing, the options and the library's versions. Anything
+that would change the picture changes one of the three. A kept file is used
+only when its bytes match the hash in its name, and one that no page asks for
+is deleted. The daily refresh keeps the store in its cache.
 
 ### What is a history entry
 
@@ -976,7 +1159,20 @@ by a direct tap. Actions are not rendered when the app is framed
    catalog can no longer be loaded says so and offers a reload.
 7. A shell that meets a catalog with a newer schema than it supports keeps its
    cached catalog and asks to be reloaded.
-8. Navigations inside the scope resolve to `index.html` ignoring the query.
+8. Navigations to the root and to every entry address (§ Entry pages) resolve
+   to the stored `index.html`, ignoring the query, online and offline. Its
+   links are written for the root, so the worker rewrites them for an address
+   that is deeper. Entry pages and preview cards are never stored: the shell
+   draws the place from the stored catalog. An app added since that catalog, or
+   an ability no app had in it, is therefore "Not found" to a returning visitor until the next launch, by
+   either form of its address (rule 3). `/app/<id>.html`, which the host
+   redirects to `/app/<id>`, opens the app too. The worker cannot tell an
+   address nothing stands at without asking the site, so to a returning
+   visitor it answers one with the app and status 200, online and offline.
+   The host answers 404 to everybody else. This stays so, because only
+   machines read the status, and crawlers and chat apps have no worker. A
+   person reads "Not found" with "Back to the map" in every case; the app,
+   which can read the address, adds the id it looked for and a search.
 
 ### Origin
 
@@ -986,8 +1182,8 @@ published on an origin dedicated to it (a custom domain, or a GitHub
 organization whose only site this is), never on a shared
 `<user>.github.io/<project>` path. The manifest declares a fixed `id`. The
 host is chosen before the first public install (`RELEASE.md` §2); the app
-itself assumes nothing about the host beyond static files, and ships a
-`_headers` file for hosts that honor one.
+itself assumes nothing about the host beyond static files served without
+their `.html` ending, and ships a `_headers` file for hosts that honor one.
 
 ### Security and privacy
 
@@ -1019,6 +1215,9 @@ parts.
   drawn whole. The worker's install stores them with the shell. Where one
   cannot be had, the page says so and offers a reload, which also gets the
   shell of a newer deploy.
+- **An entry page leaves the display typeface to the app.** Its title is set in
+  the interface's typeface while the catalog loads. The display typeface is a
+  seventh of what a first visit loads, and would stand in front of the catalog.
 - **A press is answered first.** In the filter panel and on the drawn phone a
   choice changes the counts in one frame and the rows of the list in the next.
 
@@ -1037,8 +1236,8 @@ higher for the same file (79.46 against 78.67 kB on 2026-11-17).
 
 | | Budget |
 |---|---|
-| App JavaScript | 102 kB |
-| Of it, a first view | 86 kB |
+| App JavaScript | 103 kB |
+| Of it, a first view | 87 kB |
 | `catalog.json` | 450 kB |
 | One details shard | 40 kB |
 | One icon | list size (192 px) 13 kB at most, 2.5 kB median; large size (384 px) 37 kB at most, 4.3 kB median; fetched as viewed, never prefetched |

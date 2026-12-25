@@ -32,11 +32,13 @@ export function digest(dir, keep = () => true) {
 
 /**
  * Serves `root` over HTTP on a free local port until the test ends.
- * `overrides` maps a URL path to a status code or a replacement body.
+ * `overrides` maps a URL path to a status code or a replacement body, and
+ * each path asked for is added to `requested`.
  */
-export async function serve(t, root, overrides = {}) {
+export async function serve(t, root, overrides = {}, requested = []) {
   const server = createServer((request, response) => {
     const path = decodeURIComponent(new URL(request.url, "http://localhost").pathname);
+    requested.push(path);
     const override = overrides[path];
     if (typeof override === "number") {
       response.writeHead(override).end();

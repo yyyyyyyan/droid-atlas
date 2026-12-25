@@ -210,6 +210,8 @@ export function fakeBrowser(options: FakeBrowserOptions = {}): FakeBrowser {
       places: {
         normalize: options.places?.normalize ?? ((route: Route) => route),
         exists: options.places?.exists ?? (() => true),
+        pageless: options.places?.pageless ?? (() => false),
+        abilities: options.places?.abilities ?? new Set(),
         fallback: options.places?.fallback ?? (() => null),
       },
       capture: () => ({ y: view.y, anchor: view.anchor }),

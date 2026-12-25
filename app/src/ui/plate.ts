@@ -84,6 +84,11 @@ function charge(ms: number): void {
   });
 }
 
+/** What was found out about an image shown earlier in this session; undefined for one that was not. */
+export function knownGlyph(src: string): Glyph | undefined {
+  return known.get(src);
+}
+
 /**
  * Samples a loaded image and remembers the answer for its file. An image the
  * page cannot read stands on the theme's plate, and so does one that arrives

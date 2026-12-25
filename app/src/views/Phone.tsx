@@ -7,9 +7,9 @@
  */
 
 import { useMemo } from "preact/hooks";
+import { QUESTION } from "../catalog/abilities.ts";
 import { isShort, useServices } from "../services.ts";
 import { AppList, nounsFor, useListQuery } from "../ui/AppList.tsx";
-import { QUESTION } from "../ui/Lead.tsx";
 import { PlaceHead } from "../ui/LevelHead.tsx";
 import { LevelSwitch, useOther } from "../ui/LevelSwitch.tsx";
 import { RouteLink } from "../ui/Link.tsx";

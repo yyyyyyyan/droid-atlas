@@ -32,7 +32,7 @@
   </picture></a>
   <a href="https://droidatlas.app/"><picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/app-dark.webp">
-    <img src="docs/images/app-light.webp" width="23.5%" alt="An app's details: its description credited to F-Droid, a Save button and a View on F-Droid button.">
+    <img src="docs/images/app-light.webp" width="23.5%" alt="An app's details: labels such as No internet permission, its description, a Save button and a View on F-Droid button.">
   </picture></a>
 </p>
 
@@ -87,6 +87,9 @@ names its source, and every app links to its own pages there.
 - **Get the app.** Buttons open the app's page on F-Droid or IzzyOnDroid, add
   it to Obtainium, or open its source code. Droid Atlas links to apps. It
   doesn't host, download or install them.
+- **Share an app.** Each app has an address of its own. A chat app shows the
+  app's name and category with the link where it can. The page can be read
+  without JavaScript. Its text comes from one source, named with its license.
 - **Save apps for later.** Add notes, and export your list to a file. Saved
   shows which apps had a release since you last opened it, and which are
   archived.

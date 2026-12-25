@@ -1,16 +1,16 @@
 /**
- * A plain static file server for the site under test, standing in for the
- * static host: files by path, `index.html` for a directory, 404 otherwise.
- * Nothing is rewritten and no header beyond the content type is added, so
- * the app is tested as a static host would serve it.
+ * A static file server for the site under test, standing in for the host the
+ * site is published on: which file answers an address, and what redirects, is
+ * `app/build/static-host.ts`. No header beyond the content type is added.
  *
  *   node serve.ts [--port 4322]
  */
 
-import { createReadStream, statSync } from "node:fs";
+import { createReadStream } from "node:fs";
 import { createServer } from "node:http";
-import { extname, join, normalize, sep } from "node:path";
+import { extname } from "node:path";
 import { parseArgs } from "node:util";
+import { hostAnswer } from "../../app/build/static-host.ts";
 import { siteDir, siteReady } from "./site.ts";
 
 const TYPES: Record<string, string> = {
@@ -28,6 +28,7 @@ const TYPES: Record<string, string> = {
   ".woff2": "font/woff2",
   ".woff": "font/woff",
   ".txt": "text/plain; charset=utf-8",
+  ".xml": "application/xml; charset=utf-8",
   ".md": "text/markdown; charset=utf-8",
 };
 
@@ -39,22 +40,17 @@ if (!siteReady(root)) {
 }
 
 const server = createServer((request, response) => {
-  const path = decodeURIComponent(new URL(request.url ?? "/", "http://site.invalid").pathname);
-  const file = normalize(join(root, path));
-  if (file !== root && !file.startsWith(root + sep)) {
-    response.writeHead(403).end();
+  const answer = hostAnswer(root, request.url ?? "/");
+  if (answer.status === 307) {
+    response.writeHead(307, { location: answer.location }).end();
     return;
   }
-  let target = file;
-  try {
-    if (statSync(target).isDirectory()) target = join(target, "index.html");
-    statSync(target);
-  } catch {
+  if (answer.file === null) {
     response.writeHead(404, { "content-type": "text/plain" }).end("not found");
     return;
   }
-  response.writeHead(200, { "content-type": TYPES[extname(target)] ?? "application/octet-stream" });
-  createReadStream(target).pipe(response);
+  response.writeHead(answer.status, { "content-type": TYPES[extname(answer.file)] ?? "application/octet-stream" });
+  createReadStream(answer.file).pipe(response);
 });
 
 server.listen(Number(values.port), "localhost", () => {

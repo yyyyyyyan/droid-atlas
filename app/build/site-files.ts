@@ -6,6 +6,7 @@
  */
 
 import { createHash } from "node:crypto";
+import { ENTRY_PATHS } from "../src/router/address.ts";
 import { PRODUCT_APP_ID, PRODUCT_DESCRIPTION, PRODUCT_NAME, PRODUCT_REPOSITORY, PRODUCT_SHORT_NAME, THEME_COLORS } from "../src/product.ts";
 
 /** The one policy, used for the page's `<meta>` tag and, with `frame-ancestors`, for the real header. */
@@ -72,7 +73,10 @@ const YEAR = 31_536_000;
  * Netlify). Paths are from the root of the origin, which is where the site
  * lives: it is published on an origin of its own. Files whose names contain
  * a hash of their content never change and are cached for good; the files
- * that say which of those are current are always revalidated.
+ * that say which of those are current are always revalidated. Preview cards
+ * are named by their content too, but a deploy removes the ones no page names
+ * any more, and a host sends a rule's headers with a 404 as well, so an answer
+ * about a card is kept for a day.
  */
 export function headersFile(policy: string = CONTENT_SECURITY_POLICY): string {
   const immutable = `  Cache-Control: public, max-age=${YEAR}, immutable`;
@@ -87,7 +91,9 @@ export function headersFile(policy: string = CONTENT_SECURITY_POLICY): string {
     ["/data/c/*", [immutable]],
     ["/data/icons/*", [immutable]],
     ["/data/upstream/*", [immutable]],
+    ["/cards/*", ["  Cache-Control: public, max-age=86400"]],
     ["/", [revalidate]],
+    ...ENTRY_PATHS.map((path): [string, string[]] => [`/${path}`, [revalidate]]),
     ["/index.html", [revalidate]],
     ["/data/version.json", [revalidate]],
     [`/${WORKER_FILE}`, [revalidate]],

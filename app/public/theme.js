@@ -24,6 +24,21 @@
   var root = document.documentElement;
   root.dataset.theme = dark ? "dark" : "light";
   root.dataset.density = density;
+  /* The app changes the path in front of the hash, and a browser reads a relative link against the path of the moment: the manifest's and the icons' are fixed first. */
+  document.querySelectorAll("link").forEach(function (link) {
+    link.href = link.href;
+  });
+  /* An entry page's own text waits for the app only when the hash is about the same entry. Deferred scripts run after this event, so the app finds it gone. */
+  var place = location.pathname.replace(/\/$/, "").split("/").slice(-2);
+  /* An ability is a filter behind the '#', and the drawn phone's address is one name, whatever the site's own path. */
+  var own = (place[0] === "can" ? "f/" + place[1] : /^(app|cat|region)$/.test(place[0]) ? place.join("/") : place[1]) + "/";
+  if (location.hash.length > 1 && (location.hash.replace(/[?&=]/g, "/") + "/").indexOf("/" + own) === -1) {
+    root.dataset.elsewhere = "";
+    document.addEventListener("readystatechange", function () {
+      var entry = document.getElementById("entry");
+      if (entry) entry.remove();
+    }, { once: true });
+  }
   var meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.setAttribute("content", dark ? "#000000" : "#fbfaf8");
   var scheme = document.querySelector('meta[name="color-scheme"]');

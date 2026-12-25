@@ -53,6 +53,10 @@ export interface PlaceResolver {
   normalize(route: Route): Route;
   /** False when the route names a region, category, lens or app the catalog does not have, or the drawn phone where it does not say what apps do. */
   exists(route: Route): boolean;
+  /** Whether the host has no page at the entry address of a route that leads somewhere behind the '#' all the same (`hashAt`). */
+  pageless(route: Route): boolean;
+  /** The abilities that have a page of their own (`address.ts`); the share form of one, `#/can/<id>`, is normalized to the list of all apps narrowed by it. */
+  abilities: ReadonlySet<string>;
   /** The region a place belongs to, stored beside the last place so a vanished place can fall back to it. */
   fallback(route: Route): Route | null;
 }
@@ -236,8 +240,14 @@ export class Router {
     const existing = this.env.history.state;
     if (isEntryState(existing)) {
       this.state = existing;
-      this.route = parseHash(this.env.getHash());
+      const asked = parseHash(this.env.getHash());
+      /* The entry may be from a visit whose catalog did not have the place, or had it under another name. */
+      this.route = this.env.places.normalize(asked);
       this.reconcileStack();
+      if (!sameRoute(this.route, asked)) {
+        this.stack[this.state.idx] = { id: this.state.id, hash: buildHash(this.route) };
+        this.env.history.replaceState(this.state, "", buildHash(this.route));
+      }
     } else {
       this.coldStart(parseHash(this.env.getHash()));
     }

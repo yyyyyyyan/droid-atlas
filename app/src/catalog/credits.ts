@@ -10,6 +10,7 @@
  * `manifestFileUrl`.
  */
 
+import { ownValue } from "../../../schema/join.ts";
 import { safeWebUrl } from "../links.ts";
 import { manifestFileUrl, type LoadedCatalog, type ManifestFile } from "./load.ts";
 import type { Origin, SourceId } from "./schema.ts";
@@ -173,7 +174,7 @@ const ICON_RULE_WORDS: Record<string, string> = {
 
 /** "F-Droid", "repository", "website"…: where an icon came from, as its credit says it. A rule this version does not know reads as the project itself. */
 export function iconSourceWords(rule: string): string {
-  return (Object.hasOwn(ICON_RULE_WORDS, rule) ? ICON_RULE_WORDS[rule] : undefined) ?? "project";
+  return ownValue(ICON_RULE_WORDS, rule) ?? "project";
 }
 
 /** Whose icon it is, as a credit names them: "the Endda/80bee-app project" is "Endda/80bee-app", "the Eden developers" is "Eden developers". */

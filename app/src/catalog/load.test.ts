@@ -51,6 +51,7 @@ const SUBJECT = catalog({
 });
 
 interface Overrides {
+  icons?: unknown[];
   /** Replaces the body served for a part, without touching the manifest's hash for it. */
   served?: Record<string, string>;
   /** Replaces a part and its manifest entry, so the bytes match but the content is wrong. */
@@ -81,7 +82,7 @@ function published(overrides: Overrides = {}): Site {
       permissionCaps: { "capped.name": 18, "odd.cap": 18.5, "not.listed": 18, "ok.name": "18" },
     },
   });
-  const icons = JSON.stringify({ header: {}, icons: [ICON_RECORD, { file: "icons/b.webp", package: "org.b", repo: "fdroid", app: "B", author: "Bea", license: "MIT" }, { ...ICON_RECORD, file: "icons/c.webp", original: "https://example.org/c.png" }, "icons/d.webp", null] });
+  const icons = JSON.stringify({ header: {}, icons: overrides.icons ?? [ICON_RECORD, { file: "icons/b.webp", package: "org.b", repo: "fdroid", app: "B", author: "Bea", license: "MIT" }, { ...ICON_RECORD, file: "icons/c.webp", original: "https://example.org/c.png" }, "icons/d.webp", null] });
   const manifest = {
     schema: CATALOG_SCHEMA_VERSION,
     generatedAt: "2026-11-11T00:00:00Z",
@@ -376,13 +377,13 @@ describe("files loaded on demand", () => {
     await expect(createOnDemand(prepared, flaky.fetcher, sha256).permissionNames("example", "izzy")).rejects.toMatchObject({ kind: "missing" });
   });
 
-  test("an icon's attribution is found by the path the app carries", async () => {
-    const source = published();
+  test("an icon's attribution is the app's own, also where two apps show the same picture", async () => {
+    const other = { ...ICON_RECORD, app: "other", author: "Other Authors", license: "MIT" };
+    const source = published({ icons: [ICON_RECORD, other] });
     const onDemand = createOnDemand(await build(source), source.fetcher, sha256);
-    expect(await onDemand.iconRecord("icons/a.webp")).toEqual(ICON_RECORD);
-    expect(await onDemand.iconRecord("icons/a-large.webp")).toEqual(ICON_RECORD);
-    expect(await onDemand.iconRecord("icons/b.webp")).toBeNull();
-    expect(await onDemand.iconRecord("icons/unknown.webp")).toBeNull();
+    expect(await onDemand.iconRecord(ICON_RECORD.app)).toEqual(ICON_RECORD);
+    expect(await onDemand.iconRecord("other")).toEqual(other);
+    expect(await onDemand.iconRecord("unknown")).toBeNull();
   });
 });
 
