@@ -24,6 +24,7 @@ import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } fro
 import { canBeAbout, sentenceFor, type SentencePart } from "../catalog/abilities.ts";
 import { orderNote, sharedChipKeys, sortNote, type Chip } from "../catalog/facts.ts";
 import {
+  ABILITY_HINT,
   PANEL_GROUPS,
   abilityNote,
   antiFeatureNote,
@@ -32,8 +33,8 @@ import {
   effectiveSort,
   isEmptyQuery,
   parseQuery,
-  queryParams,
   pinnedQuery,
+  queryParams,
   runQuery,
   searchWords,
   sortDef,
@@ -670,6 +671,7 @@ function FilterPanel({ open, onClose, onClosed, scope, query, offered, implied, 
       </header>
       {model.abilities && <PanelLead parts={sentence} fixed={implied} onRemove={(key) => onChange(toggleFilter(vocabulary, query, key))} />}
       <div class="bsheet-body" data-sheet-scroll>
+        {open && offered.some((def) => def.ability) && <p class="panel-hint">{ABILITY_HINT}</p>}
         {open && PANEL_GROUPS.map((group) => {
           const isFact = FACT_GROUPS.includes(group.id) || PLACES.some((place) => place === group.id);
           const all = offered.filter((def) => def.group === group.id && (isFact || group.id === "anti" || query.filters.includes(def.key) || (counts.get(def.key) ?? 0) > 0));

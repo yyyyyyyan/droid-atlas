@@ -520,6 +520,12 @@ test("the example under the question claims no more than the permission, and fit
   }
 });
 
+test("the filters say once whose word the choices rest on", async ({ page }) => {
+  await launch(page, "#/all");
+  const panel = await openFilters(page);
+  await expect(panel.getByText(/state these/)).toHaveText(["F-Droid, IzzyOnDroid and the apps’ packages state these, so apps without answers are left out."]);
+});
+
 test("a pinned question stands in Saved too, where kept things are looked for, and leads to its apps", async ({ page }) => {
   needs(holding("no-camera").length > 0, "app that never asks for the camera");
   await launch(page, "#/saved");

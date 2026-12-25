@@ -53,6 +53,9 @@ export interface GroupDef {
   hint: string | null;
 }
 
+/** Said once over the groups of abilities, whose choices all rest on the same statements. */
+export const ABILITY_HINT = "F-Droid, IzzyOnDroid and the apps’ packages state these, so apps without answers are left out.";
+
 /** The groups of filters, in the order an address and a pin name their tokens. The owner and license groups are not among them: their tokens are reached from an app. */
 export const GROUPS: GroupDef[] = [
   ...PLACES.map((id) => ({ id, label: PLACE_LABELS[id], hint: null })),
