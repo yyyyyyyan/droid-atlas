@@ -299,6 +299,8 @@ describe("what a row and the details say", () => {
     expect(onRow(own(1), ["no-permissions"])).toBe("No permissions but its own");
     expect(onRow(own(0), ["no-permissions"])).toBe("");
     expect(rowWords(own(1), ["no-permissions"])[0]?.brief).toBe("Own permissions");
+    const other = { ...own(0), app: app({ id: "b", index: [facts(), facts({ origin: "izzy", permissionCount: 1 })] }) };
+    expect(rowWords(other, ["no-permissions"])[0]?.brief, "whichever source counts one").toBe("Own permissions");
     const listed = { ...entry("a"), app: app({ id: "a", index: [facts({ permissionCount: 1 })] }), can: can(["no-permissions"], [], null) };
     expect(factsFor(model, listed).find((fact) => fact.key === "permissions")?.lines).toMatchObject([{ value: "1", detail: "The app’s own", sources: ["F-Droid"] }]);
     expect(onRow(listed, ["no-permissions"])).toBe("No permissions but its own");
