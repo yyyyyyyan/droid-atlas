@@ -309,6 +309,10 @@ html.has-keyboard .sheet-meta { display: none; }
 .fact-line + .fact-line { margin-top: 6px; }
 /* A value keeps its own width beside the sources that state it; the sources wrap in what is left. */
 .fact-line.has-source { grid-template-columns: fit-content(70%) minmax(0, 1fr); }
+/* Several links take the whole line, and the source stands under them. */
+.fact-line.has-list { grid-template-columns: minmax(0, 1fr); row-gap: 3px; }
+.has-list .fact-link { margin-right: 10px; }
+.has-list .fact-source { justify-self: start; text-align: start; }
 .fact-value { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 14.5px; font-weight: 500; overflow-wrap: anywhere; }
 .fact-caution .fact-value { color: var(--caution); }
 .fact-good .fact-value { color: var(--good); }

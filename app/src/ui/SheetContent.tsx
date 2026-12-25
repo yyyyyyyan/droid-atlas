@@ -242,7 +242,7 @@ function FactRow({ fact, shared, entry, children }: { fact: Fact; shared: string
           const sources = line.sources.join(", ");
           const own = sources !== "" && sources !== shared;
           return (
-            <div class={`fact-line fact-${line.tone}${own ? " has-source" : ""}`} key={`${line.value}-${at}`}>
+            <div class={`fact-line fact-${line.tone}${own ? " has-source" : ""}${(line.links?.length ?? 0) > 1 ? " has-list" : ""}`} key={`${line.value}-${at}`}>
               <span class="fact-value">
                 {line.tone === "caution" && <Icon name="warn" size={16} />}
                 {line.tone === "good" && <Icon name="check" size={16} />}
