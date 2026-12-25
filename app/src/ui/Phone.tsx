@@ -19,11 +19,11 @@
  */
 
 import { Fragment, type ComponentChildren } from "preact";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { PLACE_LABELS, type AbilityId } from "../catalog/abilities.ts";
 import { toggleFilter, type Query } from "../catalog/filters.ts";
 import type { Entry } from "../catalog/model.ts";
-import { having, phonePlaces, shownOnce, type PhoneChoice, type PhonePlace, type Shelf } from "../catalog/phone.ts";
+import { having, holder, phonePlaces, shownOnce, type PhoneChoice, type PhonePlace, type Shelf } from "../catalog/phone.ts";
 import { plural } from "../lib/format.ts";
 import { PRODUCT_NAME } from "../product.ts";
 import type { PlaceId } from "../../../schema/abilities.ts";
@@ -333,7 +333,8 @@ function useClosing(close: () => void): void {
   const { router } = useServices();
   const latest = useRef(close);
   latest.current = close;
-  useEffect(() => {
+  /* Before the place is painted: a key pressed at the sight of it finds it listening. */
+  useLayoutEffect(() => {
     const shut = (): void => latest.current();
     const Watcher = (globalThis as { CloseWatcher?: new () => CloseWatcherLike }).CloseWatcher;
     const watcher = Watcher ? new Watcher() : null;
@@ -411,7 +412,7 @@ export function Phone({ scope, query, apply }: { scope: readonly Entry[]; query:
         ? (["tv", "car"] as const).map((one) => ({ id: one, apps: having(vocabulary, apps, one), room: ROOM_BESIDE }))
         : [{ id, apps, room: id === "permissions" ? 0 : ROOM }]));
       const shown = shownOnce(shelves);
-      return found.map((place): Drawn => ({ place, with: (id) => having(vocabulary, place.apps, id), shown: (id) => shown.get(id) ?? [] }));
+      return found.map((place): Drawn => ({ place, with: holder(vocabulary, place.apps), shown: (id) => shown.get(id) ?? [] }));
     },
     [vocabulary, scope, query],
   );
