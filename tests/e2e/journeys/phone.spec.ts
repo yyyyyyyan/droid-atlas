@@ -212,7 +212,10 @@ test("an app stands in one closed place while there are enough others", async ({
   const shown = (await Promise.all((Object.keys(PLACES) as PlaceName[]).map((name) => iconsIn(page, name)))).flat();
   const enough = Object.values(PLACES).every((tokens) => inAny(Object.keys(tokens)) > 25);
   test.skip(!enough && shown.length !== new Set(shown).size, "too few apps in a place to show each once");
-  expect(shown.length).toBe(new Set(shown).size);
+  /* Two apps can have one picture, as a fork and its original may; only a picture of a single app tells which app stands there. */
+  const owners = Map.groupBy(build.apps.filter((app) => app.atlas.icon !== null), (app) => app.atlas.icon?.split("/").pop() ?? "");
+  const told = shown.filter((src) => owners.get(src.split("/").pop() ?? "")?.length === 1);
+  expect(told.length).toBe(new Set(told).size);
 });
 
 test("the television and the car stand whole beside the phone, at every width", async ({ page }) => {
