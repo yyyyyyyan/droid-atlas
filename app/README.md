@@ -100,7 +100,8 @@ rail's 24 px mark is the full drawing.
 ```
 index.html            the page template; %PRODUCT_NAME% and colors are filled from src/product.ts
 manifest, sw.js, _headers   are generated into dist/ (build/)
-public/theme.js       applies stored theme and density before first paint (the CSP allows no inline script)
+public/theme.js       applies stored theme and density before first paint (the CSP allows no inline script), and asks a
+                      first visit's `version.json` and manifest while the app's script is on its way
 public/icons/         generated PNG icons (committed);  icons/  the drawings they come from (below)
 public/data/          written by the pipeline; gitignored
 build/
@@ -118,6 +119,7 @@ src/
                       `platformOf`, the one place the platform (Android, iOS, a computer) is decided
   catalog/
     load.ts           version.json → manifest → parts, sha256 check, part headers, on-demand files
+    early.ts          the answers `theme.js` asked for before the script had arrived
     source.ts         loadCatalog: fetch the parts, joinCatalog (schema/join.ts)
     model.ts          Catalog → Model
     facts.ts          what a row, the sheet's facts and its statistics say about an entry; the measure a sorted row shows
@@ -280,7 +282,10 @@ UI helpers worth knowing before changing a screen:
 1. A launch first looks in Cache Storage for the build stored on the device
    (`offline/client.ts`). With one, `version.json` is not fetched: the stored
    build is rendered. Without one (first visit, no service worker), `load.ts`
-   fetches `data/version.json` past the HTTP cache.
+   fetches `data/version.json` past the HTTP cache. `theme.js` has asked for it
+   and for the manifest while the script was on its way, unless a worker answered
+   for the page, and `early.ts` hands those answers over. On a slow line that is
+   two round trips less before the first view.
 2. `load.ts` fetches the manifest and `source.ts` the atlas, source, index and
    GitHub parts, and Android's permission statements and what the packages declare
    where the build has them (`LoadedCatalog.android`, read by
