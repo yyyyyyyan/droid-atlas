@@ -189,7 +189,8 @@ function antiFeatureReasons(flags: Json | null, keys: readonly string[]): Record
 function record(origin: IndexOrigin, indexAt: string, repoBase: string, pkg: string, raw: Json): IndexRecord {
   const meta = object(raw["metadata"]) ?? {};
   const latest = latestVersion(object(raw["versions"]));
-  const manifest = object(latest?.["manifest"]) ?? {};
+  const stated = object(latest?.["manifest"]);
+  const manifest = stated ?? {};
   const usesSdk = object(manifest["usesSdk"]) ?? {};
   const declared = declaredPermissions(manifest);
   const kept = [...declared.keys()].filter((name) => PERMISSION_NAME_RE.test(name)).sort().slice(0, PERMISSION_NAMES_LIMIT);
@@ -233,6 +234,7 @@ function record(origin: IndexOrigin, indexAt: string, repoBase: string, pkg: str
       permissionCount: declared.size,
       declaresShizuku: declared.has(SHIZUKU_PERMISSION),
       declaresInternet: declared.has(INTERNET_PERMISSION),
+      ...(stated && Object.keys(stated).length > 0 ? {} : { noManifest: true as const }),
     },
   };
 }

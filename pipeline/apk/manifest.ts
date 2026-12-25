@@ -307,6 +307,7 @@ export function readManifest(root: AxmlElement): ManifestFacts {
     ...interfaces.shareTargets.map((s): [string, unknown[]] => ["content types", s.mimeTypes]),
     ...interfaces.shareTargets.map((s): [string, unknown[]] => ["schemes", s.schemes ?? []]),
     ...surfaces.textActions.map((s): [string, unknown[]] => ["content types", s.mimeTypes]),
+    ...surfaces.textActions.map((s): [string, unknown[]] => ["schemes", s.schemes]),
     ...interfaces.links.flatMap((l): [string, unknown[]][] => [
       ["schemes", l.schemes],
       ["hosts", l.hosts],
