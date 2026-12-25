@@ -32,6 +32,7 @@ function built(subject: Catalog, parts: LoadedPart[], extra: ManifestFile[] = []
     dataRoot: DATA,
     verified: true,
     android: null,
+    packages: null,
   };
 }
 

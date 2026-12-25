@@ -168,6 +168,19 @@ test("package readings run on schedule only when switched on, by hand with a cap
   assert.match(block, /path: \.package-readings\n {10}key: package-readings-\$\{\{ github\.run_id \}\}-\$\{\{ github\.run_attempt \}\}\n\s*$/, "a re-run saves under its own key");
 });
 
+test("the refresh reads the kept package readings, never saves them, and builds without them when there are none", () => {
+  const build = jobs(read("refresh.yml")).build;
+  const step = /name: Restore the package readings\n([\s\S]*?)(?=\n {6}- )/.exec(build)?.[1] ?? "";
+  assert.match(step, /continue-on-error: true/);
+  assert.match(step, /uses: actions\/cache\/restore@/);
+  assert.match(step, /path: \.package-readings\n {10}key: package-readings-.*\n {10}restore-keys: package-readings-$/m);
+  assert.ok(build.indexOf("name: Restore the package readings") < build.indexOf("id: pipeline"));
+  assert.ok(build.indexOf("id: unit") < build.indexOf("name: Restore the package readings"), "the unit tests run without them");
+  assert.match(build, /if \[ -f \.package-readings\/readings\.json \]; then args\+=\(--readings \.package-readings\/readings\.json\); fi/);
+  const saves = [...build.matchAll(/uses: actions\/cache\/save@[\s\S]*?path: (\S+)/g)].map((match) => match[1]);
+  assert.deepEqual(saves, [".cache"]);
+});
+
 test("the keep-alive token can only manage workflows", () => {
   const block = jobs(read("refresh.yml")).keepalive;
   assert.match(block, /permissions:\n {6}actions: write(?: #.*)?\n(?! {6})/);

@@ -7,7 +7,10 @@
  * as fit, and the count at its end; active filters that do not all fit there
  * stand below it, on lines that scroll once there are more than five. A list
  * narrowed by an anti-feature filter opens with one line saying whose
- * statement that is and how many apps are left out for want of one.
+ * statement that is and how many apps are left out for want of one, and so
+ * does a list narrowed by what the apps' packages declare. Above the bar
+ * stands the question that leads to those choices, or the sentence they make
+ * (`Lead.tsx`), which then holds the count.
  *
  * The query lives in the URL (`q`, `f`, `sort`) and is changed by replacing
  * the current history entry, so it never adds a Back step and comes back with
@@ -18,9 +21,11 @@
 import { signal } from "@preact/signals";
 import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
+import { sentenceFor, type SentencePart } from "../catalog/abilities.ts";
 import { sharedChipKeys, sortNote, type Chip } from "../catalog/facts.ts";
 import {
   GROUPS,
+  abilityNote,
   antiFeatureNote,
   countOptions,
   downloadSortOrigin,
@@ -40,14 +45,16 @@ import {
   type Vocabulary,
 } from "../catalog/filters.ts";
 import type { Entry } from "../catalog/model.ts";
+import { PLACES } from "../../../schema/abilities.ts";
 import { plural } from "../lib/format.ts";
-import { sheetOf, withParams } from "../router/route.ts";
+import { ALL_APPS, sheetOf, withParams } from "../router/route.ts";
 import { isWide, listWidth, useServices } from "../services.ts";
 import type { Density } from "../state/settings.ts";
 import { BottomSheet, SheetHandle } from "./BottomSheet.tsx";
 import { fitLine, showAll } from "./fit.ts";
 import { Icon } from "./Icon.tsx";
 import { countLine } from "./count.ts";
+import { Lead, PanelLead } from "./Lead.tsx";
 import { resultSet } from "./results.ts";
 import { Row, rowHeight } from "./Row.tsx";
 import { Tip } from "./Tip.tsx";
@@ -94,6 +101,8 @@ interface Props {
   metaOf?(entry: Entry): string | undefined;
   /** Chips a row names before any other, where it returns some (Saved's marks). Return the same array for an unchanged entry: rows skip a render on equal props. */
   marksOf?(entry: Entry): readonly Chip[] | undefined;
+  /** Set where the question and its choices stand beside the list, so it opens with the sentence alone. */
+  asked?: boolean;
   /** Shown instead of the rows when the scope itself is empty. */
   whenEmpty?: ComponentChildren;
   /** Shown between the bar and the rows; scrolls away with them. */
@@ -132,9 +141,9 @@ function sortApplies(sort: SortId, scope: readonly Entry[]): boolean {
 }
 
 export function AppList({
-  scope, natural, implied = [], within, hiddenGroups = [], mixed = false, noun = "entry", nounPlural = "entries", label, stripStart, quiet = false, metaOf, marksOf, whenEmpty, children,
+  scope, natural, implied = [], within, hiddenGroups = [], mixed = false, noun = "entry", nounPlural = "entries", label, stripStart, quiet = false, asked: askedBeside = false, metaOf, marksOf, whenEmpty, children,
 }: Props) {
-  const { navigation, vocabulary, settings, model } = useServices();
+  const { router, navigation, vocabulary, settings, model } = useServices();
   const route = navigation.value.route;
   const { query, apply } = useListQuery(implied);
   const density = settings.value.value.density;
@@ -154,11 +163,12 @@ export function AppList({
   }, [panelRequest]);
 
   /* The control that opened a sheet may be gone when it closes (the search field's own Filters button exists only while typing); focus then goes to the bar's. */
-  const focusBar = (selector: string): void => {
+  const focusBar = (...selectors: string[]): void => {
     requestAnimationFrame(() => {
       const active = document.activeElement;
       const stranded = !active || active === document.body || active.closest("dialog:not([open])") !== null;
-      if (stranded) sectionRef.current?.querySelector<HTMLElement>(selector)?.focus({ preventScroll: true });
+      const found = selectors.map((selector) => sectionRef.current?.querySelector<HTMLElement>(selector)).find(Boolean);
+      if (stranded) found?.focus({ preventScroll: true });
     });
   };
 
@@ -200,7 +210,7 @@ export function AppList({
   }, [queryKey]);
 
   const offered = vocabulary.defs.filter((def) => !implied.includes(def.key) && !hiddenGroups.includes(def.group));
-  const quickKeys = offered.filter((def) => (FACT_GROUPS.includes(def.group) || def.key === "clean") && !def.antiFeature);
+  const quickKeys = offered.filter((def) => (FACT_GROUPS.includes(def.group) || def.key === "clean" || def.key === "no-internet") && !def.antiFeature);
   const suggestionCounts = useMemo(
     () => countOptions(vocabulary, scope, query, quickKeys.map((def) => def.key)),
     [vocabulary, scope, query, implied.join(",")],
@@ -246,6 +256,12 @@ export function AppList({
     return ids.filter((id, index, all) => all.indexOf(id) === index).map((id) => sortDef(vocabulary, id));
   }, [vocabulary, scope, natural, query.text.trim() !== "", sort]);
 
+  /** Takes a choice out of the sentence. The page's own leads to the list of all apps, which every other choice goes along to. */
+  const removeChoice = (key: string): void => {
+    if (implied.includes(key)) router.replace(withParams({ ...route, path: ALL_APPS.path }, queryParams(query)));
+    else apply(toggleFilter(vocabulary, query, key));
+  };
+
   const chooseSort = (chosen: SortId): void => {
     const fallback = effectiveSort({ ...query, sort: null }, { natural });
     apply({ ...query, sort: chosen === fallback ? null : chosen });
@@ -253,13 +269,19 @@ export function AppList({
 
   const many = nounPlural;
   const countText = useMemo(() => countLine(scope, results, filtered, noun, many), [scope, results, filtered, noun, many]);
-  const activeDefs = query.filters.map((key) => vocabulary.def(key)).filter((def): def is FilterDef => def !== undefined);
+  const sentence = sentenceFor(vocabulary, query, results.length, implied);
+  /* While a query is typed on a phone the results come first, and the choices are chips like every other filter. */
+  const lead = quiet ? null : sentence;
+  const activeDefs = query.filters.filter((key) => !lead?.some((part) => part.key === key)).map((key) => vocabulary.def(key)).filter((def): def is FilterDef => def !== undefined);
+  /* A narrow row leaves out what does not fit, so what the reader chose stands before what the page is about. */
+  const asked = useMemo(() => [...query.filters, ...implied].flatMap((key) => vocabulary.def(key)?.ability ?? []), [vocabulary, implied.join(","), query.filters]);
   const current = sortDef(vocabulary, sort);
   const note = useMemo(() => sortNote(model, results, sort), [model, results, sort]);
   const statedBy = useMemo(
     () => antiFeatureNote(model, vocabulary, within ?? scope, query, implied),
     [model, vocabulary, within, scope, query, implied.join(",")],
   );
+  const answeredBy = useMemo(() => abilityNote(vocabulary, within ?? scope, query, implied), [vocabulary, within, scope, query, implied.join(",")]);
 
   useLayoutEffect(() => {
     const section = sectionRef.current;
@@ -300,12 +322,12 @@ export function AppList({
   if (scope.length === 0 && whenEmpty) return <section class="list" aria-label={label}>{whenEmpty}</section>;
 
   /* One count, in whichever row is on screen: on a phone beside the tools while nothing narrows the list and at the head of the active filters once something does; in the wide layout at the end of the one line. */
-  const count = (
+  const count = lead ? null : (
     <p class={`bar-count${filtered ? "" : " is-total"}`} role="status">{countText}</p>
   );
 
   /* The search field shows and clears the text; these chips hold the pin and the filters that narrow the results. */
-  const showActive = filtered && (!quiet || activeDefs.length > 0);
+  const showActive = filtered && (activeDefs.length > 0 || (!quiet && (!lead || Boolean(stripStart))));
   const activeChips = (
     <>
       {!quiet && stripStart}
@@ -364,13 +386,15 @@ export function AppList({
   );
 
   return (
-    <section class="list" aria-label={label} ref={sectionRef}>
+    <section class="list" aria-label={label} tabIndex={askedBeside ? -1 : undefined} ref={sectionRef}>
+      {model.abilities && !quiet && <Lead parts={lead} onAsk={askedBeside ? undefined : () => setPanelOpen(true)} onRemove={removeChoice} />}
       <div class="bar" data-sticky-bar>
         {!quiet && tools}
         {active}
         {quiet && !showActive && <div class="sr">{count}</div>}
       </div>
       {children}
+      {answeredBy && <p class="list-note">{answeredBy}</p>}
       {statedBy && <p class="list-note">{statedBy}</p>}
       {note && results.length > 0 && (
         <p class="sort-note">{note}</p>
@@ -395,6 +419,7 @@ export function AppList({
                 selected={entry.app.id === selectedId}
                 sort={current.measure ? sort : undefined}
                 meta={metaOf?.(entry)}
+                asked={asked.length > 0 ? asked : undefined}
                 marks={marksOf?.(entry)}
                 search={query.text.trim() || undefined}
                 words={words}
@@ -403,14 +428,17 @@ export function AppList({
           />
         </div>
       ) : (
-        <NoResults query={query} onClearText={() => apply({ ...query, text: "" })} onClearFilters={() => apply({ ...query, filters: [] })} />
+        <NoResults query={query} said={lead !== null} onClearText={() => apply({ ...query, text: "" })} onClearFilters={() => apply({ ...query, filters: [] })} />
       )}
       <FilterPanel
         open={panelOpen}
-        onClose={() => { setPanelOpen(false); focusBar(".bar-filter"); }}
+        onClose={() => setPanelOpen(false)}
+        onClosed={() => focusBar(".say-more", ".bar-filter")}
         scope={scope}
         query={query}
         offered={offered}
+        implied={implied}
+        sentence={sentence}
         resultCount={results.length}
         noun={noun}
         nounPlural={many}
@@ -429,13 +457,13 @@ export function AppList({
   );
 }
 
-function NoResults({ query, onClearText, onClearFilters }: { query: Query; onClearText(): void; onClearFilters(): void }) {
+function NoResults({ query, said, onClearText, onClearFilters }: { query: Query; /** The sentence above already says that nothing matches. */ said: boolean; onClearText(): void; onClearFilters(): void }) {
   const text = query.text.trim();
   const hasFilters = query.filters.length > 0;
   return (
     <div class="status">
       <div class="status-inner">
-        <p class="status-title">{text ? `Nothing matches “${text}”${hasFilters ? " with these filters" : ""}` : "No matches"}</p>
+        {!said && <p class="status-title">{text ? `Nothing matches “${text}”${hasFilters ? " with these filters" : ""}` : "No matches"}</p>}
         <div class="status-actions">
           {hasFilters && <button type="button" class="btn" onClick={onClearFilters}>Clear filters</button>}
           {text && <button type="button" class="btn" onClick={onClearText}>Clear search</button>}
@@ -489,10 +517,16 @@ function SortSheet({ open, onClose, choices, sort, onSort, density, onDensity }:
 interface PanelProps {
   open: boolean;
   onClose(): void;
+  /** Runs once the panel has left the screen. The question that opened it may have become a sentence by then. */
+  onClosed(): void;
   scope: readonly Entry[];
   query: Query;
   /** The tokens this list offers: everything the vocabulary has except what the page itself stands for. */
   offered: readonly FilterDef[];
+  /** What the page itself stands for. */
+  implied: readonly string[];
+  /** What the choices add up to; null while no ability is among them. */
+  sentence: readonly SentencePart[] | null;
   resultCount: number;
   noun: string;
   nounPlural: string;
@@ -572,8 +606,8 @@ function AntiFeatureOptions({ defs, vocabulary, query, counts, onChange }: {
   );
 }
 
-function FilterPanel({ open, onClose, scope, query, offered, resultCount, noun, nounPlural, onChange }: PanelProps) {
-  const { vocabulary } = useServices();
+function FilterPanel({ open, onClose, onClosed, scope, query, offered, implied, sentence, resultCount, noun, nounPlural, onChange }: PanelProps) {
+  const { vocabulary, model } = useServices();
   const [expanded, setExpanded] = useState<ReadonlySet<GroupId>>(new Set());
   const counts = useMemo(
     () => (open ? countOptions(vocabulary, scope, query, offered.map((def) => def.key)) : new Map<string, number>()),
@@ -581,16 +615,17 @@ function FilterPanel({ open, onClose, scope, query, offered, resultCount, noun, 
   );
 
   return (
-    <BottomSheet open={open} onClose={onClose} class="panel" labelledBy="filter-title" onShown={(dialog) => dialog.querySelector<HTMLElement>("#filter-title")?.focus()}>
+    <BottomSheet open={open} onClose={onClose} onClosed={onClosed} class="panel" labelledBy="filter-title" onShown={(dialog) => dialog.querySelector<HTMLElement>("#filter-title")?.focus()}>
       <header class="bsheet-head">
         <SheetHandle />
         <h2 id="filter-title" class="bsheet-title" tabIndex={-1}>Filters</h2>
         <button type="button" class="link-btn" disabled={query.filters.length === 0} onClick={() => onChange({ ...query, filters: [] })}>Clear all</button>
         <button type="button" class="icon-btn" aria-label="Close filters" onClick={onClose}><Icon name="close" /><Tip text="Close" keys="Esc" at="end" /></button>
       </header>
+      {model.abilities && <PanelLead parts={sentence} fixed={implied} onRemove={(key) => onChange(toggleFilter(vocabulary, query, key))} />}
       <div class="bsheet-body" data-sheet-scroll>
         {open && GROUPS.map((group) => {
-          const isFact = FACT_GROUPS.includes(group.id);
+          const isFact = FACT_GROUPS.includes(group.id) || PLACES.some((place) => place === group.id);
           const all = offered.filter((def) => def.group === group.id && (isFact || group.id === "anti" || query.filters.includes(def.key) || (counts.get(def.key) ?? 0) > 0));
           if (!all.length) return null;
           const heading = (
@@ -627,7 +662,7 @@ function FilterPanel({ open, onClose, scope, query, offered, resultCount, noun, 
       </div>
       <footer class="bsheet-foot">
         <button type="button" class="btn btn-strong" onClick={onClose}>
-          {resultCount === 0 ? `No ${nounPlural} match` : `Show ${plural(resultCount, noun, nounPlural)}`}
+          {sentence ? (resultCount === 0 ? "Close" : "Show them") : resultCount === 0 ? `No ${nounPlural} match` : `Show ${plural(resultCount, noun, nounPlural)}`}
         </button>
       </footer>
     </BottomSheet>

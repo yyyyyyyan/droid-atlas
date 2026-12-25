@@ -133,9 +133,12 @@ src/
     source.ts         loadCatalog: fetch the parts, joinCatalog (schema/join.ts)
     model.ts          Catalog → Model
     facts.ts          what a row, the sheet's facts and its statistics say about an entry; the measure a sorted row shows
+    abilities.ts      what an app adds to a phone: the words of each ability, the packages part as read, the
+                      sentence over a list, and what a row and the details say for each
+    phone.ts          what each place on the drawn phone holds: its choices, their counts, the apps that show there
     filters.ts        filter vocabulary (each anti-feature its own pair of filters), URL ⇄ query, running a query,
                       ranking, counts, sorts, where a search matched, and the line above a list an anti-feature
-                      filter narrows: whose statement it is and how many apps no index lists
+                      or ability filter narrows: whose statement it is and how many apps nobody states anything of
     statements.ts     the little that is said where something is missing: no working link, and a row's address in place of a summary
     description.ts    a long description as paragraphs and lists; a paragraph wrapped by hand at a column is set as one
     credits.ts        the Sources page's blocks, from part headers and the manifest; an icon's owner and the kind of place it came from
@@ -158,10 +161,10 @@ src/
   lib/                format.ts, treemap.ts (the region map's rows: cut one at a time on a phone, all at once on the wide map,
                       where a tile also lists categories and so must not be a sliver)
   ui/                 components and their pure helpers
-  views/              Explore, Levels (region / category / lens / all apps), Search, Saved, Settings,
+  views/              Explore, Levels (region / category / lens / all apps), Phone, Search, Saved, Settings,
                       AboutHome (what it is, how to use it), About (sources and licenses), IconCredits,
                       Health, TextPage (a license or the third-party notices, read inside the app), NotFound
-  styles/             base.css (tokens, shared parts, pages), explore.css, list.css, sheet.css
+  styles/             base.css (tokens, shared parts, pages), explore.css, list.css, sheet.css, phone.css
 ```
 
 UI helpers worth knowing before changing a screen:
@@ -169,6 +172,17 @@ UI helpers worth knowing before changing a screen:
 - `ui/place.ts` — color-as-place. A region id maps to a tone `{ h, cs }`; the
   `.place` block in `base.css` derives every surface and text color from those
   two numbers with OKLCH, once per theme.
+- `ui/Lead.tsx` — what an app list opens with in a build that says what the
+  packages declare: the question that leads to the choices, or the sentence
+  they make. It scrolls away; the sticky bar does not. While it is a sentence
+  it holds the count and the choices, so the bar has neither.
+- `ui/Phone.tsx`, `styles/phone.css` — the drawn phone of `#/phone`. `CLOSED`
+  holds the picture of each place and `OPEN` what it becomes when pressed;
+  `catalog/phone.ts` says which apps and counts go in. Closed places are laid
+  out in Android's dp (`--dp`), open ones in px with 44 px targets. An open
+  place shows as many rows of apps as fit (`Fill`), so it does not scroll.
+- `ui/ShowList.tsx` — the way from the drawn phone to its list, above the bottom
+  bar of a phone while a choice is in force and the list is out of view.
 - `ui/AppList.tsx` — the list every list screen is. Its sticky bar is one row
   of tools (Filters, Sort) running on into quick-filter chips, and, only
   while something narrows the list, a second 36 px row with the result count
@@ -270,6 +284,7 @@ UI helpers worth knowing before changing a screen:
 |---|---|
 | `#/` | Explore |
 | `#/region/<id>`, `#/cat/<source>/<slug>`, `#/lens/<id>`, `#/all` | The levels |
+| `#/phone?f=` | All apps, asked for on a drawn phone |
 | `#/search?q=&f=&sort=` | Search |
 | `#/saved` | Saved |
 | `#/about` | About: what the app is, where its data comes from, how to use it, the project |
@@ -294,8 +309,10 @@ and the site's root otherwise. `/app/<id>`, `/cat/<id>` and
    build is rendered. Without one (first visit, no service worker), `load.ts`
    fetches `data/version.json` past the HTTP cache.
 2. `load.ts` fetches the manifest and `source.ts` the atlas, source, index and
-   GitHub parts, and Android's permission statements where the build has
-   them (`LoadedCatalog.android`, read by `catalog/permissions.ts`). Each is
+   GitHub parts, and Android's permission statements and what the packages declare
+   where the build has them (`LoadedCatalog.android`, read by
+   `catalog/permissions.ts`; `LoadedCatalog.packages`, read by
+   `catalog/abilities.ts`). Each is
    checked against the manifest's sha256 and its header is kept
    (`LoadedCatalog.parts`) for the Sources page. `crypto.subtle`
    exists only on secure origins; elsewhere the build is loaded and recorded
@@ -676,7 +693,10 @@ nothing and ↑ ↓ move between rows; choosing another row with the panel open
 moves focus into the panel again. Closing details returns focus to the row
 of the entry last shown, or
 to the page when that row is no longer rendered. Dialogs return focus to the
-control that opened them; the filter panel opened from the search field's
+control that opened them. Taking a phrase out of the sentence over a list
+moves focus to the phrase that takes its place, else to the control that adds
+one, else to the question; in the filter panel, to its title when no phrase is
+left. The filter panel opened from the search field's
 button returns it to the Filters button in the bar, since the field's own
 button is gone once the field is left.
 
@@ -696,7 +716,8 @@ the row.
 Accessible names contain the words on screen (WCAG 2.5.3): a map tile reads
 "Media: 148 entries in 17 categories" and shows "Media 148", a mini-map tile
 reads "Media: 148", an active filter chip reads its visible short label
-followed by ", remove filter" with the long description as its title.
+followed by ", remove filter" with the long description as its title, and a
+phrase of the sentence over a list reads its words followed by ", remove".
 
 ## Tests
 
@@ -707,6 +728,8 @@ followed by ", remove filter" with the long description as its title.
 | `router/router.test.ts` | history rules 1–8, cold start, resume and its setting, restoration incl. loads without `history.state`, header back, a sheet that holds Back with an entry of its own |
 | `router/address.test.ts` | which hash an address stands for, which path stands in front of a hash, entry addresses and nothing beside them, links that climb |
 | `catalog/catalog.test.ts` | model, redirects, filters, sorts, counts, each anti-feature as its own filter, whose statement an anti-feature filter rests on and how many apps it leaves out, row chips fitted beside the category name at each width, cautions said shorter or counted, the width of a name, how much of a summary a row shows, the note above a download sort, the measure a sorted row shows, statistics, sheet facts, search ranking, marked matches and where a search matched, descriptions as paragraphs and lists, marks for same-named categories, Saved's archived and release marks pinned first on comfortable and compact rows |
+| `catalog/abilities.test.ts` | the sentence for no, one, two and three choices, in both numbers, with places and a search; the ability filters, their counts and the one internet filter; the line that counts apps with no answer; what a row and the details say; a build without the part; a part that is damaged or from a newer build |
+| `catalog/phone.test.ts` | what each place on the drawn phone holds: which apps, in which order, how many, none, no answer; the counts of its choices; a build without the part |
 | `catalog/statements.test.ts` | what the sheet says where something is missing, over the shapes of entry the catalog holds: "Unknown" rows exactly for an app no index carries, nothing called "none", every stated line naming who states it, the source the Details heading names |
 | `catalog/load.test.ts` | loading from parts, tampered and missing files, wrong shapes, newer schema, on-demand files, part headers, icon credits |
 | `catalog/about.test.ts` | part headers, links to build files, license ids, source credits incl. hostile input, catalog health, icon credit search, About routes |

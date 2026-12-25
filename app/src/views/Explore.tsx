@@ -16,12 +16,14 @@ import { formatDay, licenseName, parseTime, plural, timeAgo } from "../lib/forma
 import { safeWebUrl } from "../links.ts";
 import { offlineStatus } from "../offline/client.ts";
 import { PRODUCT_NAME } from "../product.ts";
-import { ALL_APPS, aboutRoute, lensRoute, regionRoute, sheetOf } from "../router/route.ts";
+import { ALL_APPS, PHONE, aboutRoute, lensRoute, regionRoute, sheetOf } from "../router/route.ts";
 import { useServices } from "../services.ts";
 import { Icon, Mark } from "../ui/Icon.tsx";
+import { QUESTION } from "../ui/Lead.tsx";
 import { LensGlyph } from "../ui/LevelHead.tsx";
 import { RouteLink } from "../ui/Link.tsx";
 import { Mosaic } from "../ui/Mosaic.tsx";
+import { PhoneMark } from "../ui/Phone.tsx";
 import { resultSet } from "../ui/results.ts";
 import { Row } from "../ui/Row.tsx";
 
@@ -87,6 +89,13 @@ export function Explore() {
         {lenses.length > 0 && (
           <section class="home-section home-lenses" aria-labelledby="lenses-title">
             <h2 class="overline" id="lenses-title">Quick filters</h2>
+            {model.abilities && (
+              <RouteLink route={PHONE} class="guides-line find-line">
+                <PhoneMark />
+                <span class="guides-name">{QUESTION}</span>
+                <Icon name="next" size={18} />
+              </RouteLink>
+            )}
             <div class="lenses fade-x">
               {[lenses.slice(0, split), lenses.slice(split)].map((group, row) => (
                 <ul class="lens-row" key={row}>

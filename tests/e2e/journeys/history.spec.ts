@@ -105,7 +105,7 @@ test.describe("rule 2: replace, same entry id", () => {
 
     await page.getByRole("button", { name: /^Filters/ }).click();
     const panel = page.getByRole("dialog", { name: "Filters" });
-    await panel.getByRole("button", { pressed: false, disabled: false }).filter({ hasText: /\d$/ }).first().click();
+    await panel.getByRole("region", { name: /^(Access|Source and price|Where to get it|Health)$/ }).getByRole("button", { pressed: false, disabled: false }).filter({ hasText: /\d$/ }).first().click();
     await expect(page).toHaveURL(/[?&]f=/);
     await page.keyboard.press("Escape");
     const filtered = await snapshot(page);

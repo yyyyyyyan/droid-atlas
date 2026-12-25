@@ -9,7 +9,7 @@
  */
 
 import { expect, test } from "../lib/fixtures.ts";
-import { sheetHash, type App } from "../lib/catalog.ts";
+import { packagesOf, sheetHash, type App } from "../lib/catalog.ts";
 import { build, requireShape } from "../lib/pick.ts";
 import { launch, sheet } from "../lib/app.ts";
 
@@ -60,7 +60,8 @@ for (const [shape, app] of Object.entries(SHAPES)) {
     const details = sheet(page).getByRole("region", { name: /^Details/ });
     const stated = (await details.count()) > 0 ? (await details.innerText()).replace(/\s+/g, " ") : "";
     if (isApp(app) && !indexed(app)) {
-      expect(stated, "what no index states is unknown").toMatch(/Permissions Unknown/i);
+      const counted = packagesOf(build)?.[app.id]?.read?.permissions;
+      expect(stated, "what neither an index nor the package states is unknown").toMatch(counted === undefined ? /Permissions Unknown/i : new RegExp(`Permissions ${counted}\\b`, "i"));
       expect(stated).toMatch(/Anti-features Unknown/i);
     } else {
       expect(stated, "an entry an index carries, or a link, has nothing unknown").not.toMatch(/\bUnknown\b/);

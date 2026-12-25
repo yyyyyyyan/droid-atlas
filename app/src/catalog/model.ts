@@ -5,6 +5,7 @@
  */
 
 import { categoryAnswers, sortListings } from "../../../schema/join.ts";
+import type { AppAbilities, PackagesPart } from "../../../schema/parts.ts";
 import { compareText, fold, parseTime, withinDays } from "../lib/format.ts";
 import { indexFacts, type FactIndex } from "./fact-tokens.ts";
 import type { AntiFeature, App, Catalog, Category, DownloadOrigin, DownloadSource, DownloadStat, Listing, Origin, Region, SourceCategory, SourceId, SourceInfo } from "./schema.ts";
@@ -38,6 +39,8 @@ export interface Entry {
   isFresh: boolean;
   /** Keys of the anti-features either index flags, without duplicates. */
   antiFeatures: string[];
+  /** What its package declares (`abilities.ts`); null when nothing is known of it. */
+  can: AppAbilities | null;
 }
 
 export interface CategoryView {
@@ -63,6 +66,8 @@ export interface RegionView {
 export interface Model {
   catalog: Catalog;
   now: number;
+  /** Whether the build says what the apps' packages declare. Without it no ability is offered. */
+  abilities: boolean;
   entries: Entry[];
   byId: Map<string, Entry>;
   regions: RegionView[];
@@ -98,7 +103,7 @@ function latestRelease(app: App): { at: number; origin: Origin } | null {
   return best;
 }
 
-export function buildModel(catalog: Catalog, now: number): Model {
+export function buildModel(catalog: Catalog, now: number, packages: PackagesPart["apps"] | null = null): Model {
   const categoryInfo = new Map(catalog.categories.map((category) => [category.id, category]));
   const answers = new Map(catalog.categories.map((category) => [category.id, categoryAnswers(category, catalog.sourceCategories)]));
   const categoryText = new Map([...answers].map(([id, names]) => [id, fold(names.join(" "))]));
@@ -132,6 +137,7 @@ export function buildModel(catalog: Catalog, now: number): Model {
       isNew: withinDays(addedAt, now, RECENT_DAYS),
       isFresh: withinDays(release?.at ?? null, now, RECENT_DAYS),
       antiFeatures: [...new Set(app.index.flatMap((index) => index.antiFeatures))],
+      can: packages && Object.hasOwn(packages, app.id) ? packages[app.id] ?? null : null,
     };
   });
 
@@ -181,6 +187,7 @@ export function buildModel(catalog: Catalog, now: number): Model {
   return {
     catalog,
     now,
+    abilities: packages !== null,
     entries: byName,
     byId,
     regions,

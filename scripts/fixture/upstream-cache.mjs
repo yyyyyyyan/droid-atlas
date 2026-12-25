@@ -6,13 +6,15 @@
  *
  *   node scripts/fixture/upstream-cache.mjs --out <dir>
  *   node pipeline/build.ts --offline --bootstrap --cache <dir> \
- *     --generated-at 2026-11-11T12:00:00.000Z --out <data dir>
+ *     --generated-at 2026-11-11T12:00:00.000Z --out <data dir> \
+ *     --readings <dir>/package-readings/readings.json
  *
  * Icons and download figures come from the cache too: index icons with the
  * SHA-256 the fake index states, a repository launcher icon, a site icon and
  * a store listing icon as an earlier lookup would have found them, all drawn
  * here as small PNG files; and F-Droid, IzzyOnDroid and GitHub download
- * figures in the shapes those publishers use.
+ * figures in the shapes those publishers use. Package readings, in the shape
+ * the package readings job keeps, stand in `package-readings/readings.json`.
  *
  * Every app, package, repository and sentence here is invented and says so;
  * nothing is copied from Android FOSS, awesome-shizuku, F-Droid, IzzyOnDroid
@@ -500,6 +502,132 @@ function writeDownloads(dir) {
   for (const [month, days] of Object.entries(months)) stamp(join(izzy, `${month}.json`), JSON.stringify(days));
 }
 
+/** A component of an invented manifest; `more` overrides what it declares. */
+const component = (type, name, more = {}) => ({ type, name, exported: true, enabled: null, permission: null, ...more });
+const service = (name, more) => component("service", name, more);
+const activity = (name, more) => component("activity", name, more);
+const receiver = (name, more) => component("receiver", name, more);
+const share = (mimeTypes, more) => ({ component: activity("org.fixture.Share", more), single: true, multiple: false, mimeTypes, schemes: [], byDefault: true });
+const textAction = (name) => ({ component: activity(name), mimeTypes: ["text/plain"], schemes: [] });
+const asks = (...names) => names.map((name) => ({ name: `android.permission.${name}`, maxSdkVersion: null }));
+
+/** An invented package reading (`schema/package-reading.ts`); without `surfaces` it is of format 1, whose share targets say less. */
+function packageReading({ pkg, slug, version, interfaces = {}, surfaces, permissions = [] }) {
+  const file = `${pkg}_1.apk`;
+  const url = slug ? `https://github.com/${slug}/releases/download/v1.0.0/${file}` : `https://f-droid.org/repo/${file}`;
+  const { shareTargets = [] } = interfaces;
+  return {
+    format: surfaces ? 2 : 1,
+    evidence: "statically-discovered",
+    source: { host: slug ? "github" : "fdroid", url },
+    file: { name: file, sizeBytes: 4_200_000, sha256: sha256(url) },
+    readAt: "2026-11-10T08:00:00.000Z",
+    package: pkg,
+    version: { name: version, code: 1 },
+    manifest: { sha256: sha256(`${url} manifest`), sizeBytes: 9000 },
+    transfer: { requests: 4, bytes: 80_000 },
+    interfaces: { tiles: [], taskerPlugin: [], shareTargets: [], links: [], actions: [], shizuku: { permission: false, provider: false }, ...interfaces, shareTargets: surfaces ? shareTargets : shareTargets.map(({ schemes: _schemes, byDefault: _byDefault, ...target }) => target) },
+    ...(surfaces
+      ? { surfaces: { widgets: [], shortcuts: [], home: [], wallpapers: [], keyboards: [], autofill: [], textActions: [], television: [], car: false, ...surfaces }, permissions }
+      : {}),
+  };
+}
+
+/**
+ * Yes, no and unknown of each kind: components that are declared, absent and
+ * disabled, a share target no other app can start, a reading of the earlier
+ * format, permissions asked for, not asked for, capped and the app's own, and
+ * one asked for in a version newer than the one the indexes list without it.
+ * The apps not named here have no reading.
+ */
+const READINGS = [
+  packageReading({
+    pkg: "org.fixture.store",
+    version: "1.0.0",
+    interfaces: { tiles: [service("org.fixture.store.UpdateTile")], shareTargets: [share(["text/plain"])] },
+    surfaces: { shortcuts: [activity("org.fixture.store.Main")], widgets: [receiver("org.fixture.store.Widget")] },
+    permissions: asks("INTERNET"),
+  }),
+  packageReading({
+    pkg: "org.fixture.keys",
+    version: "1.1.0",
+    surfaces: { keyboards: [service("org.fixture.keys.Ime")], textActions: [textAction("org.fixture.keys.Translate")] },
+    permissions: asks("CAMERA"),
+  }),
+  packageReading({
+    pkg: "org.fixture.browser",
+    version: "1.0.0",
+    interfaces: {
+      tiles: [service("org.fixture.browser.Tile", { enabled: false })],
+      shareTargets: [share(["text/plain", "image/*"])],
+      taskerPlugin: [{ role: "action-edit", component: activity("org.fixture.browser.Edit") }, { role: "action-fire", component: receiver("org.fixture.browser.Fire") }],
+    },
+    surfaces: { textActions: [textAction("org.fixture.browser.Look")] },
+    permissions: asks("INTERNET"),
+  }),
+  packageReading({
+    pkg: "org.fixture.lite",
+    version: "1.0.0",
+    interfaces: { tiles: Array.from({ length: 9 }, (_, n) => service(`org.fixture.lite.Tile${n}`)), shareTargets: [share(["image/png", "image/*"])] },
+  }),
+  packageReading({
+    pkg: "org.fixture.glide",
+    slug: "fixture-org/fixture-glide-keys",
+    version: "2.4",
+    surfaces: { keyboards: [service("org.fixture.glide.Ime")], widgets: [receiver("org.fixture.glide.Widget")] },
+    permissions: asks("RECORD_AUDIO"),
+  }),
+  packageReading({
+    pkg: "org.fixture.thumb",
+    slug: "fixture-org/fixture-thumb-keys",
+    version: "0.9 beta",
+    interfaces: { shareTargets: [share(["*/*"])] },
+    surfaces: { keyboards: [service("org.fixture.thumb.Ime")], widgets: [receiver("org.fixture.thumb.Widget", { enabled: false })] },
+    permissions: [{ name: "org.fixture.thumb.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION", maxSdkVersion: null }],
+  }),
+  packageReading({
+    pkg: "org.fixture.weather",
+    slug: "fixture-org/fixture-weather",
+    version: "3.1.4",
+    interfaces: { tiles: [service("org.fixture.weather.Tile")] },
+    surfaces: {
+      widgets: Array.from({ length: 3 }, (_, n) => receiver(`org.fixture.weather.Widget${n}`)),
+      wallpapers: [service("org.fixture.weather.Sky")],
+      television: [activity("org.fixture.weather.Tv")],
+      car: true,
+    },
+    permissions: [...asks("INTERNET", "ACCESS_COARSE_LOCATION"), { name: "android.permission.CAMERA", maxSdkVersion: 28 }],
+  }),
+  packageReading({
+    pkg: "org.fixture.eq",
+    slug: "fixture-org/fixture-eq",
+    version: "1.8",
+    interfaces: {
+      tiles: [service("org.fixture.eq.Tile"), service("org.fixture.eq.Bass")],
+      shareTargets: [share(["audio/*", "video/mp4"])],
+      taskerPlugin: [{ role: "condition-query", component: receiver("org.fixture.eq.Query") }],
+    },
+    surfaces: { shortcuts: [activity("org.fixture.eq.Main")] },
+    permissions: asks("RECORD_AUDIO"),
+  }),
+  packageReading({
+    pkg: "org.fixture.patcher",
+    slug: "fixture-org/fixture-patcher",
+    version: "5.0",
+    interfaces: { shareTargets: [share(["application/pdf"]), share(["image/*"], { exported: false })] },
+    surfaces: { autofill: [service("org.fixture.patcher.Fill")], home: [activity("org.fixture.patcher.Home")] },
+    permissions: asks("INTERNET", "READ_CONTACTS", "CAMERA"),
+  }),
+];
+
+/** The store of the package readings job, with one entry that fails its check. */
+function writeReadings(path) {
+  const readings = Object.fromEntries(READINGS.map((reading) => [`sha256:${reading.file.sha256}`, reading]));
+  readings[`sha256:${"0".repeat(64)}`] = { format: 9 };
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, `${JSON.stringify({ format: 1, readings, failures: {} })}\n`);
+}
+
 /** Writes the whole cache into `out`, replacing anything there. */
 export function writeUpstreamCache(out) {
   const root = resolve(out);
@@ -515,6 +643,7 @@ export function writeUpstreamCache(out) {
   writeFileSync(join(root, "github-repos.json"), JSON.stringify({ version: 3, fetchedAt: RETRIEVED, repos: GITHUB_REPOS }));
   writeIcons(join(root, "icons"));
   writeDownloads(join(root, "downloads"));
+  writeReadings(join(root, "package-readings", "readings.json"));
   const spdx = join(root, "spdx", SPDX_TAG);
   mkdirSync(spdx, { recursive: true });
   for (const id of [...HEADER_LICENSES, ...APP_LICENSES]) {

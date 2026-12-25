@@ -42,7 +42,8 @@ You need Node.js 24 or later and [pnpm](https://pnpm.io/).
 
      ```sh
      node scripts/fixture/upstream-cache.mjs --out .cache/sample
-     node pipeline/build.ts --offline --bootstrap --cache .cache/sample
+     node pipeline/build.ts --offline --bootstrap --cache .cache/sample \
+       --readings .cache/sample/package-readings/readings.json
      ```
 
    - The real catalog. This downloads the two lists and the F-Droid and

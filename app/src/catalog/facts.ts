@@ -15,6 +15,7 @@
  */
 
 import { androidVersion, compactNumber, fileSize, formatDate, formatDateRange, parseTime, plural, shortDate, timeAgo } from "../lib/format.ts";
+import { ABILITIES, abilityLabel, answerOf, choiceLabel, declaredWords, ownPermissions, quotedIndex, untilWords, type AbilityId, type RowWords } from "./abilities.ts";
 import { isBareLicense, licenseTerms, ownerLabel, repositoryOwner } from "./fact-tokens.ts";
 import { antiFeatureMeaning, antiFeatureName, downloadSortOrigin, type SortId } from "./filters.ts";
 import { originName, type Entry, type Model } from "./model.ts";
@@ -163,7 +164,7 @@ function optionalChips(model: Model, entry: Entry): Chip[] {
     });
   }
   if (facets.staleLink) chips.push({ key: "stale", text: "Stale link", tone: "caution", title: "A catalog links a listing that no longer exists" });
-  if (facets.noInternet === true) chips.push({ key: "no-internet", text: "No internet", tone: "good" });
+  if (answerOf(entry, "no-internet") === "yes") chips.push({ key: "no-internet", text: "No internet", tone: "good" });
   if (facets.fork) chips.push({ key: "fork", text: "Fork", tone: "neutral" });
   return chips;
 }
@@ -316,8 +317,33 @@ export function rowChips(model: Model, entry: Entry, hidden: ReadonlySet<string>
   return [...pinned, ...fitChips(allChips(model, entry).filter((chip) => !keys.has(chip.key)), hidden, room - taken, most - taken)];
 }
 
+const WORDS_BETWEEN = " · ";
+/** The gap between what a row says for the choices and the labels beside it, in px. */
+const WORDS_GAP = 8;
+
+function wordsWidth(words: readonly string[]): number {
+  return Math.ceil(summaryWidth(words.join(WORDS_BETWEEN))) + WORDS_GAP;
+}
+
+/** The room a row's words for the choices take in full, and the least that keeps the first of them, in px. */
+export function wordsRoom([first, ...rest]: readonly RowWords[]): { full: number; least: number } {
+  return first ? { full: wordsWidth([first, ...rest].map(({ text }) => text)), least: wordsWidth([first.brief]) } : { full: 0, least: 0 };
+}
+
+/**
+ * What a row says for the choices in `room` px: in full, else shorter, else
+ * without those that do not fit. None is ever cut; "" when none fits.
+ */
+export function fitWords(words: readonly RowWords[], room: number): string {
+  const full = words.map(({ text }) => text);
+  if (wordsWidth(full) <= room) return full.join(WORDS_BETWEEN);
+  const kept: string[] = [];
+  for (const { brief } of words) if (wordsWidth([...kept, brief]) <= room) kept.push(brief);
+  return kept.join(WORDS_BETWEEN);
+}
+
 /** What chips take of a line set side by side. */
-function chipsWidth(chips: readonly Chip[]): number {
+export function chipsWidth(chips: readonly Chip[]): number {
   return chips.reduce((sum, chip, index) => sum + chipWidth(chip) + (index > 0 ? CHIP_GAP : 0), 0);
 }
 
@@ -613,7 +639,8 @@ function state(facts: Fact[], key: string, label: string, tone: Tone, value: str
   else fact.lines.push({ value, tone, detail, quote, sources });
 }
 
-function indexFacts(model: Model, indexes: readonly IndexFacts[], facts: Fact[]): void {
+function indexFacts(model: Model, entry: Entry, facts: Fact[]): void {
+  const indexes = entry.app.index;
   const each = (add: (index: IndexFacts, source: string[]) => void): void => {
     for (const index of indexes) add(index, [originName(model, index.origin)]);
   };
@@ -623,7 +650,7 @@ function indexFacts(model: Model, indexes: readonly IndexFacts[], facts: Fact[])
   each((index, source) => {
     if (index.sizeBytes) state(facts, "size", "APK size", "neutral", fileSize(index.sizeBytes), source);
   });
-  each((index, source) => state(facts, "permissions", "Permissions", "neutral", String(index.permissionCount), source));
+  each((index, source) => state(facts, "permissions", "Permissions", "neutral", String(index.permissionCount), source, ownPermissions(entry, index.permissionCount)));
   each((index, source) => {
     if (index.author) state(facts, "author", "Author", "neutral", index.author, source);
   });
@@ -723,6 +750,46 @@ export function ownerOthers(model: Model, entry: Entry): OthersPart[] {
   return parts;
 }
 
+/** The package as the source of a statement, with the version that was read. */
+function packageSource(entry: Entry): string {
+  const version = entry.can?.read?.version;
+  return version ? `Its package (${version})` : "Its package";
+}
+
+/** The list an ability leads to. */
+function abilityLink(model: Model, id: AbilityId, label: string): FactLink {
+  return { key: id, label, count: model.entries.filter((entry) => answerOf(entry, id) === "yes").length, apps: true };
+}
+
+/** One thing the version read can do: the list it leads to, and the number or type behind it where the words do not hold it. */
+export interface AbilityFact {
+  link: FactLink;
+  detail: string | null;
+}
+
+/** What the sheet says the package read can do, in the order of the places. What it never asks for is in the details, beside its permissions. */
+export function abilitiesFor(model: Model, entry: Entry): AbilityFact[] {
+  const { can } = entry;
+  if (!can?.read) return [];
+  return ABILITIES.filter(({ id, place }) => place !== "permissions" && can.yes.includes(id)).map(({ id, place }) => ({
+    link: abilityLink(model, id, abilityLabel(id)),
+    detail: place === "share-sheet" || id === "tasker" || (can.read?.[id === "tile" ? "tiles" : "widgets"] ?? 0) > 1 && (id === "tile" || id === "widget") ? declaredWords(entry, id) : null,
+  }));
+}
+
+/** "Never asks for" and each permission by name, with the source quoted for them. */
+function neverAsked(model: Model, entry: Entry, facts: Fact[]): void {
+  const none = answerOf(entry, "no-permissions") === "yes";
+  const links = ABILITIES.filter(({ id, place }) => place === "permissions" && answerOf(entry, id) === "yes" && (!none || id === "no-permissions")).map(({ id }) => {
+    const name = choiceLabel(id).replace(/^No (.)/, (_, first: string) => first.toUpperCase());
+    const until = untilWords(entry, id);
+    return abilityLink(model, id, until ? `${name} (declared ${until})` : name);
+  });
+  if (links.length === 0) return;
+  const index = quotedIndex(entry);
+  facts.push({ key: "never", label: "Never asks for", lines: [{ value: "", tone: "neutral", detail: null, quote: null, sources: [index ? originName(model, index.origin) : packageSource(entry)], links }] });
+}
+
 /** The sheet's details. Every line that states something names who states it. Versions, dates and counts are in `statisticsFor`. */
 export function factsFor(model: Model, entry: Entry): Fact[] {
   const { app } = entry;
@@ -743,11 +810,12 @@ export function factsFor(model: Model, entry: Entry): Fact[] {
   if (declared.length) state(facts, "shizuku", "Shizuku", "place", "Requests the permission", names(model, declared));
   if (listed.length) state(facts, "shizuku", "Shizuku", "place", "Listed", names(model, listed));
   if (app.evidence.root.length) state(facts, "root", "Root", "caution", "Uses root access", names(model, app.evidence.root));
-  if (app.facets.noInternet === true && app.evidence.noInternet.length) {
+  if (model.abilities) neverAsked(model, entry, facts);
+  else if (app.facets.noInternet === true && app.evidence.noInternet.length) {
     state(facts, "no-internet", "Network", "good", "No internet permission", names(model, app.evidence.noInternet));
   }
 
-  indexFacts(model, app.index, facts);
+  indexFacts(model, entry, facts);
 
   if (app.github?.movedTo) state(facts, "moved", "Repository", "neutral", `Moved to ${app.github.movedTo}`, ["GitHub"]);
   if (app.github?.forkOf) state(facts, "fork", "Fork", "neutral", `Forked from ${app.github.forkOf}`, ["GitHub"]);
@@ -766,9 +834,14 @@ export function factsFor(model: Model, entry: Entry): Fact[] {
     const name = originName(model, channel.type);
     state(facts, `stale-${channel.type}`, "Listing", "caution", `No longer in ${name}`, [name]);
   }
+  /* The package's own count stands beside an index's only where it is another one. */
+  const counted = entry.can?.read?.permissions;
+  if (counted !== undefined && !app.index.some((index) => index.permissionCount === counted)) {
+    state(facts, "permissions", "Permissions", "neutral", String(counted), [packageSource(entry)], ownPermissions(entry, counted));
+  }
   /* No index carries the app, so nobody states these two. "Unknown" is said where a reader would otherwise take silence for "none". */
   if (!entry.resource && app.index.length === 0) {
-    state(facts, "permissions", "Permissions", "neutral", "Unknown", []);
+    if (counted === undefined) state(facts, "permissions", "Permissions", "neutral", "Unknown", []);
     state(facts, "anti-unknown", "Anti-features", "neutral", "Unknown", []);
   }
   return facts;

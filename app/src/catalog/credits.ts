@@ -24,7 +24,7 @@ export interface CreditFile {
 }
 
 export interface SourceCredit {
-  origin: Origin | "android" | "droid-atlas";
+  origin: Origin | "android" | "packages" | "droid-atlas";
   /** What kind of origin this is, which decides the section it is listed in. */
   group: "catalog" | "facts" | "own";
   title: string;
@@ -47,7 +47,7 @@ export interface SourceCredit {
   files: CreditFile[];
 }
 
-const ORDER: SourceCredit["origin"][] = ["android-foss", "awesome-shizuku", "fdroid", "izzy", "github", "android", "droid-atlas"];
+const ORDER: SourceCredit["origin"][] = ["android-foss", "awesome-shizuku", "fdroid", "izzy", "github", "android", "packages", "droid-atlas"];
 const COMMIT = /^[0-9a-f]{7,40}$/;
 
 /** A plain SPDX identifier: one license, whose text the build ships under `licenses/`. */

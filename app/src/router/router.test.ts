@@ -887,6 +887,39 @@ describe("a layer without a URL holds Back where the browser needs it to", () =>
     return session;
   }
 
+  test.each(["before", "after"])("the way up from an open layer leaves the layer and its entry together, when the layer lets go %s it", async (when) => {
+    const { browser, router } = onRegion(true);
+    const base = browser.history.index;
+    let closed = 0;
+    const release = router.holdBack(() => {
+      closed += 1;
+    });
+    if (when === "before") release();
+    router.up();
+    release();
+    await browser.history.settled();
+    await browser.history.settled();
+    expect(closed).toBe(when === "before" ? 0 : 1);
+    expect(browser.history.index).toBe(base - 1);
+    expect(here(router)).toBe("#/");
+  });
+
+  test("a layer opened as another closes gets an entry of its own", async () => {
+    const { browser, router } = onRegion(true);
+    const base = browser.history.index;
+    router.holdBack(() => undefined)();
+    let closed = 0;
+    router.holdBack(() => {
+      closed += 1;
+    });
+    await browser.history.settled();
+    expect(browser.history.index).toBe(base + 1);
+    await browser.history.back();
+    expect(closed).toBe(1);
+    expect(browser.history.index).toBe(base);
+    expect(here(router)).toBe("#/region/media");
+  });
+
   test("where Back reaches the dialog first, opening a layer adds nothing to history", () => {
     const { browser, router } = onRegion(false);
     const before = browser.history.length;

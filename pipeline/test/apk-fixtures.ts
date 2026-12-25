@@ -14,11 +14,14 @@ export const ANDROID_IDS: Readonly<Record<string, number>> = {
   permission: 0x01010006,
   enabled: 0x0101000e,
   exported: 0x01010010,
+  resource: 0x01010025,
+  value: 0x01010024,
   mimeType: 0x01010026,
   scheme: 0x01010027,
   host: 0x01010028,
   versionCode: 0x0101021b,
   versionName: 0x0101021c,
+  maxSdkVersion: 0x01010271,
 };
 
 export type FakeValue = string | boolean | number | { ref: number } | { dynamicRef: number } | { other: number };

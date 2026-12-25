@@ -9,7 +9,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
-import { loadBuild, type App, type Category } from "./catalog.ts";
+import { hasAbility, loadBuild, type App, type Category } from "./catalog.ts";
 import { escapeRegExp } from "./app.ts";
 
 export const build = loadBuild();
@@ -104,7 +104,7 @@ export const LENS_LABELS: Record<string, string> = {
 const LENS_TESTS: Record<string, (app: App) => boolean> = {
   shizuku: (a) => a.atlas.facets.shizuku,
   root: (a) => a.atlas.facets.root,
-  "no-internet": (a) => a.atlas.facets.noInternet === true,
+  "no-internet": (a) => hasAbility(a, "no-internet"),
   fdroid: (a) => a.atlas.facets.onFdroid,
   izzy: (a) => a.atlas.facets.onIzzy,
   apk: (a) => a.atlas.facets.apkOnGithub === true,

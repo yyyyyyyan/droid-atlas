@@ -73,6 +73,16 @@ jobs:
           key: upstream-${{ github.run_id }}
           restore-keys: upstream-
 
+      # Read only: the package readings job saves them. A build without them has
+      # no packages part and is otherwise the same.
+      - name: Restore the package readings
+        continue-on-error: true
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .package-readings
+          key: package-readings-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: package-readings-
+
       - id: mirror
         name: Previous good build from the live site
         run: |
@@ -89,6 +99,7 @@ jobs:
           if [ "$REFRESH_BOOTSTRAP" = "true" ]; then args=(--bootstrap); fi
           if [ -n "$PROJECT_URL" ]; then args+=(--project-url "$PROJECT_URL"); fi
           args+=(--project-contact hello@droidatlas.app)
+          if [ -f .package-readings/readings.json ]; then args+=(--readings .package-readings/readings.json); fi
           node pipeline/build.ts "${args[@]}"
 
       - name: Build report

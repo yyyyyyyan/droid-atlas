@@ -17,6 +17,7 @@ import { AppList, nounsFor, useListQuery } from "../ui/AppList.tsx";
 import { ChipLine } from "../ui/ChipLine.tsx";
 import { ResourceList } from "../ui/ResourceList.tsx";
 import { LensGlyph, PlaceHead } from "../ui/LevelHead.tsx";
+import { LevelSwitch } from "../ui/LevelSwitch.tsx";
 import { RouteLink } from "../ui/Link.tsx";
 import { placeStyle } from "../ui/place.ts";
 
@@ -185,12 +186,12 @@ function RegionNarrowing({ test, implied, total }: AcrossProps & { total: number
 }
 
 /** A list that crosses regions: a header, the regions to narrow it to, and the entries. */
-function AcrossLevel({ title, label, test, implied }: AcrossProps & { title: ComponentChildren; label: string }) {
+function AcrossLevel({ title, label, test, implied, children }: AcrossProps & { title: ComponentChildren; label: string; children?: ComponentChildren }) {
   const { model } = useServices();
   const entries = useMemo(() => model.entries.filter(test), [model, test]);
   return (
     <div class="view view-list place">
-      <PlaceHead title={title} />
+      <PlaceHead title={title}>{children}</PlaceHead>
       <RegionNarrowing test={test} implied={implied} total={entries.length} />
       <AppList label={label} scope={entries} within={model.entries} implied={implied} hiddenGroups={["region"]} mixed {...nounsFor(entries)} />
     </div>
@@ -205,5 +206,6 @@ const isApp = (entry: Entry): boolean => !entry.resource;
 
 /** Every app, by name. The guides and sites are links, not apps, and have a region of their own. */
 export function AllLevel() {
-  return <AcrossLevel title="All apps" label="All apps" test={isApp} implied={[]} />;
+  const { model } = useServices();
+  return <AcrossLevel title="All apps" label="All apps" test={isApp} implied={[]}>{model.abilities && <LevelSwitch to="phone" />}</AcrossLevel>;
 }

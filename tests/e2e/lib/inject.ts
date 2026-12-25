@@ -15,7 +15,7 @@ import type { Page } from "@playwright/test";
 import type { Build, ManifestFile } from "./catalog.ts";
 
 export interface PartChange {
-  role: "atlas" | "index" | "github" | "source" | "icons" | "details";
+  role: "atlas" | "index" | "github" | "source" | "icons" | "details" | "packages";
   /** Which part of that role, for roles with several ("fdroid", "izzy", a catalog's id). */
   origin?: string;
   /** For details shards, of which each origin has many: the app whose entry the changed shard holds. */

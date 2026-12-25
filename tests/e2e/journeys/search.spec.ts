@@ -8,11 +8,14 @@
 
 import { expect, test } from "../lib/fixtures.ts";
 import { biggestLens, commonNameWord, featuredApp, regionsBySize, requireShape } from "../lib/pick.ts";
-import { FILTER_TESTS, countMatches, filteredCount, fold, loadBuild, matchingApps, wholeCount } from "../lib/catalog.ts";
+import { FILTER_TESTS, countMatches, filteredCount, fold, loadBuild, matchingApps, packagesOf, wholeCount } from "../lib/catalog.ts";
 import { appRows, countStatus, escapeRegExp, filtersSheet, hashOf, launch, navLink, openFilters, renderedRowIds, resultList, sheet, snapshot, sortButton } from "../lib/app.ts";
 import { tap } from "../lib/phone.ts";
 
 const build = loadBuild();
+
+/** The internet filter in the panel: among the abilities in a build that has them. */
+const INTERNET_OPTION = packagesOf(build) ? /^No internet \d+$/ : /^No internet permission \d+$/;
 
 /** A token the app offers: it drops tokens for facts no entry carries and places the catalog does not have. */
 function isOffered(token: string): boolean {
@@ -56,7 +59,7 @@ test.describe("counts match an independent count from the catalog parts", () => 
     const label = `${text ? `“${text}”` : "no text"} + [${filters.join(", ")}]`;
     test(label, async ({ page }) => {
       requireShape(filters.every(isOffered), `entry for every token of ${filters.join(", ")}`);
-      const expected = filteredCount(build, matchingApps(build, text, filters));
+      const expected = filteredCount(build, matchingApps(build, text, filters), filters);
       await launch(page, searchHash(text, filters));
       await expect(countStatus(page)).toHaveText(new RegExp(`^${escapeRegExp(expected)}$`));
     });
@@ -239,21 +242,21 @@ test("filters chosen in the panel combine, and the panel's option counts are wha
   const panel = await openFilters(page);
   await panel.getByRole("button", { name: /^Works with Shizuku \d+$/ }).click();
   await expect(page).toHaveURL(/f=shizuku/);
-  const offered = await panel.getByRole("button", { name: /^No internet permission \d+$/ }).textContent();
+  const offered = await panel.getByRole("button", { name: INTERNET_OPTION }).textContent();
   const offeredCount = Number(/(\d+)$/.exec(offered ?? "")?.[1]);
   expect(offeredCount).toBe(countMatches(build, "", ["shizuku", "no-internet"]));
-  await panel.getByRole("button", { name: /^No internet permission \d+$/ }).click();
-  await expect(panel.getByRole("button", { name: /^No internet permission \d+$/ })).toHaveAttribute("aria-pressed", "true");
+  await panel.getByRole("button", { name: INTERNET_OPTION }).click();
+  await expect(panel.getByRole("button", { name: INTERNET_OPTION })).toHaveAttribute("aria-pressed", "true");
   for (const region of regionsBySize().slice(0, 3)) {
     const option = panel.getByRole("button", { name: new RegExp(`^${escapeRegExp(region.name)} \\d+$`) });
     if (!(await option.count())) continue;
     const regionOffered = Number(/(\d+)$/.exec((await option.first().textContent()) ?? "")?.[1]);
     expect(regionOffered, region.name).toBe(countMatches(build, "", ["shizuku", "no-internet", `r:${region.id}`]));
   }
-  await panel.getByRole("button", { name: /^(Show \d+ entr|No entries match)/ }).click();
+  await panel.getByRole("button", { name: /^(Show \d+ entr|No entries match|Show them|Close$)/ }).click();
   await expect(panel).toBeHidden();
   const expected = countMatches(build, "", ["shizuku", "no-internet"]);
-  await expect(countStatus(page)).toHaveText(new RegExp(`^${expected} of `));
+  await expect(countStatus(page)).toHaveText(new RegExp(`^${expected} ${packagesOf(build) ? "app" : "of "}`));
 });
 
 test("typing and a filter, then the field's clear and the filter's chip, reset to the whole catalog without adding history; nothing else offers to clear", async ({ page }) => {
@@ -264,7 +267,7 @@ test("typing and a filter, then the field's clear and the filter's chip, reset t
   await page.getByRole("searchbox", { name: "Search the catalog" }).pressSequentially(word, { delay: 25 });
   await page.getByRole("button", { name: /^Filters/ }).click();
   const panel = page.getByRole("dialog", { name: "Filters" });
-  await panel.getByRole("button", { pressed: false, disabled: false }).filter({ hasText: /\d$/ }).first().click();
+  await panel.getByRole("region", { name: /^(Access|Source and price|Where to get it)$/ }).getByRole("button", { pressed: false, disabled: false }).filter({ hasText: /\d$/ }).first().click();
   await expect(page).toHaveURL(/&f=/);
   const token = new URLSearchParams(hashOf(page).split("?")[1]).get("f") ?? "";
   await page.keyboard.press("Escape");
@@ -284,7 +287,7 @@ test("typing and a filter, then the field's clear and the filter's chip, reset t
 test("a token the catalog no longer has is dropped from the URL rather than matching nothing", async ({ page }) => {
   const lens = biggestLens();
   await launch(page, `#/search?f=${lens.key},no-such-token`);
-  await expect(countStatus(page)).toHaveText(new RegExp(`^${countMatches(build, "", [lens.key])} of `));
+  await expect(countStatus(page)).toHaveText(filteredCount(build, matchingApps(build, "", [lens.key]), [lens.key]));
 });
 
 test("a pinned query is kept on the device, survives reload and reapplies the query", async ({ page }) => {
