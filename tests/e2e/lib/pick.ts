@@ -34,6 +34,17 @@ export function requireShape(present: boolean, shape: string): void {
   else expect(present, `the catalog under test has no ${shape}`).toBe(true);
 }
 
+/**
+ * A shape the day's catalog may lack without being wrong: the package readings
+ * are optional and grow over days, so what follows from them must not stop a
+ * refresh. The synthetic catalog is made to have every one, so there it is a
+ * failure.
+ */
+export function needs(present: boolean, shape: string): void {
+  if (SYNTHETIC) expect(present, `the synthetic catalog has no ${shape}`).toBe(true);
+  else test.skip(!present, `the catalog has no ${shape}`);
+}
+
 /** Rows are 88 px in comfortable density; a list of this many rows scrolls well past two screens. */
 export const TALL_LIST = 24;
 
