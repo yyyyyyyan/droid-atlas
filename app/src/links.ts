@@ -264,12 +264,14 @@ function releasedPackage(app: App): string | null {
 
 /**
  * The source Obtainium should track: GitHub releases when the latest release
- * is known to carry an APK, otherwise a live F-Droid listing, otherwise a live
- * IzzyOnDroid listing. Returns null when none of those is verified.
+ * is known to carry an APK and the catalog knows that APK's package id,
+ * otherwise a live F-Droid listing, otherwise a live IzzyOnDroid listing,
+ * which each name the id they deliver. With the id in doubt and no listing,
+ * the releases are still the source, with no id. Returns null when none of
+ * those is verified.
  *
  * @param shared the repository ships other apps too. Obtainium takes the
- * latest release whichever app it is of, and holds one app per address, so a
- * listing, which is of one app, comes first.
+ * latest release whichever app it is of, so the id is in doubt.
  */
 export function importSource(app: App, shared: boolean): ImportSource | null {
   const listing = (): ImportSource | null => {
@@ -282,8 +284,8 @@ export function importSource(app: App, shared: boolean): ImportSource | null {
   };
   const slug = repoSlug(app);
   if (app.repo?.host !== "github" || !slug || !app.github?.release?.hasApk) return listing();
-  const releases = { url: LINK_FORMS.github.href(slug), via: "GitHub releases", author: slug.replace(/\/.*/, ""), pkg: shared ? null : releasedPackage(app) };
-  return (shared && listing()) || releases;
+  const pkg = shared ? null : releasedPackage(app);
+  return (pkg === null ? listing() : null) ?? { url: LINK_FORMS.github.href(slug), via: "GitHub releases", author: slug.replace(/\/.*/, ""), pkg };
 }
 
 /**

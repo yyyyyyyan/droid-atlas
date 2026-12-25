@@ -167,11 +167,14 @@ describe("link forms", () => {
   test("where several apps share a repository, Obtainium tracks the listing, which is of one app; with no listing it still gets the repository", () => {
     const release = { stars: 1, pushedAt: "2026-10-01T00:00:00Z", archived: false, movedTo: null, forkOf: null, release: { tag: "1", publishedAt: "2026-10-01T00:00:00Z", hasApk: true } };
     const of = (subject: App, platform: Platform, shared: boolean) => actionsFor(subject, platform, false, shared).find((action) => action.kind === "import")?.href;
-    const listed = { ...gallery, github: release };
+    const listed = { ...gallery, packages: ["org.fossify.gallery"], github: release };
     expect(of(listed, "android", false)).toBe(obtainium("https://github.com/FossifyOrg/Gallery"));
     expect(of(listed, "android", true)).toBe(obtainium("https://f-droid.org/packages/org.fossify.gallery"));
     expect(of(listed, "desktop", true)).toBeUndefined();
     expect(of({ ...listed, channels: [] }, "android", true)).toBe(obtainium("https://github.com/FossifyOrg/Gallery"));
+    const fork = { ...listed, github: { ...release, forkOf: "upstream/Gallery" } };
+    expect(of(fork, "android", false), "an id in doubt for another reason").toBe(obtainium("https://f-droid.org/packages/org.fossify.gallery"));
+    expect(of({ ...fork, channels: [] }, "android", false)).toBe(obtainium("https://github.com/FossifyOrg/Gallery"));
   });
 
   test("offers no Obtainium action when no source is verified", () => {
@@ -401,6 +404,7 @@ describe("hostile input", () => {
 
   test("every link built from a package id or a slug leads to one of the fixed hosts", () => {
     const subject = app({
+      packages: ["org.example.app"],
       channels: [
         { type: "fdroid", pkg: "org.example.app", variant: "x#Intent;end", listed: true },
         { type: "izzy", pkg: "org.example.app", variant: null, listed: true },

@@ -70,6 +70,8 @@ entries.
    when only one of the repository's apps is in the catalog. The key is absent
    everywhere else and in builds from before it, so its absence proves nothing.
    It counts package ids, so one app that has two unrelated ids is marked too.
+   A package an index names at the repository's previous address counts, where
+   the GitHub lookup of the build asked for that address.
 3. **Suffix variants** (`.fdroid`, `.foss`, `.libre`, `.beta`…) merge with the
    bare id only when the canonical repository is also the same and single-app.
    The variant becomes a `Channel` with `variant` set. A suffix alone proves
@@ -688,11 +690,15 @@ by a direct tap. Actions are not rendered when the app is framed
 
 One rule, `importSource`, picks what Obtainium tracks, for the link and for
 the exported file: GitHub releases when the latest carries an APK, else a live
-F-Droid listing, else a live IzzyOnDroid one. Where a repository's releases do
-not say which app is meant, a listing comes first: Obtainium takes the latest
-release whichever app it is of. That is a repository several apps of the
-catalog share, or one marked `multiPackage` (§ Identity, rule 2). With no
-listing the link still gives the repository, and the export leaves the app out.
+F-Droid listing, else a live IzzyOnDroid one. Where the package id of the
+released APK is in doubt, a listing comes first, because it names the id it
+delivers and Obtainium refuses an APK with another id than the one it holds.
+The id is in doubt when several apps of the catalog share the repository or it
+is marked `multiPackage` (§ Identity, rule 2; Obtainium takes the latest
+release whichever app it is of), when the repository is a fork, when the id
+names one build (`.fdroid`, `.beta`), and when none or several are verified.
+With no listing the link still gives the repository, and the export leaves the
+app out.
 
 ### Offline and updates
 

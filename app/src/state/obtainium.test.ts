@@ -139,6 +139,26 @@ describe("what stays behind, and why", () => {
     expect(left).toEqual([["id", "a/none"], ["id", "a/store-build"], ["id", "a/two-apps"], ["id", "a/fork"], ["id", "a/bad-id"], ["id", "suite a"], ["id", "suite b"]]);
   });
 
+  test("where the released APK's id is in doubt, a confirmed listing of the app itself is the source, for the file and the app's own link alike", () => {
+    const fork = onGithub("a/fork", ["org.example.fork"], { channels: [channel("fdroid", "org.example.fork")] });
+    const { apps, left, model } = exported([
+      { ...fork, github: fork.github && { ...fork.github, forkOf: "upstream/app" } },
+      onGithub("a/build", ["org.example.app.fdroid"], { channels: [channel("fdroid", "org.example.app.fdroid")] }),
+      onGithub("a/two", ["org.example.first", "org.example.second"], { channels: [channel("play", "org.example.first", { listed: null }), channel("izzy", "org.example.second")] }),
+      onGithub("a/gone", ["org.example.gone.foss"], { channels: [channel("fdroid", "org.example.gone.foss", { listed: false })] }),
+      onGithub("a/variant", ["org.example.x.beta"], { channels: [channel("izzy", "org.example.x.beta", { variant: "Beta" })] }),
+      onGithub("a/unasked", ["org.example.y.foss"], { channels: [channel("play", "org.example.y.foss", { listed: null })] }),
+    ]);
+    expect(apps.map(({ id, url }) => [id, url])).toEqual([
+      ["org.example.fork", "https://f-droid.org/packages/org.example.fork"],
+      ["org.example.app.fdroid", "https://f-droid.org/packages/org.example.app.fdroid"],
+      ["org.example.second", "https://apt.izzysoft.de/fdroid/index/apk/org.example.second"],
+    ]);
+    expect(left).toEqual([["id", "a/gone"], ["id", "a/variant"], ["id", "a/unasked"]]);
+    const links = model.catalog.apps.map((one) => actionsFor(one, "android", false, model.byId.get(one.id)?.sharesRepo).find((action) => action.id === "obtainium")?.copyText);
+    expect(links).toEqual([...apps.map((one) => one.url), "https://github.com/a/gone", "https://github.com/a/variant", "https://github.com/a/unasked"]);
+  });
+
   test("an id that begins with another's is no variant of it: org.ex.mail.calendar is an app of its own", () => {
     const { count, left } = exported([onGithub("ex/mail", ["org.ex.mail", "org.ex.mail.calendar"], { channels: [channel("play", "org.ex.mail", { listed: null }), channel("play", "org.ex.mail.calendar", { listed: null })] })]);
     expect([count, left]).toEqual([0, [["id", "ex/mail"]]]);
