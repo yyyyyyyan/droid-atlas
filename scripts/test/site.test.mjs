@@ -3,7 +3,7 @@ import { randomBytes } from "node:crypto";
 import { existsSync, readFileSync, rmSync, symlinkSync, truncateSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { APP_JAVASCRIPT_BUDGET_KB, appJavaScriptKb, assembleSite, checkSite, HOST_FILE_BYTES, NO_ADDRESS } from "../assemble-site.mjs";
+import { APP_JAVASCRIPT_BUDGET_KB, appJavaScriptKb, assembleSite, checkSite, FIRST_VIEW_JAVASCRIPT_BUDGET_KB, firstViewJavaScriptKb, HOST_FILE_BYTES, NO_ADDRESS } from "../assemble-site.mjs";
 import { writeEntryPages } from "../../app/build/entry-pages.ts";
 import { writeUpstreamCache } from "../fixture/upstream-cache.mjs";
 import { buildNotice, bundledPackages, licenseAllowed, packagesFrom } from "../third-party-licenses.mjs";
@@ -186,9 +186,23 @@ test("a site whose JavaScript is over its budget is refused, with the size and t
   assert.equal(checkSite(out).length, 1, "every script under assets/ counts");
 });
 
-test("ARCHITECTURE.md states the JavaScript budget the site check enforces", () => {
-  const stated = /^\| App JavaScript \| (\d+) kB/m.exec(readFileSync(join(ROOT, "docs", "ARCHITECTURE.md"), "utf8"));
-  assert.equal(Number(stated?.[1]), APP_JAVASCRIPT_BUDGET_KB);
+test("the script the page names and what it imports outright have a budget of their own, and a part that comes later does not count", async (t) => {
+  const { dist, notice } = await builtApp(t);
+  const out = join(tempDir(t), "site");
+  await assembleSite({ appDist: dist, thirdParty: notice, out });
+  const index = readFileSync(join(out, "index.html"), "utf8") + '<script type="module" crossorigin src="./assets/index-a.js"></script>';
+  const shared = randomBytes(FIRST_VIEW_JAVASCRIPT_BUDGET_KB * 1000);
+  writeTree(out, { "index.html": index, "assets/index-a.js": "const part = () => import(`./later-b.js`);", "assets/later-b.js": shared, "assets/app.js": "" });
+  assert.ok(firstViewJavaScriptKb(out) < 1);
+  assert.deepEqual(checkSite(out).filter((problem) => problem.startsWith("assets/")), []);
+  writeTree(out, { "assets/index-a.js": 'import{x}from"./later-b.js";' });
+  assert.match(checkSite(out).join("\n"), new RegExp(`^assets/: the JavaScript of a first view is ${FIRST_VIEW_JAVASCRIPT_BUDGET_KB}\\.\\d\\d kB gzip, over its budget of ${FIRST_VIEW_JAVASCRIPT_BUDGET_KB} kB$`, "m"));
+});
+
+test("ARCHITECTURE.md states the JavaScript budgets the site check enforces", () => {
+  const document = readFileSync(join(ROOT, "docs", "ARCHITECTURE.md"), "utf8");
+  assert.equal(Number(/^\| App JavaScript \| (\d+) kB/m.exec(document)?.[1]), APP_JAVASCRIPT_BUDGET_KB);
+  assert.equal(Number(/^\| Of it, a first view \| (\d+) kB/m.exec(document)?.[1]), FIRST_VIEW_JAVASCRIPT_BUDGET_KB);
 });
 
 test("the build kept beside the current one is checked too", async (t) => {
