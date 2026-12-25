@@ -535,7 +535,9 @@ for (const [project, width, height] of WINDOWS) {
     test.skip(ASKED.length === 0, "the catalog does not say what its apps do");
     await page.setViewportSize({ width, height });
     await page.emulateMedia({ reducedMotion: "reduce" });
-    for (const view of [{ name: "all apps", hash: "#/all" }, ...ASKED]) {
+    /* The two choices that share a row in the open permission place, each with its check mark. */
+    const both = width < 400 ? [{ name: "the drawn phone with two permissions chosen", hash: "#/phone?f=no-internet,no-permissions" }] : [];
+    for (const view of [{ name: "all apps", hash: "#/all" }, ...ASKED, ...both]) {
       await launch(page, view.hash);
       await expect(resultList(page).getByRole("listitem").first()).toBeAttached();
       expect(await crampedRows(page), view.name).toEqual([]);
