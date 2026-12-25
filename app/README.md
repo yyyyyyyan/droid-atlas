@@ -161,7 +161,8 @@ UI helpers worth knowing before changing a screen:
 - `ui/Lead.tsx` — what an app list opens with in a build that says what the
   packages declare: the question that leads to the choices, or the sentence
   they make. It scrolls away; the sticky bar does not. While it is a sentence
-  it holds the count and the choices, so the bar has neither.
+  it holds the count and the choices, so the bar has neither, and the bar has
+  the pin toggle (`ui/PinToggle.tsx`), beside Sort where no other filter is on.
 - `ui/Phone.tsx`, `styles/phone.css` — the drawn phone of `#/phone`. `CLOSED`
   holds the picture of each place and `OPEN` what it becomes when pressed;
   `catalog/phone.ts` says which apps and counts go in. Closed places are laid
