@@ -297,9 +297,11 @@ test("an address nothing stands at answers 404 with the way back to the map", as
     expect(response?.status(), address).toBe(404);
     await expect(page.getByRole("heading", { level: 1, name: "Not found" })).toBeVisible();
   }
+  await launch(page, `#/cat/${APP.atlas.category}`);
+  await page.goto("/app/org.example.none");
   await page.getByRole("link", { name: "Back to the map" }).click();
   await ready(page);
-  expect(path(page)).toBe("/");
+  await expect.poll(() => shown(page), "the map, not the last place").toBe("/#/");
 });
 
 test("the page's text stays until the app draws, is never followed by an empty screen, and focus stays where a launch leaves it", async ({ page }) => {

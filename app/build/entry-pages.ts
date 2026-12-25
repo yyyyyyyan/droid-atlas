@@ -354,8 +354,8 @@ export function notFoundPage(template: string, site: string | null): string {
   const root = site ? new URL(site).pathname : "/";
   let html = put(template, TITLE, `<title>${escape(titled("Not found"))}</title>`);
   html = put(put(html, HEAD, '<meta name="robots" content="noindex">'), NO_SCRIPT, "");
-  html = html.replace(/\s*<script type="module"[^>]*><\/script>/, "").replace(/\s*<noscript>[\s\S]*?<\/noscript>/, "");
-  html = html.replace('<div id="app"></div>', '<main class="status"><div class="status-inner"><h1 class="status-title">Not found</h1><div class="status-actions"><a class="btn" href="./">Back to the map</a></div></div></main>');
+  html = html.replace(/\s*<script type="module"[^>]*><\/script>/g, "").replace(/\s*<noscript>[\s\S]*?<\/noscript>/, "");
+  html = html.replace('<div id="app"></div>', '<main class="status"><div class="status-inner"><h1 class="status-title">Not found</h1><div class="status-actions"><a class="btn" href="./#/">Back to the map</a></div></div></main>');
   return html.replaceAll('="./', () => `="${root}`);
 }
 

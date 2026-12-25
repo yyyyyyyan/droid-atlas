@@ -228,9 +228,9 @@ describe("addresses", () => {
 
   test("the page for an unknown address links from the site's root at any depth, and does not start the app", () => {
     const html = notFoundPage(TEMPLATE, "https://atlas.example/some/path/");
-    expect(html).toContain('<a class="btn" href="/some/path/">');
+    expect(html).toContain('<a class="btn" href="/some/path/#/">');
     expect(html).not.toMatch(/="\.\.?\/|type="module"/);
-    expect(notFoundPage(TEMPLATE, null)).toContain('<a class="btn" href="/">');
+    expect(notFoundPage(TEMPLATE, null)).toContain('<a class="btn" href="/#/">');
   });
 });
 
