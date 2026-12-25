@@ -20,15 +20,19 @@
 <p align="center">
   <a href="https://droidatlas.app/"><picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/explore-dark.webp">
-    <img src="docs/images/explore-light.webp" width="31%" alt="The Explore screen: the question What should the app do? above a map of regions such as Productivity, Media and Games, each tile sized by its number of apps.">
+    <img src="docs/images/explore-light.webp" width="23.5%" alt="The Explore screen: the question What should the app do? above a map of regions such as Productivity, Media and Games, each tile sized by its number of apps.">
+  </picture></a>
+  <a href="https://droidatlas.app/"><picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/phone-dark.webp">
+    <img src="docs/images/phone-light.webp" width="23.5%" alt="The question What should the app do? on a drawn phone with a television and a car's screen beside it: each place shows how many apps it holds, and No internet is chosen.">
   </picture></a>
   <a href="https://droidatlas.app/"><picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/category-dark.webp">
-    <img src="docs/images/category-light.webp" width="31%" alt="The Music Players category: a list of apps, each with its icon, a one-line summary and labels such as No internet.">
+    <img src="docs/images/category-light.webp" width="23.5%" alt="The Music Players category: a list of apps, each with its icon, a one-line summary and labels such as No internet.">
   </picture></a>
   <a href="https://droidatlas.app/"><picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/app-dark.webp">
-    <img src="docs/images/app-light.webp" width="31%" alt="An app's details: its description credited to F-Droid, a Save button and a View on F-Droid button.">
+    <img src="docs/images/app-light.webp" width="23.5%" alt="An app's details: its description credited to F-Droid, a Save button and a View on F-Droid button.">
   </picture></a>
 </p>
 

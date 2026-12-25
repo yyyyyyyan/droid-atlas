@@ -997,6 +997,7 @@ own answer.
 |---|---|---|
 | `explore-*.webp` | Our interface, our regions and their counts. No source's text, no app's icon | GPL-3.0-or-later |
 | `category-*.webp`, `app-*.webp` | Our interface; five Android FOSS entries (names, membership of the list); for each, the summary and icon the F-Droid index carries, and for one the description | GPL-3.0-or-later AND GPL-3.0-only AND AGPL-3.0-only |
+| `phone-*.webp` | Our interface; the icons of twelve Android FOSS entries as an index carries them, without a text of theirs. The list is narrowed to Android FOSS and the GPL, and the counts are of that list | GPL-3.0-or-later AND GPL-3.0-only |
 
 **Why those apps (JUDGMENT).** The screens were chosen so that every
 license on them is one the repository already ships and one that combines with
@@ -1014,8 +1015,8 @@ the others:
   conservative reading is taken: AGPL-3.0-only is part of the expression, and
   its text is exported with the repository. GPLv3 §13 allows a GPL-3.0 work
   and an AGPL-3.0 work to be combined and conveyed together.
-- Every icon appears on its own app's entry, as the icon policy requires
-  (§1.3).
+- Every icon stands for its own app, on its entry or in a place on the drawn
+  phone, as the icon policy requires (§1.3).
 
 **What is done for it.** `REUSE.toml` names the license expression and each
 copyright holder, with the app each one wrote. `NOTICE.md` lists the apps,
