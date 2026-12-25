@@ -599,6 +599,11 @@ test("a build without the part has no door, and the address says so and leads on
   await expect(main(page).getByRole("link", { name: "Show on a phone" })).toHaveCount(0);
   await launch(page, "#/phone");
   await expect(main(page).getByText("This catalog doesn’t say what its apps do")).toBeVisible();
+  await launch(page, "#/phone?f=open-source");
+  for (const way of ["Show as a list", "See all apps"]) {
+    await expect(main(page).getByRole("link", { name: way, exact: true }), "the choices that still work are kept").toHaveAttribute("href", "#/all?f=open-source");
+  }
+  await launch(page, "#/phone");
   await main(page).getByRole("link", { name: "See all apps", exact: true }).click();
   expect(hashOf(page)).toBe("#/all");
 });
