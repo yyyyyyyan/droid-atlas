@@ -159,6 +159,7 @@ src/
     visit.ts          the date of the catalog Saved was last opened with, which its release marks are measured from
     pins.ts  settings.ts
     transfer.ts       export and import: file format, reading, merging, summary
+    obtainium.ts      the saved apps as a file Obtainium imports, and why an app is not in it
     persistence.ts    navigator.storage status;   install.ts  beforeinstallprompt
   lib/                format.ts, treemap.ts (the region map's rows: cut one at a time on a phone, all at once on the wide map,
                       where a tile also lists categories and so must not be a sliver)
@@ -394,9 +395,39 @@ the three portable settings. Import **merges** (`state/transfer.ts`):
 - pins: added when the device has neither that id nor that question;
 - settings: taken from the file only where the device still has the default.
 
-A file that is not JSON, not an export, from a newer version, or over 4 MB is
-refused and nothing changes; a section in a shape this version does not read
-is skipped and named. `MIGRATIONS` is where an upgrade from an older file
+Saved → Export to Obtainium. A second file, for Obtainium's own import
+(`state/obtainium.ts`), written on the device and downloaded:
+
+- An entry holds the package id, the address to track, an author, the name, and
+  `additionalSettings` and `overrideSource`, both empty. Obtainium fills in its
+  own defaults for the rest. Notes, dates, removed apps, pins and settings are
+  not in the file.
+- The address is `importSource` in `links.ts`, the same as in "Add to
+  Obtainium", with one exception: releases on GitHub go only with the package id
+  a reading of the current release states. Without one a confirmed store listing
+  goes (docs/ARCHITECTURE.md § External links).
+- The file holds what Saved holds at that moment, whatever the page's search
+  and filters show. An app saved under a retired id is in it as the app the
+  redirect leads to, unless that is a neighbor (docs/ARCHITECTURE.md § State and restoration).
+- The panel names each app left out, with the reason:
+  - no source the catalog confirms: no GitHub release with an APK, and no live
+    listing of the app itself;
+  - a current release nobody has read, or a repository that ships several apps,
+    and no confirmed listing to take instead;
+  - an id another saved app has;
+  - a guide or link, which is no app. Its details have no "Add to Obtainium"
+    either.
+- Those gone from the catalogs are counted, and named in the page's own
+  section. Obtainium refuses to install an APK whose id is not the one it
+  holds, so a doubtful id is not written.
+- An import replaces the whole entry Obtainium holds under the same id, its
+  source and settings included, and the panel says so.
+- After the download the panel says what to press in Obtainium. The line goes
+  once the panel would write another file than the one downloaded.
+
+What Droid Atlas's own import in Settings accepts: a file that is not JSON, not
+a Droid Atlas export, from a newer version, or over 4 MB is refused and nothing
+changes; a section in a shape this version does not read is skipped and named. `MIGRATIONS` is where an upgrade from an older Droid Atlas file
 version goes; it is empty because version 1 is the first.
 
 The storage prefix, the export format name, the manifest `id` and the cache
@@ -703,8 +734,8 @@ content, foot; Shift+Tab or Escape leaves it. Stepping leaves focus where it
 is and scrolls the list to the row shown. While focus is in the list, ← → do
 nothing and ↑ ↓ move between rows; choosing another row with the panel open
 moves focus into the panel again. Closing details returns focus to the row
-of the entry last shown, or
-to the page when that row is no longer rendered. Dialogs return focus to the
+of the entry last shown, to the line of the export's list it was opened from, or
+to the page when neither is rendered. Dialogs return focus to the
 control that opened them. Taking a phrase out of the sentence over a list
 moves focus to the phrase that takes its place, else to the control that adds
 one, else to the question; in the filter panel, to its title when no phrase is
@@ -749,6 +780,7 @@ phrase of the sentence over a list reads its words followed by ", remove".
 | `state/state.test.ts` | stores, corrupt and newer-version storage, saved-app resolution across id changes, when each entry was saved |
 | `state/visit.test.ts` | the date of the catalog Saved was last opened with: the first visit, the same session, the next session, another window, a date that never moves back, blocked and damaged storage; which releases are marked: after a save, on the day of the visit, an index that states only the day |
 | `state/transfer.test.ts` | notes, merging saved apps, pins and settings, the export file, reading damaged and foreign files, a migration chain, importing, two windows |
+| `state/obtainium.test.ts` | the file for Obtainium, read by a checker written from Obtainium's own rules: ids, addresses, authors, names of every kind; the same source as the app's own link, except releases nobody has read; nothing private in it; why an app stays behind |
 | `offline/offline.test.ts` | every decision function; download, verify, store, make current; each way a download can be wrong; newer schema; the install requirement; pointers; a launch reading its stored build without the worker |
 | `ui/layout.test.ts` | the list window at rest and in motion, the room it keeps ahead of a scroll, scroll speed, the quick window, region map layout, the wide map's rows (this catalog's counts, the one before, one region far smaller, two equal small ones, thirteen equal: no sliver, names on whole words, categories listed, areas at their share), result stepping, row memo |
 | `ui/sheet-drag.test.ts` | where a dragged sheet comes to rest (spring back, next height, close), release speed, the keyboard test, map tile labels, names and labels |

@@ -1,6 +1,8 @@
 import { describe, expect, test } from "vitest";
 import { app, catalog } from "../catalog/fixtures.ts";
 import { buildModel, type Entry } from "../catalog/model.ts";
+import type { App } from "../catalog/schema.ts";
+import { obtainiumExport } from "./obtainium.ts";
 import { addPin, createPinsStore, removePin, STARTER_PINS } from "./pins.ts";
 import { createSaved, createSavedStore, resolveSaved } from "./saved.ts";
 import { createSettingsStore, DEFAULT_SETTINGS } from "./settings.ts";
@@ -243,6 +245,46 @@ describe("saved apps", () => {
       ],
     }), 0);
     expect(resolveSaved(model, { id: "gone", packages: [], repo: shared, savedAt: 1 })).toBeNull();
+  });
+
+  test("a repository alone does not turn an app that left the catalogs into its neighbor", () => {
+    const repo = { host: "github" as const, url: "https://github.com/suite/apps", slug: "suite/apps" };
+    const neighbor = (more: Partial<App>, stated?: string) => buildModel(catalog({ apps: [app({ id: "calendar", name: "Calendar", repo, ...more })] }), 0,
+      stated === undefined ? null : { calendar: { yes: [], unknown: [], read: { version: null, from: "github", on: "2026-12-01", package: stated } } });
+    const mail = { id: "mail", packages: ["org.suite.mail"], repo: repo.url, savedAt: 1 };
+    const calendar = { packages: ["org.suite.calendar"] };
+    expect(resolveSaved(neighbor({ repo: { ...repo, multiPackage: true } }), { ...mail, packages: [] }), "marked as holding several").toBeNull();
+    expect(resolveSaved(neighbor(calendar), mail), "another package id").toBeNull();
+    expect(resolveSaved(neighbor({}, "org.suite.calendar"), mail), "another id in its release").toBeNull();
+    expect(resolveSaved(neighbor({}, "org.suite.mail"), mail)?.app.id).toBe("calendar");
+    expect(resolveSaved(neighbor({}), mail)?.app.id, "no id known to differ").toBe("calendar");
+    const store = createSavedStore(null);
+    store.update(() => ({ v: 1, items: [mail] }));
+    const saved = createSaved(neighbor(calendar), store);
+    expect(saved.view.value).toMatchObject({ entries: [], moved: [], missing: [mail] });
+    expect(obtainiumExport(saved.view.value)).toMatchObject({ count: 0, left: [{ why: "gone", name: "org.suite.mail" }] });
+  });
+
+  test("a redirect of an older catalog that leads to a neighbor is not followed; one of a merge is", () => {
+    const repo = { host: "github" as const, url: "https://github.com/suite/apps", slug: "suite/apps" };
+    const redirected = (more: Partial<App>, stated?: string, redirects: Record<string, string> = { mail: "calendar" }) => buildModel(catalog({ apps: [app({ id: "calendar", name: "Calendar", repo, ...more })], redirects }), 0,
+      stated === undefined ? null : { calendar: { yes: [], unknown: [], read: { version: null, from: "github", on: "2026-12-01", package: stated } } });
+    const mail = { id: "mail", packages: ["org.suite.mail"], repo: repo.url, savedAt: 1 };
+    const several = { repo: { ...repo, multiPackage: true as const } };
+    expect(resolveSaved(redirected({ packages: ["org.suite.calendar"] }), mail), "another package id").toBeNull();
+    expect(resolveSaved(redirected({}, "org.suite.calendar"), mail), "another id in its release").toBeNull();
+    expect(resolveSaved(redirected(several), { ...mail, packages: [] }), "only the repository of several in common").toBeNull();
+    for (const redirects of [{ mail: "calendar" }, {}] as Record<string, string>[]) expect(resolveSaved(redirected(several, "org.suite.mail", redirects), mail), "the latest release of several was the saved one's").toBeNull();
+    expect(resolveSaved(redirected({ ...several, packages: ["org.suite.calendar", "org.suite.mail"] }), mail)?.app.id, "its package id moved there").toBe("calendar");
+    expect(resolveSaved(redirected(several), { ...mail, packages: [], repo: "https://github.com/suite/mail" })?.app.id, "merged from a repository of its own").toBe("calendar");
+    expect(resolveSaved(redirected({}), mail)?.app.id, "no id known to differ").toBe("calendar");
+    expect(resolveSaved(redirected({ packages: ["org.suite.calendar"] }), { ...mail, id: "calendar" })?.app.id, "its own id").toBe("calendar");
+
+    const store = createSavedStore(null);
+    store.update(() => ({ v: 1, items: [mail] }));
+    const saved = createSaved(redirected({ packages: ["org.suite.calendar"] }), store);
+    expect(saved.view.value).toMatchObject({ entries: [], moved: [], missing: [mail] });
+    expect(obtainiumExport(saved.view.value)).toMatchObject({ count: 0, left: [{ why: "gone", name: "org.suite.mail" }] });
   });
 
   test("a saved app that left the catalogs is listed as missing and can be forgotten", () => {

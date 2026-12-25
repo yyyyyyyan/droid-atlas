@@ -17,7 +17,7 @@ export const DATA_ROOT = join(siteDir(), "data");
 export type SourceId = "android-foss" | "awesome-shizuku" | "droid-atlas";
 
 export interface Channel { type: "fdroid" | "izzy" | "play"; pkg: string; variant: string | null; listed: boolean | null }
-export interface Repo { host: "github" | "gitlab" | "codeberg" | "sourcehut" | "other"; url: string; slug: string | null }
+export interface Repo { host: "github" | "gitlab" | "codeberg" | "sourcehut" | "other"; url: string; slug: string | null; multiPackage?: true }
 
 export interface Listing {
   app: string;
@@ -270,7 +270,7 @@ export function descriptionsOf(build: Build, appId: string): string[] {
 export interface PackageAnswers {
   yes: string[];
   unknown: string[];
-  read?: { version: string | null; from: "fdroid" | "github"; on: string; tiles?: number; widgets?: number; permissions?: number; types?: Record<string, string>; tasker?: string[] };
+  read?: { version: string | null; from: "fdroid" | "github"; on: string; package?: string; tiles?: number; widgets?: number; permissions?: number; types?: Record<string, string>; tasker?: string[] };
 }
 
 const packagesByBuild = new WeakMap<Build, Record<string, PackageAnswers> | null>();

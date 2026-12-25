@@ -151,6 +151,16 @@ export function ownerOf(reading: PackageReading): string {
   return `${reading.source.host}:${reading.package}`;
 }
 
+/**
+ * Whether a file from GitHub was read from the release the catalog names as
+ * the latest. A release published after the reading under the same tag is
+ * another one.
+ */
+export function isOfNamedRelease(reading: PackageReading, app: App): boolean {
+  const named = app.github?.release;
+  return named != null && releaseOf(reading.source.url)?.tag === named.tag && Date.parse(reading.readAt) >= Date.parse(named.publishedAt);
+}
+
 /** The kind of a record of `key` made within `retryAfterMs`, or null. */
 function recentRecord(store: ReadingStore, key: string, now: number, retryAfterMs: number): RecordKind | null {
   const failure = store.failures[key];

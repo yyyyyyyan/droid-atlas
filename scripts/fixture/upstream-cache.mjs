@@ -321,6 +321,13 @@ const FDROID_PACKAGES = {
     reasons: { NonFreeNet: { "en-US": "Synthetic reason for CI: loads invented pages from an invented service." } },
     icon: INDEX_ICONS.fdroid["org.fixture.browser"],
   }),
+  "org.fixture.browser.sync": indexPackage({
+    name: "Fixture Browser Sync",
+    summary: "Invented second app of the browser's repository, in neither list",
+    description: "An invented companion that makes the browser's repository ship two apps.",
+    license: "MPL-2.0",
+    sourceCode: "https://github.com/fixture-org/fixture-browser",
+  }),
   "org.fixture.lite": indexPackage({
     name: "Fixture Lite Browser",
     summary: "Invented second browser used by the CI fixture",
@@ -383,7 +390,7 @@ const GITHUB_REPOS = {
   "fixture-org/fixture-store": githubRepo("fixture-org/fixture-store", { license: "GPL-3.0" }),
   "fixture-org/fixture-keys": githubRepo("fixture-org/fixture-keys", { stars: 2400, license: "Apache-2.0", release: RELEASE_WITH_DOWNLOADS }),
   "fixture-org/fixture-browser": githubRepo("fixture-org/fixture-browser"),
-  "fixture-org/fixture-old-notes": githubRepo("fixture-org/fixture-old-notes", { archived: true, release: null }),
+  "fixture-org/fixture-old-notes": githubRepo("fixture-org/fixture-old-notes", { archived: true }),
   "fixture-org/fixture-weather": githubRepo("fixture-org/fixture-weather", { forkOf: "fixture-upstream/weather" }),
   "fixture-org/fixture-eq": githubRepo("fixture-org/fixture-eq", { release: { ...RELEASE_WITH_DOWNLOADS, apkDownloads: 87 } }),
   "fixture-org/fixture-retired": githubRepo("fixture-org/fixture-retired", { archived: true, release: null }),

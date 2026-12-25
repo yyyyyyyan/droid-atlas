@@ -67,7 +67,13 @@ entries.
    repository that carries two or more distinct packages in any index, or is
    linked by entries with different verified packages, is multi-package and is
    never merged on (Ente Photos and Ente Auth share `ente-io/ente`; Tutanota
-   and its Calendar share `tutao/tutanota`).
+   and its Calendar share `tutao/tutanota`). The catalog states it on each app
+   from such a repository, as `repo.multiPackage: true` in `atlas.json`, even
+   when only one of the repository's apps is in the catalog. The key is absent
+   everywhere else and in builds from before it, so its absence proves nothing.
+   It counts package ids, so one app that has two unrelated ids is marked too.
+   A package an index names at the repository's previous address counts, where
+   the GitHub lookup of the build asked for that address.
 3. **Suffix variants** (`.fdroid`, `.foss`, `.libre`, `.beta`…) merge with the
    bare id only when the canonical repository is also the same and single-app.
    The variant becomes a `Channel` with `variant` set. A suffix alone proves
@@ -155,7 +161,11 @@ canonical repository, source + listing URL), and reuses that id. A new app gets
 an id from its package id, else its repository, else a slug of its first
 listing, made unique by a short hash of its key rather than by list position.
 When an id must be retired (a merge, a split, a removal) the old id is written
-to `Catalog.redirects`, pointing at its successor or at null. The app resolves
+to `Catalog.redirects`, pointing at its successor or at null. A successor has
+a package id of the retired app, or took over its repository or listing since
+the previous catalog. An app that had them already is a neighbor, and so is one
+whose known package ids all differ. In a repository of several apps, neither the
+repository nor a listing that only links it counts. The app resolves
 saved apps, deep links and its last place through `redirects`. The share of ids
 that are new or retired in one build is a validation gate.
 
@@ -416,8 +426,15 @@ The build publishes the answers as `sources/packages.json` when it is given
 the job's store (`--readings`). Each app has its yes and unknown answers (the
 rest are no), the version read, F-Droid or GitHub as where the file came from,
 the day, and the few facts a sentence about it needs: how many tiles and
-widgets, the Tasker roles, the narrowest content type that matched. The answers
-stand in the order of the atlas's apps and name none of them: the part is loaded
+widgets, the Tasker roles, the narrowest content type that matched. A file from
+GitHub also has the package id its manifest states (`read.package`), which the
+export to Obtainium needs (§ External links) and nothing else in the catalog
+states. The id is there only when the file is of the release the catalog names:
+the same tag, not published again since the reading. The job keeps an older
+reading until the newer file is read. That one still answers, under its own
+version, and leaves the id out. A build without it names no release's id as
+certain. The answers
+stand in the order of the atlas's apps and have no app id: the part is loaded
 before the first view, and the ids were half of its size. A missing
 or unreadable store leaves the part out, an invalid entry leaves itself out,
 and the build report says which. The catalog's shape does not change, so an
@@ -1090,7 +1107,14 @@ are checked by hand on a phone: no automated test can prove them.
   installed app share it, so every change is a read-modify-write of the stored
   value, and the app re-reads on the `storage` event. Saved apps are stored as
   `{ id, packages, repo, savedAt, removedAt? }`, which lets a save survive an
-  id change and lets an import merge rather than overwrite.
+  id change and lets an import merge rather than overwrite. The repository
+  finds a saved app only while one entry has it, it is not marked
+  `multiPackage`, and no package id known on both sides differs; otherwise
+  another app of the project would take the saved one's place. A redirect is
+  held to the same: an older catalog may have one that leads to a neighbor. It
+  is not followed where the package ids differ, or where the repository of
+  several apps is all that is known in common. An app nothing
+  finds is listed under "No longer in the catalogs" by its own package id.
 - `lastVisit` is the one date Saved keeps: the build time of the catalog on
   screen when Saved was last opened. It is read once, at the first visit to
   Saved in a session, and kept for the rest of it, so a mark does not vanish
@@ -1107,6 +1131,15 @@ are checked by hand on a phone: no automated test can prove them.
 - `navigator.storage.persist()` is requested after the first save; Settings
   shows whether storage is persistent and offers export. Export and import use
   one versioned JSON file; import merges.
+- Saved also exports to Obtainium: a file in the format of Obtainium's own
+  export. Each entry has the app's package id, source address, author and
+  name, and nothing the person wrote or chose. The file holds what Saved
+  holds at that moment, whatever the page's search and filters show. An app
+  saved under a retired id goes as the app its redirect leads to. An app with
+  no known source, or whose id nobody states for certain, is left out with the
+  reason (§ External links). It is a
+  file and not an `obtainium://apps/` link, because a link's length grows with
+  the list and nothing tells the page when one was too long to arrive.
 
 ### External links
 
@@ -1117,6 +1150,29 @@ upstream URL. Hand-offs navigate the current window; ordinary web pages open
 with `target="_blank" rel="noopener"`. Always real `<a href>` elements followed
 by a direct tap. Actions are not rendered when the app is framed
 (`top !== self`).
+
+One rule, `importSource`, picks what Obtainium tracks, for the link and for the
+releases an app's own page links to (§ Entry pages): GitHub releases when the
+latest carries an APK, else a live F-Droid listing, else a live IzzyOnDroid one.
+Where the package id of the released APK is in doubt, a listing comes first,
+because it names the id it delivers.
+The id is in doubt when several apps of the catalog share the repository or it
+is marked `multiPackage` (§ Identity, rule 2; Obtainium takes the latest
+release whichever app it is of), when the repository is a fork, when the id
+names one build (`.fdroid`, `.beta`), and when none or several are verified.
+With no listing the link still gives the repository. A guide or link is no app,
+so the rule gives nothing for it, whatever its repository releases.
+
+The exported file follows the same rule and asks for more in one place. An
+import replaces what Obtainium holds under the same id, settings included, so a
+wrong id would overwrite another app's entry. The file therefore gives a
+repository only with the id a reading of its current release states
+(`read.package`, § Abilities), and never for a repository of several apps. The
+catalog's own ids come from store listings, which say nothing of the APK on
+GitHub. Without such a reading the file gives the confirmed listing, and with
+no listing the app is left out as "Package id uncertain". The link hands over
+an address and no id, and Obtainium reads the id from the APK itself, so the
+link may give releases nobody has read. The two differ there and nowhere else.
 
 ### Offline and updates
 
@@ -1208,11 +1264,11 @@ parts.
   by the app, each would be a round trip of its own. A page the worker answered
   for asks for neither.
 - **Parts that come later** (`ui/later.ts`). Settings and the pages below About
-  are one part, and the drawing of the phone with its styles is another, each
-  with files of its own. They are asked for when the page is
+  are one part, the drawing of the phone with its styles another, and what the
+  export to Obtainium opens a third, each with files of its own. They are asked for when the page is
   idle after its first view, within three seconds, so that opening one waits
-  for nothing. An address that opens one asks for it beside the catalog, and is
-  drawn whole. The worker's install stores them with the shell. Where one
+  for nothing. An address that opens one, or Saved, which offers the export,
+  asks for it beside the catalog, and is drawn whole. The worker's install stores them with the shell. Where one
   cannot be had, the page says so and offers a reload, which also gets the
   shell of a newer deploy.
 - **An entry page leaves the display typeface to the app.** Its title is set in
@@ -1232,12 +1288,14 @@ included. The script of a first view has a limit of its own beside it
 (`FIRST_VIEW_JAVASCRIPT_BUDGET_KB`): the one the page names, with what it
 imports outright. The figure `pnpm build` prints
 comes from the bundler's own compressor and runs about one percent
-higher for the same file (79.46 against 78.67 kB on 2026-11-17).
+higher for the same file (79.46 against 78.67 kB on 2026-11-17). Each limit is
+the lowest whole number that holds: on 2026-12-25 the scripts together measure
+105.08 kB and a first view's 87.30.
 
 | | Budget |
 |---|---|
-| App JavaScript | 103 kB |
-| Of it, a first view | 87 kB |
+| App JavaScript | 106 kB |
+| Of it, a first view | 88 kB |
 | `catalog.json` | 450 kB |
 | One details shard | 40 kB |
 | One icon | list size (192 px) 13 kB at most, 2.5 kB median; large size (384 px) 37 kB at most, 4.3 kB median; fetched as viewed, never prefetched |

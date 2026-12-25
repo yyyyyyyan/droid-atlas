@@ -32,7 +32,7 @@ option.
 | **Android's permission statements** (`platform/frameworks/base` at a platform release tag: `core/res/AndroidManifest.xml`, `core/res/res/values/strings.xml`): each permission's name, protection level and English label | **Apache-2.0**. Both files carry "Copyright 2006, The Android Open Source Project" and the Apache License header; the repository's `NOTICE` file holds the attribution notice for Android's own code | A committed table, `pipeline/android/permissions.json` (Apache-2.0 in `REUSE.toml`), written by hand from a pinned tag. Each build ships the rows for the names apps declare as `sources/android-permissions.json` (§2.L) | The license text with the site and in `LICENSES/`. The files' copyright notices, the `NOTICE` attribution and a statement of changes in the table and in the part's header. A credit on the Sources page and, in the app, "Android 17" beside the groups and labels |
 | **App icons** | Each app author's work. F-Droid requires that "All assets need to have valid legal licenses". The `NonFreeAssets` anti-feature flags artwork under NC/ND licenses | Self-host 192 and 384 px WebP files from the sources and rules in §1.3, whatever the app's license; remove on request. Never hot-link | `icons.json` attribution records and a generated attribution page. License texts. A link to each app's source. A removal contact |
 | **GitHub** (GraphQL): stars, pushed-at, archived, renamed-to, topics, latest release, `.apk` asset, description | GitHub ToS §D/§H and the Acceptable Use Policies (AUP) §7–8. A description belongs to the repository owner | `sources/github.json`: facts. The description is shown only when no licensed description exists | The text label "GitHub" (no logo), a link to the repository, and no personal data |
-| **App packages** (APK files on F-Droid and in GitHub releases): what each manifest declares | Each app's own license for the file. What is taken is facts: which interfaces and permissions a version declares | Read the manifest by byte range, keep no file, and publish answers, counts, content types, the version name and the day in `sources/packages.json` (§2.M) | The part is Droid Atlas's own data, CC0-1.0. Its header says the facts were read from each app's package, by whom, and that permission answers also follow the indexes that list an app |
+| **App packages** (APK files on F-Droid and in GitHub releases): what each manifest declares | Each app's own license for the file. What is taken is facts: which interfaces and permissions a version declares | Read the manifest by byte range, keep no file, and publish answers, counts, content types, the version name, a GitHub file's package id and the day in `sources/packages.json` (§2.M) | The part is Droid Atlas's own data, CC0-1.0. Its header says the facts were read from each app's package, by whom, and that permission answers also follow the indexes that list an app |
 | **Our code** (pipeline + app) | **GPL-3.0-or-later** (recommended, §2.H) | n/a | `LICENSES/`, SPDX headers / `REUSE.toml`. A "Source code" link in the app that gives the commit |
 | **Our own data**: region and category definitions, where each app is filed (the placements of single apps in `pipeline/placements.json` included), identity map, computed facets, what the packages declare | **CC0-1.0** (recommended) | `atlas.json`, `sources/packages.json`. The mapping from a source's category to ours lives inside that source's file, so it carries that file's license (§2.B) | A REUSE annotation and a line on the Sources page |
 | Bundled npm dependencies (Preact, signals, …) | Mostly MIT. Verify each one | Bundled into the app JS | A generated `third-party-licenses.txt` deployed next to the bundle |
@@ -1026,6 +1026,7 @@ own answer.
 | `explore-*.webp` | Our interface, our regions and their counts. No source's text, no app's icon | GPL-3.0-or-later |
 | `category-*.webp`, `app-*.webp` | Our interface; five Android FOSS entries (names, membership of the list); for each, the summary and icon the F-Droid index carries, and for one the description | GPL-3.0-or-later AND GPL-3.0-only AND AGPL-3.0-only |
 | `phone-*.webp` | Our interface; the icons of twelve Android FOSS entries as an index carries them, without a text of theirs. The list is narrowed to Android FOSS and the GPL, and the counts are of that list | GPL-3.0-or-later AND GPL-3.0-only |
+| `saved-*.webp` | Our interface; four Android FOSS entries, each with the summary and icon the F-Droid index carries | GPL-3.0-or-later AND GPL-3.0-only AND AGPL-3.0-only |
 
 **Why those apps (JUDGMENT).** The screens were chosen so that every
 license on them is one the repository already ships and one that combines with
@@ -1104,7 +1105,8 @@ by hand (`pipeline/NOTES.md`).
 holds `AndroidManifest.xml` and keeps what it declares (`ARCHITECTURE.md`,
 "Package readings"). The build reduces that to answers ("declares a home
 screen widget"), counts, content types such as `image/*`, Tasker roles, the
-version name, the host and the day of the reading. No file, icon, label, description or other text of an
+version name, the host, the day of the reading and, for a file of a GitHub
+release, its package id. No file, icon, label, description or other text of an
 app is taken from a package.
 
 **Facts (SETTLED as to copyright).** Action names, permission names and content
@@ -1123,6 +1125,18 @@ that index's license, would protect no text, because there is none.
 **Etiquette.** One request at a time to a host, a second apart, at most 200
 packages a scheduled run, and a file read once is read again only when what the reader
 reads has changed.
+
+### N. The file for Obtainium
+
+The app writes a file with the package id, source address, author and name of
+the apps a person saved, in the shape Obtainium imports. It is made on the
+person's device, at their request, and is not published or sent.
+
+**JUDGMENT.** It raises nothing new. Ids, addresses and names are facts, the
+selection is the person's own, and no summary, description or other text of a
+source is in it. Obtainium (GPL-3.0) is not copied: its import code was read
+to learn which keys it takes, and a file format is not protected. The name is
+used as a word, as in §2.G.
 
 ## 3. Things to ask upstream
 

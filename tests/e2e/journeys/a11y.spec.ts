@@ -34,6 +34,15 @@ const VIEWS: ViewCase[] = [
     await seedStorage(page, { "droid-atlas:v1:saved": JSON.stringify({ v: 1, items: [{ id: APP.id, packages: [], repo: null, savedAt: 2 }, { id: "gone.app", packages: [], repo: null, savedAt: 1 }] }) });
     await launch(page, "#/saved");
   } },
+  { name: "Saved, with the export to Obtainium open", open: async (page) => {
+    const items = [...build.apps.map((app) => app.id), "gone.app"].map((id, at) => ({ id, packages: [], repo: null, savedAt: 1000 - at })).slice(-40);
+    await seedStorage(page, { "droid-atlas:v1:saved": JSON.stringify({ v: 1, items }) });
+    await launch(page, "#/saved");
+    await page.getByRole("button", { name: "Export to Obtainium" }).click();
+    const download = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Download file" }).click();
+    await download;
+  } },
   { name: "Saved, with the offer to undo a removal", open: async (page) => {
     await seedStorage(page, { "droid-atlas:v1:saved": JSON.stringify({ v: 1, items: [{ id: APP.id, packages: [], repo: null, savedAt: 2, note: "A note", noteAt: 2 }] }) });
     await launch(page, "#/saved");

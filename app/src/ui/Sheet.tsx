@@ -10,6 +10,7 @@
  * opening.
  */
 
+import type { RefObject } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { Entry } from "../catalog/model.ts";
 import { NO_LINK } from "../catalog/statements.ts";
@@ -26,14 +27,18 @@ import { SaveButton } from "./Row.tsx";
 import { Tip } from "./Tip.tsx";
 import { ActionLink, HandOn, SheetContent, actionGlyph, primaryParts } from "./SheetContent.tsx";
 
+/** The line of the export's list the app on screen was opened from; the app may have a row further down as well. */
+type Line = RefObject<HTMLElement | null>;
+
 /**
  * Returns focus to the list when the sheet goes away: to the row of the app it
  * last showed, or to the page itself when that row is no longer rendered, so
  * focus is never left on nothing. An app opened from a place on the drawn
- * phone that is still open has its link there.
+ * phone that is still open has its link there, and one opened from the export's
+ * list of apps left out goes back to that line while it stands.
  */
-function focusRow(appId: string | null): void {
-  const row = appId ? document.querySelector<HTMLElement>(`.ph-open [data-app="${CSS.escape(appId)}"] a`) ?? document.querySelector<HTMLElement>(`[data-row="${CSS.escape(appId)}"] .row-link`) : null;
+function focusRow(appId: string | null, { current: line }: Line): void {
+  const row = line?.isConnected ? line : appId ? document.querySelector<HTMLElement>(`.ph-open [data-app="${CSS.escape(appId)}"] a`) ?? document.querySelector<HTMLElement>(`[data-row="${CSS.escape(appId)}"] .row-link`) : null;
   (row ?? document.getElementById("main"))?.focus(quietFocus());
 }
 
@@ -75,7 +80,7 @@ function Stepper({ appId }: { appId: string }) {
 
 function Foot({ entry }: { entry: Entry }) {
   const { platform, framed } = useServices();
-  const primary = primaryAction(entry.app, platform, framed);
+  const primary = primaryAction(entry.app, platform, framed, entry.sharesRepo);
   const label = primary ? primaryParts(primary) : null;
   return (
     <footer class="sheet-foot">
@@ -149,7 +154,7 @@ function Frame({ appId, expanded, onToggleHeight, onClose }: FrameProps) {
   );
 }
 
-function PhoneSheet({ appId }: { appId: string | null }) {
+function PhoneSheet({ appId, line }: { appId: string | null; line: Line }) {
   const { router, navigation } = useServices();
   const [expanded, setExpanded] = useState(false);
   const lastShown = useRef<string | null>(appId);
@@ -177,7 +182,7 @@ function PhoneSheet({ appId }: { appId: string | null }) {
       onExpandedChange={setExpanded}
       onShown={(dialog) => dialog.querySelector<HTMLElement>("#sheet-title")?.focus({ preventScroll: true })}
       onClose={close}
-      onClosed={() => focusRow(lastShown.current)}
+      onClosed={() => focusRow(lastShown.current, line)}
     >
       {appId !== null && <Frame appId={appId} expanded={expanded} onToggleHeight={() => setExpanded(!expanded)} onClose={close} />}
     </BottomSheet>
@@ -190,10 +195,11 @@ export interface CloseWatcherLike {
   destroy(): void;
 }
 
-function PanelSheet({ appId }: { appId: string }) {
+function PanelSheet({ appId, line }: { appId: string; line: Line }) {
   const { router } = useServices();
   const frameRef = useRef<HTMLElement | null>(null);
-  const previous = useRef<string | null>(null);
+  const lastShown = useRef(appId);
+  lastShown.current = appId;
 
   /*
    * The panel is not a dialog, so nothing closes it on the platform's close
@@ -227,7 +233,7 @@ function PanelSheet({ appId }: { appId: string }) {
     return () => {
       document.removeEventListener("keydown", onKey);
       watcher?.destroy();
-      focusRow(previous.current);
+      focusRow(lastShown.current, line);
     };
   }, []);
   /*
@@ -238,7 +244,6 @@ function PanelSheet({ appId }: { appId: string }) {
    * Stepping from inside the panel leaves focus on the control that stepped.
    */
   useEffect(() => {
-    previous.current = appId;
     const panel = frameRef.current;
     if (panel && !panel.contains(document.activeElement)) panel.focus(quietFocus());
   }, [appId]);
@@ -261,6 +266,11 @@ function PanelSheet({ appId }: { appId: string }) {
 export function Sheet() {
   const { navigation } = useServices();
   const appId = sheetOf(navigation.value.route);
-  if (isWide.value) return appId ? <PanelSheet appId={appId} /> : null;
-  return <PhoneSheet appId={appId} />;
+  const shown = useRef<string | null>(null);
+  const line = useRef<HTMLElement | null>(null);
+  /* While rendering: both forms of the sheet take focus before an effect here could look. */
+  if (appId && appId !== shown.current) line.current = document.activeElement?.closest<HTMLElement>(".handover li a") ?? null;
+  shown.current = appId;
+  if (isWide.value) return appId ? <PanelSheet appId={appId} line={line} /> : null;
+  return <PhoneSheet appId={appId} line={line} />;
 }

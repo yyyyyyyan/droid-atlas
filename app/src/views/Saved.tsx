@@ -2,10 +2,10 @@
  * Saved: the apps kept on this device, most recently saved first, with the
  * same list tools as everywhere else. A row names an app that is archived,
  * and the day of a release that the catalogs since Saved was last opened
- * brought (`savedMarks`).
+ * brought (`savedMarks`). The list can be handed to Obtainium as a file.
  */
 
-import { useMemo } from "preact/hooks";
+import { useMemo, useState } from "preact/hooks";
 import { savedMarks, type Chip } from "../catalog/facts.ts";
 import { plural } from "../lib/format.ts";
 import { EXPLORE } from "../router/route.ts";
@@ -13,16 +13,22 @@ import { useServices } from "../services.ts";
 import { AppList, nounsFor } from "../ui/AppList.tsx";
 import { Icon } from "../ui/Icon.tsx";
 import { RouteLink } from "../ui/Link.tsx";
+import { later } from "../ui/later.ts";
 import { Pins, usePins } from "../ui/Pins.tsx";
 import { StoreNotice } from "../ui/StoreNotice.tsx";
 import { offerUndo } from "../ui/UndoBar.tsx";
+
+/** What "Export to Obtainium" opens. */
+export const handover = later(() => import("../ui/ObtainiumExport.tsx"));
 
 export function Saved() {
   const { saved, visit, model } = useServices();
   const { entries, missing, notes, savedAt } = saved.view.value;
   const since = visit.since.value;
   const nouns = nounsFor(entries);
+  const [exporting, setExporting] = useState(false);
   const pins = usePins(true);
+  const ObtainiumExport = handover.part.value?.ObtainiumExport;
   const marks = useMemo(() => {
     const byId = new Map<string, Chip[]>();
     for (const entry of entries) {
@@ -39,10 +45,16 @@ export function Saved() {
           <h1>Saved</h1>
           {entries.length + missing.length > 0 && <p class="head-sub">{plural(entries.length + missing.length, nouns.noun, nouns.nounPlural)}</p>}
         </div>
+        {entries.length > 0 && (
+          <button type="button" class="btn" aria-expanded={exporting} onClick={() => { setExporting(!exporting); void handover.bring(); }}>
+            Export to Obtainium<Icon name={exporting ? "up" : "down"} size={18} />
+          </button>
+        )}
       </header>
 
       <StoreNotice store={saved.store} what="saved apps" fresh="an empty list" />
 
+      {exporting && entries.length > 0 && (ObtainiumExport ? <ObtainiumExport nouns={nouns} /> : handover.failed.value && <p class="settings-result is-problem" role="alert">The export could not be loaded. Reload the page.</p>)}
       <Pins pins={pins} />
 
       {missing.length > 0 && (

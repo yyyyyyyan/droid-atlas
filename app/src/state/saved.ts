@@ -72,17 +72,29 @@ export function createSavedStore(backend?: StorageBackend | null): Store<SavedDa
   return backend === undefined ? createStore(options) : createStore(options, backend);
 }
 
-/** Finds the catalog entry a saved item refers to today: by id (following redirects), then package id, then repository. */
+/**
+ * Whether an entry found by a redirect or by the repository can be the app
+ * that was saved. A repository of several apps says nothing of which one, nor
+ * does the id of its latest release, and a package id that is known on both
+ * sides and differs is another app's.
+ */
+function isTheSaved(item: SavedItem, { app, sharesRepo, can }: Entry): boolean {
+  const known = app.packages.length > 0 ? app.packages : [sharesRepo ? undefined : can?.read?.package].filter((pkg) => pkg !== undefined);
+  if (item.packages.length > 0 && known.length > 0) return known.some((pkg) => item.packages.includes(pkg));
+  return !sharesRepo || item.repo !== app.repo?.url;
+}
+
+/** Finds the catalog entry a saved item refers to today: by id (following a redirect unless it leads to a neighbor), then package id, then repository. */
 export function resolveSaved(model: Model, item: SavedItem): Entry | null {
   const direct = model.resolve(item.id);
-  if (direct) return direct;
+  if (direct && (direct.app.id === item.id || isTheSaved(item, direct))) return direct;
   if (item.packages.length) {
     const byPackage = model.entries.find((entry) => entry.app.packages.some((pkg) => item.packages.includes(pkg)));
     if (byPackage) return byPackage;
   }
   if (item.repo) {
-    const byRepo = model.entries.filter((entry) => entry.app.repo?.url === item.repo);
-    if (byRepo.length === 1) return byRepo[0] ?? null;
+    const [only, ...others] = model.entries.filter((entry) => entry.app.repo?.url === item.repo);
+    if (only && others.length === 0 && isTheSaved(item, only)) return only;
   }
   return null;
 }

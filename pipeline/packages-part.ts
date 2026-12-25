@@ -24,7 +24,7 @@ import {
 import type { App, DetailsEntry } from "../schema/catalog.ts";
 import type { PackageReading } from "../schema/package-reading.ts";
 import type { AppAbilities, PackageAnswers, PackageRead, PackagesPart, PartHeader } from "../schema/parts.ts";
-import { githubSlug, ownerOf, readingOwner } from "./apk/job.ts";
+import { githubSlug, isOfNamedRelease, ownerOf, readingOwner } from "./apk/job.ts";
 import { isCurrent, loadStore } from "./apk/store.ts";
 
 /** Largest readings file opened. The job's store is a few megabytes; a larger file is not one. */
@@ -110,12 +110,13 @@ function namedNoes(app: App, details: Record<"fdroid" | "izzy", Record<string, D
   return noes.length > 0 ? Object.fromEntries(noes) : null;
 }
 
-function readOf(reading: PackageReading): PackageRead {
+function readOf(app: App, reading: PackageReading): PackageRead {
   const names = isCurrent(reading) && !isDisabled(reading) ? new Set(reading.permissions.map(({ name }) => JSON.stringify(name))).size : null;
   return {
     version: typeof reading.version.name === "string" ? reading.version.name : null,
     from: reading.source.host,
     on: reading.readAt.slice(0, 10),
+    ...(reading.source.host === "github" && isOfNamedRelease(reading, app) ? { package: reading.package } : {}),
     ...proofOf(reading),
     ...(names === null ? {} : { permissions: names }),
   };
@@ -126,7 +127,7 @@ function answersFor(app: App, reading: PackageReading | null, details: Record<"f
   const answers: Record<AbilityId, Answer> = { ...surfaceAnswers(reading), ...permissionsFrom(lists) };
   const having = (answer: Answer): AbilityId[] => ABILITIES.filter(({ id }) => answers[id] === answer).map(({ id }) => id);
   const named = namedNoes(app, details);
-  return { yes: having("yes"), unknown: having("unknown"), ...(reading ? { read: readOf(reading) } : {}), ...(named ? { named } : {}) };
+  return { yes: having("yes"), unknown: having("unknown"), ...(reading ? { read: readOf(app, reading) } : {}), ...(named ? { named } : {}) };
 }
 
 const isApp = (app: App): boolean => app.listings.some((listing) => listing.kind === "app");
@@ -188,7 +189,7 @@ export function packagesHeader(statements: PackageStatements, project: { url: st
     license: "CC0-1.0",
     licenseUrl: "https://creativecommons.org/publicdomain/zero/1.0/",
     attribution: "Read by Droid Atlas from each app’s package, as F-Droid or the project’s GitHub release serves it. For an app F-Droid or IzzyOnDroid lists, the permission answers also follow the permissions those indexes state.",
-    changes: `Compiled by Droid Atlas on ${project.date}: what each manifest declares, statically discovered and reduced to answers, counts, content types, Tasker roles, a version name, the host and a date. No package was run, and no text or file of an app is included.`,
+    changes: `Compiled by Droid Atlas on ${project.date}: what each manifest declares, statically discovered and reduced to answers, counts, content types, Tasker roles, a version name, the host and a date, with the package id for a file of a GitHub release. No package was run, and no text or file of an app is included.`,
     warranty: "Provided without warranty; see the license.",
   };
 }

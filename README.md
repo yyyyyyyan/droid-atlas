@@ -90,8 +90,9 @@ names its source, and every app links to its own pages there.
 - **Share an app.** Each app has an address of its own. A chat app shows the
   app's name and category with the link where it can. The page can be read
   without JavaScript. Its text comes from one source, named with its license.
-- **Save apps for later.** Add notes, and export your list to a file. Saved
-  shows which apps had a release since you last opened it, and which are
+- **Save apps for later.** Add notes, and export your list to a file, or to
+  one that Obtainium, an app that updates apps from their source, can import.
+  Saved shows which apps had a release since you last opened it, and which are
   archived.
 - **Use it offline.** After your first visit, the catalog opens without a
   connection.

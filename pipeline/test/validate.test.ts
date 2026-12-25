@@ -25,7 +25,10 @@ function makeBuild(previous: Catalog | null = null, first: FakePackage = {}): { 
     ),
     entry({ source: "awesome-shizuku", category: "awesome-shizuku/audio", name: "Shiz", url: "https://github.com/ex/shiz", description: "Listed text", license: "MIT" }),
   ];
-  const fdroidPackages = Object.fromEntries(entries.slice(0, 12).map((_, i) => [`org.ex.tool${i}`, { summary: `Tool ${i} summary`, license: "GPL-3.0-or-later", ...(i === 0 ? first : {}) }]));
+  const fdroidPackages = {
+    ...Object.fromEntries(entries.slice(0, 12).map((_, i) => [`org.ex.tool${i}`, { summary: `Tool ${i} summary`, license: "GPL-3.0-or-later", ...(i === 0 ? first : {}) }])),
+    "org.ex.unlisted": { sourceCode: "https://github.com/ex/tool0" },
+  };
   const identity = identify({
     entries,
     categories: SOURCE_CATEGORIES,
@@ -108,7 +111,17 @@ test("a build whose index has an entry without a version passes every gate, and 
 
 test("the parts join back into the catalog", () => {
   const { catalog, parts } = makeBuild();
+  assert.deepEqual(catalog.apps.filter((app) => app.repo?.multiPackage).map((app) => app.id), ["org.ex.tool0"], "the build has a repository of several apps");
   assert.deepStrictEqual(joinCatalog(parts), catalog);
+});
+
+test("schema gate: a repository says that it ships several apps, or says nothing", () => {
+  const { catalog, context } = makeBuild();
+  for (const value of [false, null, "yes"]) {
+    const broken = clone(catalog);
+    Object.assign(broken.apps[0]!.repo!, { multiPackage: value });
+    assert.ok(failedGates(broken, context).includes("schema"), String(value));
+  }
 });
 
 test("schema gate: a package id outside the strict pattern", () => {

@@ -179,6 +179,13 @@ export interface Repo {
   url: string;
   /** `owner/name` for the four named forges, each segment matching `[A-Za-z0-9._~-]+`; null for "other". */
   slug: string | null;
+  /**
+   * Set when the repository carries two or more distinct package ids, variants
+   * aside, in this catalog or an index (docs/ARCHITECTURE.md § Identity, rule
+   * 2). A release there may be of another app, or of this one under another
+   * id. Absent otherwise, and in builds that did not state it.
+   */
+  multiPackage?: true;
 }
 
 export interface Sourced<T> {

@@ -187,6 +187,19 @@ describe("one source per page", () => {
     expect(html).toContain('packages/org.a.beta/" target="_blank" rel="noopener">F-Droid</a> <span dir="ltr">org.a.beta</span>');
   });
 
+  test("the links are the ones the app offers on a computer: the releases only where Obtainium's source rule takes them", () => {
+    const listed = { type: "fdroid", pkg: "org.a", variant: null, listed: true } as const;
+    const repo = { host: "github", url: "https://github.com/a/a", slug: "a/a" } as const;
+    const github = { stars: 1, pushedAt: "2026-10-01T00:00:00Z", archived: false, movedTo: null, forkOf: null, release: { tag: "1", publishedAt: "2026-10-01T00:00:00Z", hasApk: true } };
+    const offers = (fields: Partial<App>, others: App[] = []): boolean =>
+      render(source([make({ id: "org.a", name: "A", packages: ["org.a"], channels: [listed], repo, github, ...fields }), ...others]), "app/org.a").includes('href="https://github.com/a/a/releases"');
+    expect(offers({}), "one app, one id").toBe(true);
+    expect(offers({ repo: { ...repo, multiPackage: true } }), "a repository of several apps").toBe(false);
+    expect(offers({}, [make({ id: "org.b", name: "B", repo })]), "one that two entries share").toBe(false);
+    expect(offers({ github: { ...github, forkOf: "b/a" } }), "a fork").toBe(false);
+    expect(offers({ github: { ...github, forkOf: "b/a" }, channels: [{ ...listed, pkg: "org.a.beta", variant: "Beta" }] }), "a fork of which only another build is listed").toBe(true);
+  });
+
   test("the author is the one named by the index whose text the page carries, where it names one", () => {
     const named = (origin: "fdroid" | "izzy"): string => render(source([make({
       id: "org.a", name: "A", summary: { value: "Text.", origin }, index: [{ ...index("fdroid", "org.a"), author: "By F-Droid" }, { ...index("izzy", "org.a"), author: "By Izzy" }],
@@ -390,7 +403,7 @@ describe("addresses", () => {
 
   test("a link to another site opens beside the page without a way back into it, and the page's own links stay in the window", () => {
     const html = render(source([make({
-      id: "org.a", name: "A", website: "https://example.org/", repo: { host: "github", url: "https://github.com/a/a", slug: "a/a" },
+      id: "org.a", name: "A", packages: ["org.a"], website: "https://example.org/", repo: { host: "github", url: "https://github.com/a/a", slug: "a/a" },
       summary: { value: "Text.", origin: "fdroid" }, index: [index("fdroid", "org.a")], licenses: [{ value: "MIT", origin: "fdroid" }], channels: [{ type: "fdroid", pkg: "org.a", variant: null, listed: true }],
     })]), "app/org.a");
     const links = [...html.slice(html.indexOf('id="entry"')).matchAll(/<a [^>]*href="([^"]*)"[^>]*>/g)].map(([tag, href = ""]) => ({ tag, away: /^\w+:/.test(href) }));

@@ -574,7 +574,7 @@ function ResourceContent({ entry, actions }: { entry: Entry; actions: Action[] }
 export function SheetContent({ entry }: { entry: Entry }) {
   const { model, platform, framed, onDemand } = useServices();
   const { app } = entry;
-  const actions = actionsFor(app, platform, framed);
+  const actions = actionsFor(app, platform, framed, entry.sharesRepo);
   const indexedBy = app.index.map((index) => index.origin);
   const details = useOnDemand(app.id, () => (indexedBy.length ? onDemand.detailsRead(app.id, indexedBy) : Promise.resolve(null)));
   if (entry.resource) return <ResourceContent entry={entry} actions={actions} />;

@@ -236,21 +236,58 @@ function repoSlug(app: App): string | null {
   return isValidSlug(app.repo.slug) ? app.repo.slug : null;
 }
 
+/** An id that names one build of an app (`org.app.fdroid`, identity rule 3's suffixes): a project's own releases may carry another. */
+const ONE_BUILD = /\.(fdroid|(fl?)?oss|libre|free|g?play(store)?|reproducible|stable|beta|alpha|nightly|preview|canary|edge)$/i;
+
+/** What Obtainium would track for an app, and what it calls the author there. */
+export interface ImportSource {
+  url: string;
+  via: string;
+  author: string;
+  /** The package id a listing delivers; null for releases, whose APK only a reading of it names (`PackageRead.package`). */
+  pkg: string | null;
+}
+
 /**
- * The source Obtainium should track: GitHub releases when the latest release
- * is known to carry an APK, otherwise a live F-Droid listing, otherwise a live
- * IzzyOnDroid listing. Returns null when none of those is verified.
+ * Whether a repository's releases probably go by the catalog's id: the app has
+ * one verified id, or the bare one beside its variants, which the pipeline
+ * labels on their channels (an id that only starts like another is of another
+ * app). A fork's may be the id of the app it came from.
  */
-function importSource(app: App): { url: string; via: string } | null {
-  const slug = repoSlug(app);
-  if (app.repo?.host === "github" && slug && app.github?.release?.hasApk) {
-    return { url: LINK_FORMS.github.href(slug), via: "GitHub releases" };
-  }
+function idIsPlain(app: App): boolean {
+  const [first, ...rest] = app.packages;
+  const isVariant = (pkg: string): boolean => {
+    const channels = app.channels.filter((c) => c.pkg === pkg);
+    return channels.length > 0 && channels.every((c) => c.variant !== null);
+  };
+  return isValidPackage(first) && !app.github?.forkOf && !ONE_BUILD.test(first) && rest.every(isVariant);
+}
+
+/** A live F-Droid listing of the app itself, otherwise a live IzzyOnDroid one. */
+export function listingSource(app: App): ImportSource | null {
   for (const type of ["fdroid", "izzy"] as const) {
     const channel = app.channels.find((c) => c.type === type && c.variant === null && c.listed === true && isValidPackage(c.pkg));
-    if (channel) return { url: LINK_FORMS[type].href(channel.pkg).replace(/\/$/, ""), via: LINK_FORMS[type].name };
+    const { name, href } = LINK_FORMS[type];
+    if (channel) return { url: href(channel.pkg).replace(/\/$/, ""), via: name, author: name, pkg: channel.pkg };
   }
   return null;
+}
+
+/**
+ * The source Obtainium should track: GitHub releases when the latest release
+ * is known to carry an APK, otherwise a confirmed store listing
+ * (`listingSource`). A listing comes first when the catalog leaves the APK's
+ * package id in doubt. Returns null when none of those is verified, and for a
+ * resource, which is a link and no app.
+ *
+ * @param shared the repository ships other apps too. Obtainium takes the
+ * latest release whichever app it is of, so the id is in doubt.
+ */
+export function importSource(app: App, shared: boolean): ImportSource | null {
+  if (isResource(app)) return null;
+  const slug = repoSlug(app);
+  if (app.repo?.host !== "github" || !slug || !app.github?.release?.hasApk) return listingSource(app);
+  return (shared || !idIsPlain(app) ? listingSource(app) : null) ?? { url: LINK_FORMS.github.href(slug), via: "GitHub releases", author: slug.replace(/\/.*/, ""), pkg: null };
 }
 
 /**
@@ -260,8 +297,8 @@ function importSource(app: App): { url: string; via: string } | null {
  * the releases on GitHub, where the APK is, named for what it is. A source
  * that is a store listing is already its own row there, and is not repeated.
  */
-function importAction(app: App, platform: Platform): Action | null {
-  const source = importSource(app);
+function importAction(app: App, platform: Platform, shared: boolean): Action | null {
+  const source = importSource(app, shared);
   if (!source) return null;
   if (platform !== "android") {
     if (!source.url.startsWith("https://github.com/")) return null;
@@ -339,8 +376,10 @@ export function resourceLink(app: App): Action | null {
  * Obtainium, the source repository, then plain links. For a resource: the page
  * it is a link to, then whatever else its catalog attaches. Empty when the
  * page is framed, and for entries that carry nothing usable.
+ *
+ * @param shared the repository ships other apps too (`Entry.sharesRepo`)
  */
-export function actionsFor(app: App, platform: Platform = platformOf(), framed: boolean = isFramed()): Action[] {
+export function actionsFor(app: App, platform: Platform = platformOf(), framed: boolean = isFramed(), shared = false): Action[] {
   if (framed) return [];
   const actions: Action[] = [];
   const add = (action: Action | null): void => {
@@ -348,7 +387,7 @@ export function actionsFor(app: App, platform: Platform = platformOf(), framed: 
   };
   add(resourceLink(app));
   for (const channel of app.channels) add(storeAction(channel));
-  add(importAction(app, platform));
+  add(importAction(app, platform, shared));
   add(sourceAction(app));
   if (app.website) add(webAction("website", "Project site", app.website));
   app.listings.flatMap((listing) => listing.extraLinks).forEach((link, index) => add(webAction(`extra-${index}`, link.name, link.url)));
@@ -361,8 +400,8 @@ export function actionsFor(app: App, platform: Platform = platformOf(), framed: 
  * (on Android) or the GitHub releases that stand for it elsewhere, else the
  * first live link that is an ordinary page.
  */
-export function primaryAction(app: App, platform: Platform = platformOf(), framed: boolean = isFramed()): Action | null {
-  const actions = actionsFor(app, platform, framed);
+export function primaryAction(app: App, platform: Platform = platformOf(), framed: boolean = isFramed(), shared = false): Action | null {
+  const actions = actionsFor(app, platform, framed, shared);
   return actions.find((a) => a.id === "link")
     ?? actions.find((a) => a.kind === "store" && !a.stale)
     ?? actions.find((a) => a.kind === "import" && (platform === "android" || a.id === "releases"))

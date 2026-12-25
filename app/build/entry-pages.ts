@@ -148,6 +148,7 @@ export function statementOf(app: App, source: Pick<EntrySource, "catalog" | "att
 }
 
 interface Places {
+  /** The app's own model of the catalog, so that a page says, counts and links what the app does. */
   model: Model;
   regions: Map<string, Region>;
   categories: Map<string, Category>;
@@ -170,10 +171,10 @@ function abilitiesOf(model: Model): Places["abilities"] {
 
 function placesOf(source: EntrySource): Places {
   const { catalog } = source;
+  const model = buildModel(catalog, 0, source.packages);
   const held = new Map<string, App[]>();
   const named = catalog.apps.map((app) => ({ app, key: fold(app.name) })).sort((a, b) => compareText(a.key, b.key) || compareText(a.app.id, b.app.id));
   for (const { app } of named) held.set(app.category, [...(held.get(app.category) ?? []), app]);
-  const model = buildModel(catalog, 0, source.packages);
   return {
     model,
     regions: new Map(catalog.regions.map((region) => [region.id, region])),
@@ -212,9 +213,11 @@ function appPage(app: App, source: EntrySource, places: Places): EntryPage {
   const record = icon ? source.icons.get(app.id) : undefined;
   const authors = app.index.filter((index) => index.author);
   const author = (authors.find((index) => index.origin === app.summary?.origin) ?? authors[0])?.author ?? null;
-  /* What a catalog calls a link or a store's variant is that catalog's text: the links it adds are left to the app, and a variant is told by its package. */
-  const plain = { ...app, channels: app.channels.map((channel) => ({ ...channel, variant: null })) };
-  const links = actionsFor(plain, "desktop", false).filter((action) => action.webHref && !action.stale && !action.id.startsWith("extra-"));
+  /* What a catalog calls a link or a store's variant is that catalog's text: the links it adds are left to the app, and a variant is told by its package. The labels go after the actions are chosen, since which build a listing is of decides about them. */
+  const plain = new Map(app.channels.map(({ type, pkg }) => [`${type}:${pkg}`, LINK_FORMS[type].name]));
+  const links = actionsFor(app, "desktop", false, places.model.byId.get(app.id)?.sharesRepo)
+    .filter((action) => action.webHref && !action.stale && !action.id.startsWith("extra-"))
+    .map((action) => ({ ...action, label: plain.get(action.id) ?? action.label }));
   const { head, lines } = cautionParts(app, places.model);
   const picture = icon
     ? `<span class="ico has-img"><img src="./data/${icon}" alt="" width="56" height="56"></span>`
