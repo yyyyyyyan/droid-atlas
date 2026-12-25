@@ -8,6 +8,7 @@ import { render } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { signal } from "@preact/signals";
 import { App, NavBar } from "./app.tsx";
+import { withEarly } from "./catalog/early.ts";
 import { buildVocabulary } from "./catalog/filters.ts";
 import { CatalogError, createOnDemand, sha256 } from "./catalog/load.ts";
 import { buildModel } from "./catalog/model.ts";
@@ -63,7 +64,7 @@ const VERSION_FILE = import.meta.env.DEV ? versionFile(window.location.search) :
 
 async function start(): Promise<Services> {
   const dataRoot = DATA_ROOT;
-  const fetcher = quietLimited((url, init) => fetch(url, init), QUIET_MS);
+  const fetcher = quietLimited(withEarly((url, init) => fetch(url, init)), QUIET_MS);
   const stored = await prepareLaunch(dataRoot);
   let build = stored ? await loadCatalog(dataRoot, VERSION_FILE, storedFetch(dataRoot, stored) ?? fetcher, sha256, stored).catch(() => null) : null;
   if (!build) {

@@ -1,6 +1,6 @@
 import { resolve } from "node:path";
 import { defineConfig } from "vitest/config";
-import { contentSecurityPolicy, entryAddresses, pageTemplate, serviceWorker, siteFiles } from "./build/shell.ts";
+import { contentSecurityPolicy, entryAddresses, pageTemplate, scriptFirst, serviceWorker, siteFiles } from "./build/shell.ts";
 import { readCheckout, siteVersion } from "./build/site-version.ts";
 
 /**
@@ -17,7 +17,7 @@ export default defineConfig({
   define: {
     __SITE_VERSION__: JSON.stringify(siteVersion(process.env, () => readCheckout(resolve(import.meta.dirname, "..")))),
   },
-  plugins: [pageTemplate(), contentSecurityPolicy(), siteFiles(), entryAddresses(), serviceWorker()],
+  plugins: [pageTemplate(), contentSecurityPolicy(), scriptFirst(), siteFiles(), entryAddresses(), serviceWorker()],
   server: {
     host: "127.0.0.1",
     port: 4320,
