@@ -7,8 +7,8 @@
 
 import type { Page, Route } from "@playwright/test";
 import { expect, test } from "../lib/fixtures.ts";
-import { loadBuild } from "../lib/catalog.ts";
-import { launch, openFilters } from "../lib/app.ts";
+import { detailsOf, loadBuild } from "../lib/catalog.ts";
+import { launch, openFilters, sheet } from "../lib/app.ts";
 
 const build = loadBuild();
 const START_ROLES = ["atlas", "source", "index", "github", "android", "packages"];
@@ -93,4 +93,19 @@ test("a press in the filter panel changes the counts before the rows behind it",
   const drawn = (): Promise<string[]> => page.evaluate(() => (window as unknown as { drawn: string[] }).drawn);
   await expect.poll(async () => (await drawn()).includes("rows")).toBe(true);
   expect((await drawn())[0]).toBe("panel");
+});
+
+test("a description that arrives late moves nothing under it", async ({ page }) => {
+  const app = build.apps.find((candidate) => candidate.fdroid && detailsOf(build, candidate.id, "fdroid")?.description?.trim());
+  if (!app) throw new Error("the build has an app with a description");
+  await page.route("**/details/**", async (route) => {
+    await page.waitForTimeout(1200);
+    await route.continue();
+  });
+  await launch(page, `#/all?app=${app.id}`);
+  const below = (): Promise<number> => sheet(page).getByRole("region", { name: "Get it", exact: true }).evaluate((element) => element.getBoundingClientRect().top - (element.closest("dialog, aside")?.querySelector("h2")?.getBoundingClientRect().top ?? 0));
+  await expect(sheet(page).getByText("Loading…", { exact: true })).toBeVisible();
+  const before = await below();
+  await expect(sheet(page).getByText("Loading…", { exact: true })).toHaveCount(0);
+  expect(Math.abs(await below() - before)).toBeLessThanOrEqual(1);
 });

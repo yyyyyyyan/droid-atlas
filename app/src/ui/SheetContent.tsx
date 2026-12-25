@@ -16,7 +16,7 @@
  */
 
 import type { ComponentChildren } from "preact";
-import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { iconOwner, iconSourceWords } from "../catalog/credits.ts";
 import { abilitiesFor, detailsSource, factLinkName, factsFor, hasStatistics, licenseLinks, ownerOthers, pricingLabel, privilegeWarning, sheetChips, statisticsFor, type Fact, type FactLink, type Statistics, valueLink } from "../catalog/facts.ts";
 import type { DetailsRead, IconRecord } from "../catalog/load.ts";
@@ -348,6 +348,9 @@ function ListingBlock({ listing, entry }: { listing: Listing; entry: Entry }) {
   );
 }
 
+/** A description here this soon has come with the details, and nobody has seen the room kept for it. */
+const AT_ONCE_MS = 200;
+
 /**
  * What the entry is: its summary and its long description, each with who it
  * is from. When both are from one source the name is said once, under the
@@ -365,20 +368,30 @@ function Described({ entry, actions, description }: { entry: Entry; actions: Act
   const creditFollows = summary !== null && (blocks.length > 0 ? first?.origin === summary.origin : description.state === "loading" && asked.some((origin) => origin === summary.origin));
   const page = first ? actions.find((action) => action.kind === "store" && action.id.startsWith(`${first.origin}:`))?.webHref ?? null : null;
   const name = first ? originName(model, first.origin) : "";
+  /* What stands under a description must not move when it arrives. Nine in ten are long and show the same height; under one that came at once, a short one takes the room it needs. */
+  const since = useRef(performance.now());
+  const [waited, setWaited] = useState(false);
+  useLayoutEffect(() => {
+    if (description.state === "loading") since.current = performance.now();
+    else setWaited(performance.now() - since.current > AT_ONCE_MS);
+  }, [description.state]);
+  const room = asked.length > 0 && (description.state === "loading" || waited);
   return (
     <>
       {summary && <p class="sheet-summary" dir="auto">{summary.value}</p>}
       {summary && !creditFollows && <p class="credit">From {originName(model, summary.origin)}</p>}
-      {asked.length > 0 && description.state === "loading" && <p class="credit-note" role="status">Loading…</p>}
-      {description.state === "failed" && <NotLoaded loaded={description} what="description" />}
-      {first && blocks.length > 0 && (
-        <div class="sheet-desc">
-          <Description blocks={blocks} />
-          <p class="credit">
-            From {page ? <a href={page} target="_blank" rel="noopener">{name}</a> : name}{isExcerpt(first.text) && " · excerpt"}
-          </p>
-        </div>
-      )}
+      <div class={room ? "desc-room" : undefined}>
+        {asked.length > 0 && description.state === "loading" && <p class="credit-note" role="status">Loading…</p>}
+        {description.state === "failed" && <NotLoaded loaded={description} what="description" />}
+        {first && blocks.length > 0 && (
+          <div class="sheet-desc">
+            <Description blocks={blocks} />
+            <p class="credit">
+              From {page ? <a href={page} target="_blank" rel="noopener">{name}</a> : name}{isExcerpt(first.text) && " · excerpt"}
+            </p>
+          </div>
+        )}
+      </div>
     </>
   );
 }

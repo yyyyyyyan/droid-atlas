@@ -222,6 +222,8 @@ html.has-keyboard .sheet-meta { display: none; }
 .note-edit label { color: inherit; }
 
 .sheet-desc { margin-top: 14px; }
+/* As tall as a long description that is shown in part, with "Read more" and its credit. */
+.desc-room { display: flow-root; min-height: 220px; }
 /* The description is reading text: the size and contrast of the summary above it, in paragraphs and lists. */
 .sheet-desc .desc { font-size: 15.5px; line-height: 1.5; color: var(--text); }
 .desc-blocks { white-space: normal; }
