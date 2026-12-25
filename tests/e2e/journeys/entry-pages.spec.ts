@@ -138,7 +138,7 @@ test("an ability's page names every app that has it and says how many have no an
     const silent = REAL_APPS.filter((app) => ANSWERS[app.id]?.unknown.includes(id) ?? !(id === "no-internet" && app.atlas.facets.noInternet !== null)).length;
     const note = attribute(text, /<p class="credit">([^<]+)<\/p>/) ?? "";
     expect(note, id).toMatch(/packages state this/);
-    if (silent > 0) expect(note, id).toContain(`so ${silent.toLocaleString("en")} ${silent === 1 ? "app" : "apps"} with no answer`);
+    if (silent > 0) expect(note, id).toContain(`For ${silent.toLocaleString("en")} other ${silent === 1 ? "app" : "apps"} it is unknown.`);
     else expect(note, id).not.toContain("no answer");
     expect(phone, id).toContain(`href="./can/${id}"`);
   }
