@@ -107,7 +107,8 @@
 }
 .sheet-grab .bsheet-handle { opacity: 0.7; }
 .sheet-grab:focus-visible { outline-offset: -4px; border-radius: 28px 28px 0 0; }
-.sheet-close { position: relative; z-index: 2; }
+.sheet-close, .sheet-hand-on { position: relative; z-index: 2; }
+.sheet-hand-on { margin-left: auto; }
 /* The strip's controls stand against the sheet's top edge, where a ring outside them would be cut off. */
 .sheet-top .icon-btn:focus-visible { outline-offset: -3px; }
 

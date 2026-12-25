@@ -311,11 +311,23 @@ test("Copy, Share and the title's canonical address follow the app on screen, wi
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(address);
   await sheet(page).getByRole("button", { name: "Share", exact: true }).click();
   expect(await page.evaluate(() => (window as unknown as { shared: { url: string }[] }).shared.map((data) => data.url))).toEqual([address]);
+  const handOn = sheet(page).getByRole("button", { name: "Share this app", exact: true });
+  await expect(handOn, "in sight as the details open").toBeInViewport({ ratio: 1 });
+  await handOn.click();
+  expect(await page.evaluate(() => (window as unknown as { shared: { url: string }[] }).shared.map((data) => data.url))).toEqual([address, address]);
   if (SITE !== null) {
     await expect(page.locator("link[rel=canonical]")).toHaveAttribute("href", `${SITE}${PAGE.slice(1)}`);
     await closeSheetButton(page).click();
     await expect(page.locator("link[rel=canonical]")).toHaveAttribute("href", `${SITE}cat/${APP.atlas.category}`);
   }
+});
+
+test("where the browser has no share sheet, the control at the top of the details copies the app's address", async ({ page, context, baseURL }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.addInitScript(() => Object.defineProperty(navigator, "share", { configurable: true, value: undefined }));
+  await launch(page, sheetHash(APP));
+  await sheet(page).getByRole("button", { name: "Copy link to this app", exact: true }).click();
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(`${baseURL?.replace(/\/$/, "")}${PAGE}`);
 });
 
 test("the manifest and the icons are found from every address the app shows", async ({ page, request }) => {

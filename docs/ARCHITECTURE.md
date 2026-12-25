@@ -602,7 +602,8 @@ sees a hash, so the path in front of it says the one thing they need to know:
   `#/can/<id>` becomes `#/all?f=<id>` on arrival, as `#/app/<id>` becomes a
   list with the app open; an ability this catalog has no app for is "Not
   found". With a hash, the hash decides.
-- Share, Copy link and the QR code hand out `/app/<id>`. Links with a hash
+- Share, at the top of an app's details and at their end, Copy link and the QR
+  code hand out `/app/<id>`. Links with a hash
   keep working.
 - A path is shown or handed out only where a page stands. An app whose id can
   have no page (§ Entry pages, Ids) keeps the root in the bar and is handed
