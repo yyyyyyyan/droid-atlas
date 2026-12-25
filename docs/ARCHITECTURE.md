@@ -889,7 +889,9 @@ with `sitemap.xml`, `robots.txt` and `404.html`, and
   the start page says that it needs the script.
 - **Cautions.** An app's page states every caution its details state, in the
   same words and before the links: the labels, the sentence on privileged
-  access, and each fact with who states it (`catalog/cautions.ts`). They are
+  access, and each fact with who states it (`catalog/cautions.ts`). A label
+  names nobody, so the fact behind it stands under it with its source, as in
+  the details; a tag that only a list gives is such a fact too. They are
   taken by tone from the functions the details are drawn from, so a new
   caution is on both. The reason an index gives for an anti-feature is that
   index's text, and is left to the app.

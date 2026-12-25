@@ -166,13 +166,26 @@ test("a page states every caution the app's own details state, before its links"
       ...[...panel.querySelectorAll(".fchip-caution, .fchip-alert, .sheet-warning")].map((node) => [node.textContent?.trim() ?? ""]),
       ...[...panel.querySelectorAll(".fact-caution .fact-value")].map((node) => [node.textContent?.trim() ?? "", node.closest(".fact")?.querySelector("dt")?.textContent?.trim() ?? ""]),
     ]);
-    const said = await page.evaluate((text) => {
+    const { said, unnamed } = await page.evaluate((text) => {
       const article = new DOMParser().parseFromString(text, "text/html").querySelector("article");
+      const words = (selector: string): string[] => [...(article?.querySelectorAll(selector) ?? [])].map((node) => node.textContent?.trim() ?? "");
+      const facts = [...words(".fact dt"), ...words(".fact-value")];
       const links = article?.querySelector("h2");
-      return [...(article?.querySelectorAll(".fchip, .sheet-warning, .fact-value") ?? [])]
-        .filter((node) => !links || (node.compareDocumentPosition(links) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0).map((node) => node.textContent?.trim() ?? "");
+      return {
+        said: [...(article?.querySelectorAll(".fchip, .sheet-warning, .fact-value") ?? [])]
+          .filter((node) => !links || (node.compareDocumentPosition(links) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0).map((node) => node.textContent?.trim() ?? ""),
+        unnamed: [...words(".fchip").filter((label) => !facts.some((fact) => fact.startsWith(label))), ...words(".fact").filter((_, at) => !words(".fact-source")[at])],
+      };
     }, await html(request, `/app/${app.id}`));
     stated += cautions.length;
+    expect(unnamed, `${app.id}: a caution without its source`).toEqual([]);
+    const sourceless = await sheet(page).evaluate((panel) => {
+      const shared = panel.querySelector("#sheet-facts span") !== null;
+      const facts = [...panel.querySelectorAll(".fact-caution")];
+      const named = facts.filter((line) => shared || line.querySelector(".fact-source")).flatMap((line) => [line.querySelector(".fact-value")?.textContent?.trim() ?? "", line.closest(".fact")?.querySelector("dt")?.textContent?.trim() ?? ""]);
+      return [...panel.querySelectorAll(".sheet-terms .fchip-caution, .sheet-terms .fchip-alert")].map((node) => node.textContent?.trim() ?? "").filter((label) => !named.includes(label));
+    });
+    expect(sourceless, `${app.id}: a label in the details without a fact that names its source`).toEqual([]);
     for (const words of cautions) {
       /* "Gone" marks a link, which the page leaves out; a list's own tag is worded "Uses root" where the details say "Root". */
       if (words[0] === "Gone") continue;

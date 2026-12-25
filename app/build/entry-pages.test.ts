@@ -241,10 +241,21 @@ describe("cautions", () => {
     }
   });
 
-  test("each is said once, and an app that calls for none has none", () => {
+  test.each(Object.entries(KINDS))("%s: the page names who says so", (_, [subject]) => {
+    const { evidence: stated, facets: { archived, root, openness, paid } } = subject;
+    const unstated = (openness !== "open-source" && openness !== null && stated.openness.length === 0) || (paid && stated.pricing.length === 0) || (root && stated.root.length === 0) || (archived && stated.archived.length === 0);
+    const list: SourceInfo = { ...SHIZUKU, id: foss, name: "Android FOSS" };
+    const html = render(source([{ ...subject, id: "org.a" }], { sources: [SHIZUKU, list] }), "app/org.a");
+    const badges = [...html.matchAll(/<span class="fchip[^"]*">([^<]+)<\/span>/g)].map((match) => match[1] ?? "");
+    const facts = [...html.matchAll(/<dt>([^<]+)<\/dt><dd[^>]*><span[^>]*>([^<]+)<\/span><span class="fact-source">([^<]*)<\/span>/g)].map(([, label, value, by]) => ({ label, value, by }));
+    for (const badge of unstated ? [] : badges) expect(facts.some(({ label, value }) => label === badge || value === badge || value?.startsWith(badge)), badge).toBe(true);
+    for (const { by } of facts) expect(["Android FOSS", "GitHub", "F-Droid"]).toContain(by);
+  });
+
+  test("a warning is one label and one fact with its source, whoever repeats it, and an app that calls for none has none", () => {
     const [subject] = KINDS["closed source with root"] ?? [];
     const texts = said(render(source([{ ...(subject as App), id: "org.a", listings: [listing({ tags: ["root", "closed-source"] })] }]), "app/org.a"));
-    expect(texts.filter((text) => /root|closed/i.test(text))).toEqual(["Closed source", "Root", "Closed source, with root access."]);
+    expect(texts.filter((text) => /root|closed|code|foss/i.test(text))).toEqual(["Closed source", "Root", "Closed source, with root access.", "Code", "Closed source", foss, "Root", "Uses root access", foss]);
     expect(render(source([make({ id: "org.a", name: "A", listings: [listing({ tags: ["recommended"] })] })]), "app/org.a")).not.toMatch(/fchip|sheet-warning|class="fact|Recommended/);
   });
 });
