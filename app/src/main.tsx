@@ -7,7 +7,7 @@
 import { render } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { signal } from "@preact/signals";
-import { App, NavBar } from "./app.tsx";
+import { App, NavBar, partFor } from "./app.tsx";
 import { withEarly } from "./catalog/early.ts";
 import { buildVocabulary } from "./catalog/filters.ts";
 import { CatalogError, createOnDemand, sha256 } from "./catalog/load.ts";
@@ -21,7 +21,7 @@ import { watchInstall } from "./state/install.ts";
 import { PRODUCT_NAME } from "./product.ts";
 import { browserEnv, catalogPlaces, currentHash } from "./router/browser.ts";
 import { Router, type Navigation, type ScrollPlan } from "./router/router.ts";
-import { destinationOf, parseHash, placeOf, type Route } from "./router/route.ts";
+import { destinationOf, parseHash, placeOf, type Place, type Route } from "./router/route.ts";
 import { ServicesContext, type Services } from "./services.ts";
 import { SITE_ROOT } from "./site.ts";
 import { createPinsStore } from "./state/pins.ts";
@@ -31,6 +31,7 @@ import { listenForStorageChanges } from "./state/storage.ts";
 import { createLastVisit, createVisitStore } from "./state/visit.ts";
 import { Mark } from "./ui/Icon.tsx";
 import { whenIdle } from "./ui/idle.ts";
+import { bringParts } from "./ui/later.ts";
 import { captureScroll } from "./ui/scroll.ts";
 import "./styles/index.css";
 
@@ -42,6 +43,8 @@ const savedStore = createSavedStore();
 const visit = createLastVisit(createVisitStore());
 /** How long after the first view the owner and license index waits for an idle moment before it is built anyway. */
 const FACT_INDEX_WITHIN_MS = 3000;
+/** The same for the parts of the app no first view needs (`ui/later.ts`). */
+const PARTS_WITHIN_MS = 3000;
 applySettings(settings);
 listenForStorageChanges();
 watchInstall();
@@ -62,7 +65,14 @@ function readTo(): ScrollPlan | null {
 
 const VERSION_FILE = import.meta.env.DEV ? versionFile(window.location.search) : "version.json";
 
+/** Waits for the part a place needs, as long as any request may stay silent. */
+async function partAt(place: Place): Promise<void> {
+  const part = partFor(place);
+  if (part) await Promise.race([part.bring(), new Promise((resolve) => setTimeout(resolve, QUIET_MS))]);
+}
+
 async function start(): Promise<Services> {
+  void partAt(placeOf(parseHash(currentHash())));
   const dataRoot = DATA_ROOT;
   const fetcher = quietLimited(withEarly((url, init) => fetch(url, init)), QUIET_MS);
   const stored = await prepareLaunch(dataRoot);
@@ -91,6 +101,7 @@ async function start(): Promise<Services> {
     noteVisit(next);
     navigation.value = next;
   });
+  await partAt(placeOf(first.route));
   return {
     model,
     vocabulary,
@@ -178,6 +189,17 @@ function Boot() {
     requestAnimationFrame(() => requestAnimationFrame(() => performance.mark("atlas:first-view")));
     afterLaunch(DATA_ROOT, shown);
   }, [shown]);
+  useEffect(() => {
+    if (!model) return undefined;
+    let cancel = (): void => undefined;
+    const frame = requestAnimationFrame(() => requestAnimationFrame(() => {
+      cancel = whenIdle(bringParts, PARTS_WITHIN_MS);
+    }));
+    return () => {
+      cancelAnimationFrame(frame);
+      cancel();
+    };
+  }, [model]);
   /* The owner and license index is built while the page is idle after the first view, so neither that view nor the first app opened waits for it; whatever needs it sooner builds it then. */
   useEffect(() => {
     if (!model) return undefined;

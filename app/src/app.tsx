@@ -6,7 +6,7 @@
 
 import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef } from "preact/hooks";
-import { buildHash, destinationOf, destinationRoot, levelKey, placeOf, sheetOf, type Destination, type Route } from "./router/route.ts";
+import { buildHash, destinationOf, destinationRoot, levelKey, placeOf, sheetOf, type Destination, type Place, type Route } from "./router/route.ts";
 import { abilityTitle, isAbility, QUESTION } from "./catalog/abilities.ts";
 import { nameInId } from "./lib/format.ts";
 import { PRODUCT_NAME } from "./product.ts";
@@ -17,24 +17,21 @@ import { asksForKeyboardHelp, KeyboardHelp, openKeyboardHelp } from "./ui/Keyboa
 import { isPlainClick } from "./ui/Link.tsx";
 import { watchKeyboard } from "./ui/keyboard.ts";
 import { PullToRefresh } from "./ui/PullToRefresh.tsx";
+import { later, type Later } from "./ui/later.ts";
 import { watchInput } from "./ui/modality.ts";
 import { applyScroll, captureScroll, expectAnchor } from "./ui/scroll.ts";
 import { Sheet } from "./ui/Sheet.tsx";
 import { Tip } from "./ui/Tip.tsx";
 import { UndoBar } from "./ui/UndoBar.tsx";
 import { ReloadPrompt } from "./ui/UpdateStatus.tsx";
-import { AboutSources } from "./views/About.tsx";
+import { Waiting } from "./ui/Waiting.tsx";
 import { AboutHome } from "./views/AboutHome.tsx";
 import { Explore } from "./views/Explore.tsx";
-import { DataHealth } from "./views/Health.tsx";
-import { IconCredits } from "./views/IconCredits.tsx";
 import { AllLevel, CategoryLevel, LensLevel, RegionLevel } from "./views/Levels.tsx";
 import { NotFound } from "./views/NotFound.tsx";
-import { PhoneLevel } from "./views/Phone.tsx";
+import { drawing, PhoneLevel } from "./views/Phone.tsx";
 import { Saved } from "./views/Saved.tsx";
 import { focusSearch, Search } from "./views/Search.tsx";
-import { SettingsView } from "./views/Settings.tsx";
-import { LicenseText, ThirdPartyNotices } from "./views/TextPage.tsx";
 
 const SCROLL_SETTLE_MS = 150;
 
@@ -44,6 +41,15 @@ const DESTINATIONS: { id: Destination; label: string; icon: IconName }[] = [
   { id: "saved", label: "Saved", icon: "bookmark" },
   { id: "about", label: "About", icon: "info" },
 ];
+
+/** Settings and the pages below About, which no first view needs. */
+const pages = later(() => import("./views/pages.ts"));
+
+/** The part of the app a place needs besides the app's own script. */
+export function partFor(place: Place): Later<unknown> | null {
+  if (place.kind === "phone") return drawing;
+  return place.kind === "settings" || place.kind === "license" || (place.kind === "about" && place.page !== "home") ? pages : null;
+}
 
 interface Resolved {
   view: ComponentChildren;
@@ -55,6 +61,8 @@ interface Resolved {
 function resolveView(services: Services, route: Route): Resolved {
   const { model, vocabulary } = services;
   const place = placeOf(route);
+  const loaded = pages.part.value;
+  const waiting = <div class="view view-page"><Waiting part={pages} /></div>;
   switch (place.kind) {
     case "explore":
       return { view: <Explore />, title: null, list: false };
@@ -82,15 +90,15 @@ function resolveView(services: Services, route: Route): Resolved {
     case "saved":
       return { view: <Saved />, title: "Saved", list: true };
     case "settings":
-      return { view: <SettingsView />, title: "Settings", list: false };
+      return { view: loaded ? <loaded.SettingsView /> : waiting, title: "Settings", list: false };
     case "about":
-      if (place.page === "icons") return { view: <IconCredits />, title: "Icon credits", list: false };
-      if (place.page === "health") return { view: <DataHealth />, title: "Data health", list: false };
-      if (place.page === "sources") return { view: <AboutSources />, title: "Sources and licenses", list: false };
-      if (place.page === "notices") return { view: <ThirdPartyNotices />, title: "Third-party licenses", list: false };
+      if (place.page === "icons") return { view: loaded ? <loaded.IconCredits /> : waiting, title: "Icon credits", list: false };
+      if (place.page === "health") return { view: loaded ? <loaded.DataHealth /> : waiting, title: "Data health", list: false };
+      if (place.page === "sources") return { view: loaded ? <loaded.AboutSources /> : waiting, title: "Sources and licenses", list: false };
+      if (place.page === "notices") return { view: loaded ? <loaded.ThirdPartyNotices /> : waiting, title: "Third-party licenses", list: false };
       return { view: <AboutHome />, title: "About", list: false };
     case "license":
-      return { view: <LicenseText id={place.id} />, title: "License", list: false };
+      return { view: loaded ? <loaded.LicenseText id={place.id} /> : waiting, title: "License", list: false };
     case "share":
       return {
         view: <NotFound message={`No app has the id “${place.id}”.`} search={nameInId(place.id)} />,
