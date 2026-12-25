@@ -1281,7 +1281,7 @@ higher for the same file (79.46 against 78.67 kB on 2026-11-17).
 
 | | Budget |
 |---|---|
-| App JavaScript | 105 kB |
+| App JavaScript | 106 kB |
 | Of it, a first view | 88 kB |
 | `catalog.json` | 450 kB |
 | One details shard | 40 kB |
