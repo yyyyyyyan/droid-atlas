@@ -866,8 +866,8 @@ try {
     check(true, "an address with .html behind it, which the host would redirect, opens the app");
     const packages = join(dist, "data/c", liveDir, "sources/packages.json");
     if (existsSync(packages)) {
-      const answers = Object.values((JSON.parse(readFileSync(packages, "utf8")) as { apps: Record<string, { yes: string[] }> }).apps);
-      const ability = answers.flatMap((answer) => answer.yes)[0] ?? "";
+      const answers = (JSON.parse(readFileSync(packages, "utf8")) as { apps: ({ yes: string[] } | null)[] }).apps;
+      const ability = answers.flatMap((answer) => answer?.yes ?? [])[0] ?? "";
       await open(`can/${ability}`, `location.pathname === '/can/${ability}' && location.hash === '#/all?f=${ability}' && ${ROWS} > 0`);
       check(true, "offline, an ability's address opens the list of its apps");
       await open("phone", "location.pathname === '/phone' && location.hash === '#/phone' && Boolean(document.querySelector('.view-phone'))");

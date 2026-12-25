@@ -21,7 +21,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node
 import { dirname, join } from "node:path";
 import { joinCatalog, SOURCE_PRIORITY } from "../../schema/join.ts";
 import type { App, Catalog, Category, Region } from "../../schema/catalog.ts";
-import type { AtlasPart, GithubPart, IconRecord, IndexPart, Manifest, PackagesPart, SourcePart } from "../../schema/parts.ts";
+import type { AtlasPart, GithubPart, IconRecord, IndexPart, Manifest, PackageAnswers, SourcePart } from "../../schema/parts.ts";
 import { ABILITIES, abilityTitle, choiceLabel, PLACE_LABELS, QUESTION, readPackages, type AbilityId } from "../src/catalog/abilities.ts";
 import { RENAMED_CATEGORIES } from "../src/catalog/former.ts";
 import { cautionsFor } from "../src/catalog/cautions.ts";
@@ -42,7 +42,7 @@ export interface EntrySource {
   /** Each app's icon record, by the app's id. */
   icons: ReadonlyMap<string, IconRecord>;
   /** What the apps' packages declare; null in a build that does not say. */
-  packages: PackagesPart["apps"] | null;
+  packages: PackageAnswers | null;
   /** Whether the site ships the text of a license. */
   hasLicenseText(id: string): boolean;
 }
@@ -474,7 +474,7 @@ export function readSource(data: string, version = "version.json"): EntrySource 
   return {
     catalog: joinCatalog({ atlas, github, sources, indexes: parts<IndexPart>("index") }),
     attribution: Object.fromEntries(sources.map((part) => [part.info.id, part.header.attribution])),
-    packages: packages === undefined ? null : readPackages(packages),
+    packages: packages === undefined ? null : readPackages(packages, atlas.apps),
     icons: iconsByApp(credits?.icons ?? []),
     hasLicenseText: (id) => /^[A-Za-z0-9.+-]+$/.test(id) && existsSync(join(data, "licenses", `${id}.txt`)),
   };
