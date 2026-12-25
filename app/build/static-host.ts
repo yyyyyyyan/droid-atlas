@@ -13,7 +13,14 @@ export type HostAnswer =
   | { status: 200 | 404; /** The file to send; null for a 404 the site has no page for. */ file: string | null }
   | { status: 307; location: string };
 
-const isFile = (path: string): boolean => statSync(path, { throwIfNoEntry: false })?.isFile() ?? false;
+function isFile(path: string): boolean {
+  try {
+    return statSync(path).isFile();
+  } catch {
+    /* No such file, or a name longer than a file can have. */
+    return false;
+  }
+}
 
 /** `url` is a request's path and query, as it arrives. */
 export function hostAnswer(root: string, url: string): HostAnswer {

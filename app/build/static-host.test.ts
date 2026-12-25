@@ -43,3 +43,7 @@ describe("the host's answers", () => {
     }
   });
 });
+
+test("a name longer than a file can have is an address nothing stands at", () => {
+  expect(hostAnswer(import.meta.dirname, `/${"a".repeat(300)}`)).toEqual({ status: 404, file: null });
+});

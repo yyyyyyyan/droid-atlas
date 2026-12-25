@@ -11,6 +11,7 @@ import AxeBuilder from "@axe-core/playwright";
 import type { APIRequestContext, Page } from "@playwright/test";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { servable } from "../../../app/src/router/address.ts";
 import { expect, test } from "../lib/fixtures.ts";
 import { back, closeSheetButton, launch, ready, resultList, rowOf, sheet, snapshot, typeHash } from "../lib/app.ts";
 import { sheetHash } from "../lib/catalog.ts";
@@ -107,7 +108,7 @@ test.describe("without script", () => {
 
 test("every app, category and region has a page of its own that answers 200", async ({ request }) => {
   const held = CATEGORIES.filter((category) => appsInCategory(category.id).length > 0);
-  const addresses = [...build.apps.map((app) => `/app/${app.id}`), ...held.map((category) => `/cat/${category.id}`), ...new Set(held.map((category) => `/region/${category.region}`))];
+  const addresses = [...build.apps.filter((app) => servable(app.id)).map((app) => `/app/${app.id}`), ...held.map((category) => `/cat/${category.id}`), ...new Set(held.map((category) => `/region/${category.region}`))];
   await inTurns(addresses, async (address) => {
     const response = await request.get(address, { maxRedirects: 0 });
     expect(response.status(), address).toBe(200);
