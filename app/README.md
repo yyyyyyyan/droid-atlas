@@ -160,7 +160,8 @@ UI helpers worth knowing before changing a screen:
 - `ui/Lead.tsx` — what an app list opens with in a build that says what the
   packages declare: the question that leads to the choices, or the sentence
   they make. It scrolls away; the sticky bar does not. While it is a sentence
-  it holds the count and the choices, so the bar has neither.
+  it holds the count and the choices, so the bar has neither, and the bar has
+  the pin toggle (`ui/PinToggle.tsx`), beside Sort where no other filter is on.
 - `ui/AppList.tsx` — the list every list screen is. Its sticky bar is one row
   of tools (Filters, Sort) running on into quick-filter chips, and, only
   while something narrows the list, a second 36 px row with the result count

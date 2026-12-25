@@ -636,6 +636,11 @@ be taken away there too, except the page's own. On a wide screen
 the panel stands at the side of the window over a page left bright, so the
 list is seen to change beside it.
 
+While a sentence stands over a list, the list has the pin toggle of Search
+(`ui/PinToggle.tsx`). The pin holds the whole question, with what the page
+itself stands for (a category, a filter), and opens in Search, where pins are
+kept, with the same apps. Saved has no toggle: no query names its apps.
+
 One line above the rows says whose word the answers are and how many apps have
 none (`abilityNote`; `COPY.md`). A row says what is so of its app for each
 ability in force, in place of the category: "9 switches · No camera
