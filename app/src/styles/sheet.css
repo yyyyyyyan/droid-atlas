@@ -106,6 +106,10 @@
   touch-action: none;
 }
 .sheet-grab .bsheet-handle { opacity: 0.7; }
+/* In a narrow window the way to the next app reaches the middle, so the handle stands beside it. */
+@media (max-width: 359.98px) {
+  .sheet-grab .bsheet-handle { translate: 38px 0; }
+}
 .sheet-grab:focus-visible { outline-offset: -4px; border-radius: 28px 28px 0 0; }
 .sheet-close, .sheet-hand-on { position: relative; z-index: 2; }
 .sheet-hand-on { margin-left: auto; }
