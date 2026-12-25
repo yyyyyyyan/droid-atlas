@@ -139,7 +139,7 @@ test("an ability's page names every app that has it and says how many have no an
     const note = attribute(text, /<p class="credit">([^<]+)<\/p>/) ?? "";
     expect(note, id).toMatch(/packages state this/);
     if (silent > 0) expect(note, id).toContain(`For ${silent.toLocaleString("en")} other ${silent === 1 ? "app" : "apps"} it is unknown.`);
-    else expect(note, id).not.toContain("no answer");
+    else expect(note, id).not.toContain("unknown");
     expect(phone, id).toContain(`href="./can/${id}"`);
   }
   expect((await request.get("/can/none")).status()).toBe(404);
