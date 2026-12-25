@@ -109,6 +109,7 @@
 .sheet-grab:focus-visible { outline-offset: -4px; border-radius: 28px 28px 0 0; }
 .sheet-close, .sheet-hand-on { position: relative; z-index: 2; }
 .sheet-hand-on { margin-left: auto; }
+.sheet-hand-on.is-said { display: flex; align-items: center; gap: 5px; width: auto; padding: 0 8px; font: 600 13px/1 var(--font-ui); }
 /* The strip's controls stand against the sheet's top edge, where a ring outside them would be cut off. */
 .sheet-top .icon-btn:focus-visible { outline-offset: -3px; }
 

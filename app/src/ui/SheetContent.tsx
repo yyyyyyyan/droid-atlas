@@ -411,8 +411,8 @@ export function HandOn({ entry }: { entry: Entry }) {
     return undefined;
   };
   return (
-    <button type="button" class="icon-btn sheet-hand-on" aria-label={label} onClick={() => void press()}>
-      <Icon name={copied ? "check" : "share"} size={20} /><Tip text={sends ? "Share" : "Copy link"} at="end" />
+    <button type="button" class={`icon-btn sheet-hand-on${copied ? " is-said" : ""}`} aria-label={label} onClick={() => void press()}>
+      <Icon name={copied ? "check" : "share"} size={20} />{copied && <span aria-hidden="true">Copied</span>}<Tip text={sends ? "Share" : "Copy link"} at="end" />
     </button>
   );
 }
