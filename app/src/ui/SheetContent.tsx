@@ -18,7 +18,7 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { iconOwner, iconSourceWords } from "../catalog/credits.ts";
-import { abilitiesFor, detailsSource, factLinkName, factsFor, hasStatistics, licenseLinks, ownerOthers, pricingLabel, privilegeWarning, statisticsFor, termChips, valueLink, type Fact, type FactLink, type Statistics } from "../catalog/facts.ts";
+import { abilitiesFor, detailsSource, factLinkName, factsFor, hasStatistics, licenseLinks, ownerOthers, pricingLabel, privilegeWarning, sheetChips, statisticsFor, type Fact, type FactLink, type Statistics, valueLink } from "../catalog/facts.ts";
 import type { DetailsRead, IconRecord } from "../catalog/load.ts";
 import { originName, type Entry } from "../catalog/model.ts";
 import type { Listing, ListingTag } from "../catalog/schema.ts";
@@ -575,7 +575,7 @@ export function SheetContent({ entry }: { entry: Entry }) {
 
   const facts = factsFor(model, entry);
   const statistics = statisticsFor(model, entry);
-  const chips = termChips(entry);
+  const chips = sheetChips(entry);
   const warning = privilegeWarning(entry);
   const author = app.index.find((index) => index.author)?.author ?? null;
   const shared = detailsSource(facts);
