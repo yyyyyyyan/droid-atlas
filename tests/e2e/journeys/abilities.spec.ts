@@ -466,8 +466,8 @@ test("a region narrowed to one of its categories: the line counts that category'
 });
 
 test("a version name as long as one can be wraps in an app's details and widens nothing", async ({ page }) => {
-  const app = holding("tile").find((candidate) => PACKAGES?.[candidate.id]?.read?.permissions !== undefined);
-  needs(app !== undefined, "app read with a switch and its permissions");
+  const app = APPS.find((candidate) => candidate.fdroid && PACKAGES?.[candidate.id]?.read?.permissions !== undefined);
+  needs(app !== undefined, "app on F-Droid whose package was read with its permissions");
   if (!app) return;
   const version = "9".repeat(256);
   await serveChanged(page, build, [{
@@ -481,10 +481,14 @@ test("a version name as long as one can be wraps in an app's details and widens 
   await launch(page, `#/all?app=${app.id}`);
   await expect(sheet(page).getByRole("region", { name: /^Details/ })).toContainText(version);
   const wide = await sheet(page).evaluate((panel) => {
-    const edge = panel.getBoundingClientRect().right;
-    return [...panel.querySelectorAll(".sheet-section, .sheet-section *")].filter((element) => element.getBoundingClientRect().right > edge + 1 && !element.closest(".fade-x")).map((element) => element.className);
+    const { left, right } = panel.getBoundingClientRect();
+    const outside = (element: Element): boolean => {
+      const box = element.getBoundingClientRect();
+      return box.width > 0 && (box.right > right + 1 || box.left < left - 1);
+    };
+    return [...panel.querySelectorAll(".sheet-section, .sheet-section *")].filter((element) => outside(element) && !element.closest(".fade-x")).map((element) => element.className);
   });
-  expect(wide, "what reaches past the edge of the details").toEqual([]);
+  expect(wide, "what reaches past an edge of the details").toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 });
 
