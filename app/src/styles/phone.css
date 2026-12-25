@@ -1,8 +1,6 @@
 /*
- * The drawn phone. A closed place is laid out in Android's own units: `--dp`
- * is one of the 412 the screen is wide, so tiles, icons, sheets and corners
- * keep the proportions the platform's sources give them at any size. An open
- * place is used, not only looked at, so it is laid out in the page's px.
+ * The drawn phone. Its outline, corners and gaps are parts of its height
+ * (`--ph-h`); words and targets are in the page's px, closed and open.
  */
 
 .stage {
@@ -21,7 +19,7 @@
   aspect-ratio: 1 / 2.12;
   border: 3px solid var(--ph-edge);
   border-radius: calc(var(--ph-h) * 0.058);
-  background: var(--p-container);
+  background: var(--p-dim);
   overflow: hidden;
   container-type: size;
 }
@@ -29,7 +27,6 @@
   --ph-edge: oklch(0.45 0.012 85);
   --ph-shade: var(--p-dim);
   --ph-key: var(--p-container);
-  --ph-fill: color-mix(in oklch, var(--p-accent) 50%, var(--p-container-hi));
 }
 :root[data-theme="light"] .stage {
   --ph-edge: oklch(0.3 0.012 85);
@@ -39,149 +36,114 @@
 @media (max-width: 359.98px) and (min-height: 600px) {
   .stage { --ph-h: min(calc(100svh - var(--nav-h) - var(--safe-b) - 180px), calc((100vw - min(116px, 27vw)) * 2.12)); }
 }
-/* Its volume and power buttons. */
+/* Its volume and power buttons, and its camera. */
 .stage::before { content: ""; position: absolute; top: calc(var(--ph-h) * 0.24); left: calc(var(--ph-h) / 2.12); width: 3px; height: calc(var(--ph-h) * 0.1); border-radius: 0 2px 2px 0; background: var(--ph-edge); box-shadow: 0 calc(var(--ph-h) * 0.13) 0 var(--ph-edge); }
-.ph-screen, .ph-beside { --dp: calc(100cqw / 412); }
-.ph-screen { display: grid; grid-template-rows: 188fr 84fr 164fr 162fr 114fr 178fr; height: 100%; }
+.ph-lens { position: absolute; top: calc(var(--ph-h) * 0.014); left: 50%; width: calc(var(--ph-h) * 0.024); height: calc(var(--ph-h) * 0.024); border-radius: 50%; background: var(--ph-edge); translate: -50%; }
+
+/*
+ * The places closed. What is pressed has one tone, and nothing else has it:
+ * a place is one surface, from its sign to the arrow at its end.
+ */
+.ph-screen { display: grid; grid-template-rows: 1fr 1fr 1fr minmax(98px, 1.5fr) 1fr 1fr; gap: calc(var(--ph-h) * 0.012); height: 100%; padding: calc(var(--ph-h) * 0.05) calc(var(--ph-h) * 0.014) calc(var(--ph-h) * 0.016); }
 .ph-at { position: relative; min-width: 0; min-height: 0; }
-.ph-at > button { position: absolute; inset: 0; z-index: 1; padding: 0; border: 0; background: none; cursor: pointer; }
-.is-automation > button { top: auto; min-height: 44px; height: 100%; }
+.ph-at > button:first-child { position: absolute; inset: 0; z-index: 1; padding: 0; border: 0; background: none; cursor: pointer; }
 .ph-at > button:disabled { cursor: default; }
 .ph-at > button:focus-visible { outline: 3px solid var(--p-accent); outline-offset: -4px; border-radius: 14px; }
-.ph-draw { display: block; width: 100%; height: 100%; color: var(--p-on); font: 500 max(11px, calc(15 * var(--dp)))/1.2 var(--font-ui); }
-.ph-at .ico { --ico: calc(var(--ph-ico, 52) * var(--dp)) !important; }
+.ph-draw { display: block; height: 100%; color: var(--p-on); font: 600 15px/1.2 var(--font-ui); }
+.ph-screen .ph-draw { border-radius: calc(var(--ph-h) * 0.026); background: var(--p-container-hi); }
+.ph-screen > :last-child .ph-draw { border-radius: calc(var(--ph-h) * 0.026) calc(var(--ph-h) * 0.026) calc(var(--ph-h) * 0.04) calc(var(--ph-h) * 0.04); }
+.ph-screen .is-none .ph-draw { background: none; color: var(--p-on-2); }
+.ph-line { display: flex; align-items: center; gap: 7px; height: 100%; padding: 0 10px 0 13px; }
+.ph-line > .icon { flex: none; }
+.ph-line > .icon:last-child { margin-left: -3px; stroke-width: 2.4; }
+.ph-label { flex: none; margin-right: auto; white-space: nowrap; }
+.ph-label small { display: block; margin-top: 2px; color: var(--p-on-2); font-size: max(12px, 0.82em); font-weight: 500; font-variant-numeric: tabular-nums; }
+/* As many of them as the name leaves room for: the others wrap out of sight. */
+.ph-apps { display: flex; flex: 1; flex-wrap: wrap; justify-content: flex-end; gap: 6px; min-width: 0; height: var(--ph-ico, 34px); overflow: hidden; }
 .ph-at .place { display: block; }
-.ph-label { display: flex; align-items: center; gap: 1px; white-space: nowrap; }
-.ph-count { margin-left: 0.4em; color: var(--p-on-2); font-variant-numeric: tabular-nums; }
-.ph-at .ph-label .icon { flex: none; width: 1em; height: 1em; stroke-width: 2.6; opacity: 0.8; }
-/* The sign hangs beside a centered name, which stays in the middle. */
-.ph-about .ph-label .icon, .ph-space .ph-label .icon, .is-tv-and-car .ph-label .icon { margin-right: -1em; }
-/* Where no app of the list shows: flat and in the second text color, which still reads. */
-.ph-none { color: var(--p-on-2); }
-.is-none { --p-container-hi: var(--p-container); --ph-key: transparent; --ph-fill: var(--p-container); color: var(--p-on-2); }
-.is-none .ph-widget { background: var(--p-container-hi); outline: 2px solid var(--p-on-2); outline-offset: -2px; color: var(--p-on-2); }
+.ph-at .ico { --ico: var(--ph-ico, 34px) !important; }
+.ph-on { display: inline-flex; align-items: center; gap: 4px; padding: 5px 7px; border-radius: 14px; background: var(--p-accent); color: var(--p-on-accent); }
 
-/* What was chosen, wherever it is shown: the accent fill, a check mark and the choice's picture. */
-.ph-on { display: inline-flex; align-items: center; justify-content: center; gap: calc(7 * var(--dp)); }
-.ph-on .icon { width: calc(27 * var(--dp)); height: calc(27 * var(--dp)); }
-.stage .is-on { background: var(--p-accent); color: var(--p-on-accent); }
-
-/* The shade: the clock, the brightness, a row of tiles, and a notification under them. */
-.is-quick-settings .ph-draw, .ph-at.is-automation { background: var(--ph-shade); }
-.is-quick-settings .ph-draw { padding: 0 calc(16 * var(--dp)); }
-.ph-status { position: relative; display: flex; align-items: center; justify-content: space-between; height: calc(40 * var(--dp)); padding: 0 calc(12 * var(--dp)); }
-.ph-status b { font-weight: 600; font-variant-numeric: tabular-nums; }
-.ph-status svg { width: calc(50 * var(--dp)); height: auto; fill: currentColor; }
-.ph-open .ph-status { height: 24px; flex: none; margin-bottom: -6px; padding: 0 8px; font-size: 12px; }
-.ph-open .ph-status svg { width: 36px; }
-.ph-open .ph-lens { width: 14px; height: 14px; }
-.ph-pill { position: absolute; z-index: 2; bottom: 5px; left: 50%; width: 27%; height: 3px; border-radius: 2px; background: var(--p-on); translate: -50%; pointer-events: none; }
-.ph-lens { position: absolute; left: 50%; width: calc(22 * var(--dp)); height: calc(22 * var(--dp)); border-radius: 50%; background: #000; translate: -50%; }
-.is-quick-settings .ph-label { height: max(16px, calc(26 * var(--dp))); padding: 0 calc(8 * var(--dp)); }
-.ph-at .ph-slider { height: calc(30 * var(--dp)); border-radius: calc(12 * var(--dp)); }
-.ph-slider { display: block; flex: none; height: calc(44 * var(--dp, 0.78px)); border-radius: calc(16 * var(--dp, 0.78px)); background: var(--p-container-hi); overflow: hidden; }
-.ph-slider > span { display: flex; align-items: center; justify-content: flex-end; width: 62%; height: 100%; padding-right: 10px; border-right: 3px solid var(--p-on); background: var(--ph-fill); }
-.ph-slider .icon { width: 60%; max-width: 20px; height: auto; }
-.ph-tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: calc(8 * var(--dp)); margin-top: calc(8 * var(--dp)); }
-.ph-tiles > * { display: grid !important; place-items: center; height: calc(72 * var(--dp)); border-radius: calc(36 * var(--dp)); background: var(--p-container-hi); }
-.ph-tiles { --ph-ico: 38; }
-.ph-tiles > .ph-none, .ph-four > .ph-none, .ph-row > .ph-none { grid-column: 1 / -1; }
-.ph-row > .ph-none { align-self: center; }
-.ph-tiles > .ph-tile { grid-column: span 2; border-radius: calc(24 * var(--dp)); }
-
-.ph-at.is-automation { border-radius: 0 0 calc(32 * var(--dp)) calc(32 * var(--dp)); }
-.ph-rule { --ph-ico: 34; display: flex; align-items: center; gap: calc(10 * var(--dp)); height: calc(100% - 12 * var(--dp)); margin: 0 calc(16 * var(--dp)); padding: 0 calc(20 * var(--dp)); border-radius: calc(28 * var(--dp)); background: var(--p-container-hi); }
-.ph-when { display: grid; gap: calc(2 * var(--dp)); margin-right: auto; }
-.ph-hour { display: flex; align-items: center; gap: calc(6 * var(--dp)); font-weight: 700; }
-.ph-rule .ph-when .icon { width: calc(22 * var(--dp)); height: calc(22 * var(--dp)); }
-.ph-rule .ph-when .ph-on { justify-content: flex-start; }
-.ph-rule .icon { width: calc(30 * var(--dp)); height: calc(30 * var(--dp)); }
-
-/* The home screen: a clock widget and icons. */
-.is-home-screen .ph-draw { display: grid; grid-template-columns: 1fr 1fr; align-items: center; justify-items: center; padding: calc(8 * var(--dp)) calc(24 * var(--dp)) 0; }
-.is-home-screen .ph-label { grid-column: 1 / -1; justify-self: start; }
-.ph-widget { display: grid; place-items: center; width: calc(118 * var(--dp)); height: calc(118 * var(--dp)); border-radius: 50%; background: var(--p-on-2); color: var(--p-container); }
-:root[data-theme="light"] .ph-widget { background: var(--p-accent); }
-.ph-widget svg:not(.icon) { width: 100%; fill: none; stroke: currentColor; stroke-width: 4; stroke-linecap: round; }
-.ph-widget .ph-hands { stroke-width: 7; }
-.ph-widget .ph-on { flex-wrap: wrap; padding: 0 12%; }
-.ph-four { --ph-ico: 54; display: grid; grid-template-columns: auto auto; gap: calc(12 * var(--dp)) calc(30 * var(--dp)); }
-
-/* The permission dialog, with Android's own words. */
-.ph-dialog { background: var(--ph-shade); color: var(--p-on); }
-.ph-at .ph-dialog { display: flex; flex-direction: column; align-items: center; gap: calc(4 * var(--dp)); width: calc(312 * var(--dp)); height: calc(100% - 6 * var(--dp)); margin: calc(4 * var(--dp)) auto 0; padding-top: calc(10 * var(--dp)); border-radius: calc(28 * var(--dp)); }
-.ph-asked { display: flex; color: var(--p-accent); }
-.is-none .ph-asked { color: inherit; }
-.ph-asked .icon { width: calc(28 * var(--dp)); height: calc(28 * var(--dp)); }
-.ph-about { display: flex; align-items: center; }
-.ph-about .ph-on { margin-left: calc(26 * var(--dp)); padding: 0 calc(8 * var(--dp)); border-radius: calc(14 * var(--dp)); background: var(--p-accent); color: var(--p-on-accent); }
-/* The answer in the dialog is pressed itself, so it lies over the button that opens the place. */
-.ph-choice.is-direct { position: absolute; z-index: 2; top: auto; bottom: calc(14 * var(--dp)); left: calc(66 * var(--dp)); right: calc(66 * var(--dp)); justify-content: center; height: max(44px, calc(62 * var(--dp))); min-height: 0; gap: 8px; border-radius: calc(20 * var(--dp)); background: var(--p-container-hi); font-size: max(13px, calc(17 * var(--dp))); }
-.ph-choice.is-direct > span:not(.ph-n) { flex: none; }
-@media (max-width: 359.98px) {
-  .ph-choice.is-direct { gap: 6px; padding: 0 6px; font-size: 12px; }
-}
-.ph-choice.is-direct .icon { width: 1.3em; height: 1.3em; }
+/* Permissions has one answer that is chosen here, under the strip that opens the place. */
+.is-permissions .ph-line { height: calc(100% - 54px); min-height: 44px; }
+.ph-choice.is-direct { position: absolute; z-index: 2; inset: auto 6px 6px; min-height: 44px; padding: 0 12px; border-radius: calc(var(--ph-h) * 0.02); background: var(--p-dim); }
 .ph-choice.is-direct[aria-pressed="true"] { background: var(--p-accent); }
-@media (max-width: 1023.98px) and (max-height: 699.98px), (max-height: 639.98px) {
-  .ph-asked { display: none; }
-  .ph-at .ph-dialog { padding-top: calc(6 * var(--dp)); }
+.ph-tick { display: grid; place-items: center; flex: none !important; width: 20px; height: 20px; border: 2px solid; border-radius: 6px; }
+
+/*
+ * Where the phone is tall enough each place also has the outline it has
+ * there: the shade from the top edge, a notification, a dialog, the sheet
+ * with its handle, the keyboard along the bottom edge.
+ */
+@container (min-height: 540px) {
+  .ph-screen { grid-template-rows: 108fr 72fr 94fr minmax(98px, 120fr) 94fr 94fr; padding: 0; }
+  .ph-screen > .ph-at { --ph-side: calc(var(--ph-h) * 0.014); margin-inline: var(--ph-side); }
+  /* Signs and arrows stand in one line each, however far a place is set in. */
+  .ph-screen .ph-line { padding-inline: calc(var(--ph-h) * 0.04 - var(--ph-side)) calc(var(--ph-h) * 0.034 - var(--ph-side)); }
+  .ph-screen > :is(.is-quick-settings, .is-typing) { --ph-side: 0px; }
+  .is-quick-settings .ph-draw { padding-top: calc(var(--ph-h) * 0.036); border-radius: 0 0 calc(var(--ph-h) * 0.04) calc(var(--ph-h) * 0.04); }
+  .is-automation .ph-draw { border-radius: 100px; }
+  .ph-screen > .is-permissions { --ph-side: calc(var(--ph-h) * 0.024); }
+  .is-permissions .ph-draw { border-radius: calc(var(--ph-h) * 0.038); }
+  .ph-choice.is-direct { border-radius: calc(var(--ph-h) * 0.03); }
+  .is-share-sheet .ph-draw { border-radius: calc(var(--ph-h) * 0.04) calc(var(--ph-h) * 0.04) 8px 8px; }
+  .is-share-sheet .ph-draw::before { content: ""; position: absolute; top: 7px; left: calc(50% - 14px); width: 28px; height: 3px; border-radius: 2px; background: currentColor; opacity: 0.4; }
+  .ph-screen > .is-typing .ph-draw { border-radius: 8px 8px 0 0; }
 }
-@media (max-height: 619.98px) {
-  .ph-choice.is-direct { height: 34px; bottom: calc(8 * var(--dp)); }
+
+@container (max-width: 250px) {
+  .ph-draw { font-size: 13.5px; }
+  .ph-at { --ph-ico: 26px; }
+  .ph-line { gap: 5px; padding: 0 5px 0 10px; }
+  .ph-choice.is-direct { gap: 7px; padding: 0 8px; }
 }
-
-/* The share sheet, four apps to a row. */
-.ph-at.is-share-sheet { border-radius: calc(28 * var(--dp)) calc(28 * var(--dp)) 0 0; background: var(--ph-shade); }
-.ph-handle { display: block; width: 32px; height: 4px; margin: 0 auto; border-radius: 2px; background: currentColor; opacity: 0.5; }
-.ph-at .ph-handle { position: absolute; top: calc(8 * var(--dp)); left: 50%; width: calc(32 * var(--dp)); height: calc(4 * var(--dp)); translate: -50%; }
-.ph-draw:has(.ph-share-title > .ph-on) > .ph-handle { display: none; }
-.ph-share-title { display: flex; align-items: center; gap: calc(6 * var(--dp)); height: calc(42 * var(--dp)); padding: calc(8 * var(--dp)) calc(24 * var(--dp)) 0; font-weight: 600; }
-.ph-share-title > .icon { width: calc(20 * var(--dp)); height: calc(20 * var(--dp)); }
-.ph-share-title .ph-on { margin-left: calc(6 * var(--dp)); }
-.ph-share-title .ph-on, .ph-glass .ph-on { padding: 0 calc(10 * var(--dp)); border-radius: calc(14 * var(--dp)); background: var(--p-accent); color: var(--p-on-accent); }
-.ph-row { --ph-ico: 56; display: grid; grid-template-columns: repeat(4, 1fr); justify-items: center; padding: calc(6 * var(--dp)) calc(8 * var(--dp)) 0; }
-
-/* The keyboard. */
-.ph-at.is-typing { background: var(--ph-shade); }
-.is-typing .ph-draw { padding: calc(6 * var(--dp)) calc(4 * var(--dp)); }
-.ph-keys { display: grid; gap: calc(6 * var(--dp)); }
-.ph-keys > span { display: flex; justify-content: center; gap: calc(5 * var(--dp)); }
-.ph-keys i, .ph-bottom i { display: grid; place-items: center; width: calc(35 * var(--dp)); height: calc(34 * var(--dp)); border-radius: calc(6 * var(--dp)); background: var(--ph-key); font: 500 calc(18 * var(--dp))/1 var(--font-ui); }
-.ph-keys i.is-side, .ph-bottom i { width: calc(54 * var(--dp)); background: var(--p-container-hi); font-size: calc(14 * var(--dp)); }
-.ph-at .ph-keys i .icon, .ph-at .ph-bottom i .icon { width: calc(20 * var(--dp)); height: calc(20 * var(--dp)); }
-.ph-bottom { display: flex; justify-content: center; gap: calc(6 * var(--dp)); margin-top: calc(6 * var(--dp)); }
-.ph-bottom i { border-radius: calc(18 * var(--dp)); }
-.ph-board .ph-bottom i { flex: none; height: 44px; width: 38px; border-radius: 19px; font-size: 11px; }
-.ph-bottom i.ph-dot { width: calc(32 * var(--dp)); background: var(--ph-key); font-size: calc(18 * var(--dp)); }
-.ph-board .ph-bottom i.ph-dot { display: none; }
-.ph-space .ph-on { gap: calc(3 * var(--dp)); }
-.ph-space { display: flex; align-items: center; justify-content: center; gap: calc(6 * var(--dp)); width: calc(196 * var(--dp)); height: calc(34 * var(--dp)); white-space: nowrap; border-radius: calc(18 * var(--dp)); background: var(--ph-key); }
-
+@container (max-width: 225px) {
+  .ph-screen .ph-line > .icon:first-child { display: none; }
+}
+@container (max-width: 180px) {
+  .ph-draw { font-size: 12.5px; }
+  .ph-screen .ph-at { --ph-ico: 24px; }
+  .ph-screen .ph-line { padding-left: 8px; }
+  .ph-choice.is-direct { gap: 6px; padding: 0 7px; font-size: 12.5px; }
+}
+/* The lowest windows the drawing is used in: every place keeps its 44px. */
+@media (max-height: 639.98px) {
+  .ph-screen { grid-template-rows: 1fr 1fr 1fr minmax(94px, 1.5fr) 1fr 1fr; gap: 3px; padding-top: 4px; padding-bottom: 4px; }
+  .ph-lens { display: none; }
+  .ph-draw { line-height: 1.1; }
+}
 /* What stands beside the phone, whole: drawn in units of the strip it has, 260 across. */
 .ph-beside { flex: 1; min-width: 0; height: 100%; margin-right: 10px; container-type: inline-size; }
-.ph-at.is-tv-and-car { --dp: calc(100cqw / 260); height: 100%; }
-.is-tv-and-car .ph-draw { display: flex; flex-direction: column; justify-content: center; gap: calc(180 * var(--dp)); color: var(--text); font-size: 11px; }
-.ph-at .ph-tv, .ph-at .ph-car { position: relative; display: block; width: 100%; text-align: center; }
-.is-tv-and-car .ph-label { justify-content: center; margin-top: 6px; }
-.ph-glass { display: flex; align-items: center; justify-content: center; gap: calc(14 * var(--dp)); border: 3px solid var(--ph-edge); border-radius: 9px; background: var(--p-container); color: var(--p-on); }
-.ph-at .ph-glass { --ph-ico: 100; }
+.ph-at.is-tv-and-car { --dp: calc(100cqw / 260); --ph-ico: calc(100 * var(--dp)); height: 100%; }
+.is-tv-and-car .ph-draw { display: flex; flex-direction: column; justify-content: center; gap: calc(150 * var(--dp)); color: var(--text); font-size: 14px; }
+.ph-at .ph-tv, .ph-at .ph-car { position: relative; display: block; width: 100%; }
+.is-tv-and-car .ph-line { justify-content: center; gap: 6px; height: auto; margin-top: 8px; padding: 0; }
+.is-tv-and-car .ph-label { margin: 0; text-align: center; }
+.is-tv-and-car .ph-label small { color: var(--text-2); }
+.ph-glass .ph-apps { flex: none; }
+.ph-glass { display: flex; align-items: center; justify-content: center; border: 3px solid var(--ph-edge); border-radius: 9px; background: var(--p-container-hi); color: var(--p-on); }
 .ph-at .ph-tv .ph-glass { height: calc(170 * var(--dp)); }
 .ph-at .ph-tv .ph-glass::after { content: ""; position: absolute; top: calc(170 * var(--dp)); left: 30%; width: 40%; height: 4px; border-radius: 0 0 2px 2px; background: var(--ph-edge); }
 /* The car's screen stands on the dashboard, the wheel before it. */
 .ph-at .ph-car .ph-glass { width: 68%; height: calc(150 * var(--dp)); margin-left: 32%; border-bottom: 0; border-radius: 9px 9px 0 0; }
-.ph-car svg:not(.icon) { position: relative; display: block; width: 100%; margin-top: calc(-42 * var(--dp)); fill: var(--bg); stroke: var(--ph-edge); stroke-width: 2px; stroke-linejoin: round; }
+.ph-car svg:not(.icon) { position: relative; display: block; width: 100%; margin-top: calc(-42 * var(--dp)); fill: var(--bg); stroke: color-mix(in oklch, var(--ph-edge) 65%, var(--bg)); stroke-width: 2px; stroke-linejoin: round; }
 .ph-car svg:not(.icon) path { vector-effect: non-scaling-stroke; }
-.ph-tv.is-none .ph-glass, .ph-car.is-none .ph-glass { background: none; color: var(--text-2); }
-.is-tv-and-car .is-none .ph-none { color: var(--text-2); }
+.is-tv-and-car .is-none .ph-glass { background: none; }
 .is-tv-and-car .is-none .ph-label { color: var(--text-2); }
-.is-tv-and-car .ph-on .icon { width: 17px; height: 17px; }
 @media (max-width: 1023.98px) {
-  .is-tv-and-car .ph-glass > :nth-child(n + 2) { display: none; }
-  .is-tv-and-car .ph-glass .ph-on { padding: 0 4px; border-radius: 9px; gap: 3px; }
-  .is-tv-and-car .ph-none { line-height: 1.1; }
-  .ph-car .ph-none { width: min-content; }
+  .is-tv-and-car .ph-apps > :nth-child(n + 2) { display: none; }
+  .is-tv-and-car .ph-on { padding: 3px 4px; gap: 2px; }
+  .is-tv-and-car .ph-on .icon { width: 15px; height: 15px; }
 }
+
+/* The keyboard drawn in its open place. */
+.ph-keys { display: grid; gap: calc(6 * var(--dp)); }
+.ph-keys > span { display: flex; justify-content: center; gap: calc(5 * var(--dp)); }
+.ph-keys i, .ph-bottom i { display: grid; place-items: center; width: calc(35 * var(--dp)); height: calc(34 * var(--dp)); border-radius: calc(6 * var(--dp)); background: var(--ph-key); font: 500 calc(18 * var(--dp))/1 var(--font-ui); }
+.ph-keys i.is-side { width: calc(54 * var(--dp)); background: var(--p-container-hi); }
+.ph-bottom { display: flex; justify-content: center; gap: calc(6 * var(--dp)); margin-top: calc(6 * var(--dp)); }
+.ph-bottom i { flex: none; width: 38px; height: 44px; border-radius: 19px; background: var(--p-container-hi); font-size: 11px; }
+.ph-handle { display: block; width: 32px; height: 4px; margin: 0 auto; border-radius: 2px; background: currentColor; opacity: 0.5; }
 
 /* On a phone the sentence starts below the button that leads to it, so it is never seen in part. 146px: the header, the stage's margin and the button. */
 @media (max-width: 1023.98px) {
@@ -268,7 +230,7 @@ button.ph-all { cursor: pointer; font-weight: 700; }
 .ph-menu { flex: none; border-radius: 24px; background: var(--ph-shade); overflow: hidden; }
 .ph-menu .ph-choice { width: 100%; }
 
-.ph-open .ph-dialog { flex: none; padding: 8px 10px 8px 14px; border-radius: 28px; }
+.ph-open .ph-dialog { background: var(--ph-shade); flex: none; padding: 8px 10px 8px 14px; border-radius: 28px; }
 .ph-ask { display: flex; align-items: center; gap: 7px; min-height: 52px; font: 600 13.5px/1.2 var(--font-ui); }
 .ph-ask > .icon { color: var(--p-accent); }
 .ph-ask > span { flex: 1; min-width: 0; }
@@ -277,7 +239,7 @@ button.ph-all { cursor: pointer; font-weight: 700; }
 
 .ph:has(> .ph-open) > .ph-screen { opacity: 0.35; }
 .ph-beside[inert]:has(+ .ph-open) { visibility: hidden; }
-.ph-open.is-share-sheet { inset: 26px 0 0; border-radius: 28px 28px 0 0; }
+.ph-open.is-share-sheet { inset: max(26px, var(--ph-h) * 0.048) 0 0; border-radius: 28px 28px 0 0; }
 @container (max-width: 270px) {
   .ph-open { padding-inline: 9px; }
   .ph-open .ph-dialog { padding: 4px 8px 4px 12px; }
@@ -334,7 +296,6 @@ button.ph-all { cursor: pointer; font-weight: 700; }
   .ph:has(> .ph-open) { z-index: 1; width: min(100% - 12px, 420px); aspect-ratio: auto; }
   .ph:has(> .ph-open) > .ph-screen, .ph:has(> .ph-open) + .ph-beside { visibility: hidden; }
   .ph > .ph-open { inset: 0; border-radius: 0; }
-  .ph-open > .ph-status, .ph:has(> .ph-open) > .ph-pill { display: none; }
   .ph-open.is-permissions .ph-menu { display: grid; grid-template-columns: 1fr 1fr; }
   .ph-open.is-permissions .ph-menu .ph-choice { gap: 8px; padding: 0 10px; font-size: 13px; }
 }
@@ -363,16 +324,16 @@ button.ph-all { cursor: pointer; font-weight: 700; }
   /* The list beside it keeps 400 px: 164px are the rail and the margins, and 0.822 of its height is the phone's width with what stands beside it. */
   .stage { --ph-h: min(100vh - 150px, 1000px, (100vw - 164px - 400px) / 0.822); position: sticky; top: 16px; margin: 18px 0; }
   .ph-beside { flex: none; width: calc(0.35 * var(--ph-h)); margin: 0 8px; }
-  .is-tv-and-car .ph-draw { justify-content: space-evenly; gap: 0; font-size: inherit; }
-  .ph-at .ph-glass { --ph-ico: 54; }
-  .ph-at .ph-car .ph-glass { --ph-ico: 40; gap: calc(9 * var(--dp)); }
-  .is-tv-and-car .ph-label { margin-top: 12px; }
-  .is-tv-and-car .ph-on .icon { width: calc(34 * var(--dp)); height: calc(34 * var(--dp)); }
+  .ph-screen .ph-at { --ph-ico: clamp(26px, var(--ph-h) * 0.058, 54px); }
+  .ph-draw, .is-tv-and-car .ph-draw { font-size: clamp(13.5px, var(--ph-h) * 0.0235, 18px); }
+  .is-tv-and-car .ph-draw { justify-content: space-evenly; gap: 0; }
+  .ph-at.is-tv-and-car { --ph-ico: calc(56 * var(--dp)); }
+  .is-tv-and-car .ph-car { --ph-ico: calc(42 * var(--dp)); }
   /* In a tall window the television and the car stand under the phone, which then has their width. */
   @media (max-aspect-ratio: 1/1) {
     .stage { --ph-h: min(100vh - 402px, 1000px, (100vw - 164px - 400px) * 2.12); flex-direction: column; height: auto; }
     .ph { height: var(--ph-h); align-self: start; }
-    .ph-beside { width: calc(var(--ph-h) / 2.12); height: 230px; margin: 0; }
+    .ph-beside { width: calc(var(--ph-h) / 2.12); height: max(230px, var(--ph-h) * 0.27); margin: 0; }
     .ph-at.is-tv-and-car { --dp: calc(100cqw / 580); }
     .is-tv-and-car .ph-draw { flex-direction: row; align-items: end; gap: calc(60 * var(--dp)); }
   }

@@ -84,7 +84,6 @@ const ICONS = {
   shift: ["M12 4.5l7.5 8H15v6.5H9v-6.5H4.5z"],
   erase: ["M9 5.5h10.5A1.5 1.5 0 0 1 21 7v10a1.5 1.5 0 0 1-1.5 1.5H9L3 12z", "M11.5 9.5l5 5M16.5 9.5l-5 5"],
   enter: ["M19 6v6.5H5.5M9.5 8.5l-4 4 4 4"],
-  sun: [circle(12, 12, 3.6), "M12 3.5v2M12 18.5v2M3.5 12h2M18.5 12h2M6 6l1.4 1.4M16.6 16.6L18 18M18 6l-1.4 1.4M7.4 16.6L6 18"],
 } as const;
 
 export type IconName = keyof typeof ICONS;
