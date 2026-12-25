@@ -24,7 +24,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/ho
 import { aboutCount, canBeAbout, sentenceFor, type SentencePart } from "../catalog/abilities.ts";
 import { sharedChipKeys, sortNote, type Chip } from "../catalog/facts.ts";
 import {
-  GROUPS,
+  PANEL_GROUPS,
   abilityNote,
   antiFeatureNote,
   countOptions,
@@ -650,7 +650,7 @@ function FilterPanel({ open, onClose, onClosed, scope, query, offered, implied, 
       </header>
       {model.abilities && <PanelLead parts={sentence} fixed={implied} onRemove={(key) => onChange(toggleFilter(vocabulary, query, key))} />}
       <div class="bsheet-body" data-sheet-scroll>
-        {open && GROUPS.map((group) => {
+        {open && PANEL_GROUPS.map((group) => {
           const isFact = FACT_GROUPS.includes(group.id) || PLACES.some((place) => place === group.id);
           const all = offered.filter((def) => def.group === group.id && (isFact || group.id === "anti" || query.filters.includes(def.key) || (counts.get(def.key) ?? 0) > 0));
           if (!all.length) return null;

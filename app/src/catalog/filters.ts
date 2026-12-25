@@ -53,7 +53,7 @@ export interface GroupDef {
   hint: string | null;
 }
 
-/** The filter panel's groups, in its order. The owner and license groups are not among them: their tokens are reached from an app. */
+/** The groups of filters, in the order an address and a pin name their tokens. The owner and license groups are not among them: their tokens are reached from an app. */
 export const GROUPS: GroupDef[] = [
   ...PLACES.map((id) => ({ id, label: PLACE_LABELS[id], hint: null })),
   { id: "access", label: "Access", hint: null },
@@ -66,6 +66,10 @@ export const GROUPS: GroupDef[] = [
   { id: "region", label: "Region", hint: null },
   { id: "category", label: "Category", hint: null },
 ];
+
+/** The same groups as the filter panel shows them: what an app does, then what kind of app it is, then the rest. */
+export const PANEL_GROUPS: GroupDef[] = [...PLACES, "region", "category"].flatMap((id) => GROUPS.filter((group) => group.id === id));
+PANEL_GROUPS.push(...GROUPS.filter((group) => !PANEL_GROUPS.includes(group)));
 
 const DOWNLOAD_ORIGINS: DownloadOrigin[] = ["fdroid", "izzy", "github"];
 

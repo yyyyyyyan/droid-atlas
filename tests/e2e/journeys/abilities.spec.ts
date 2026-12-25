@@ -396,6 +396,17 @@ test("a region joins the sentence and leaves it; a filter that is not a place st
   await expect(sentence(page)).not.toContainText(` in ${region.name}`);
 });
 
+test("in the filters, the kind of app is asked right after what it does", async ({ page }) => {
+  await launch(page, "#/search");
+  await question(page).click();
+  const headings = await filtersSheet(page).getByRole("heading", { level: 3 }).allInnerTexts();
+  const at = (name: string): number => headings.findIndex((heading) => heading.toLowerCase() === name);
+  expect(at("permissions")).toBeGreaterThanOrEqual(0);
+  expect([at("region"), at("category")]).not.toContain(-1);
+  expect(at("category")).toBeLessThanOrEqual(at("permissions") + 2);
+  expect(at("access"), "before what most people do not know").toBeGreaterThan(at("category"));
+});
+
 test("choices are kept in a pin and named by what they say", async ({ page }) => {
   needs(holding("no-camera").length > 0, "app that never asks for the camera");
   await launch(page, "#/search?f=no-camera");
