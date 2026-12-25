@@ -683,8 +683,9 @@ The list's filter panel stays the way to a precise choice.
 - **A place** is a button named by place and count, and the drawing in it is
   hidden from assistive technology. The drawing says the place's name once, in
   small type, with how many apps it holds and a small arrow that says it opens.
-  The permission dialog has choices as its answers, two of them, or what was
-  chosen, so that it is not taken for a real one. It shows apps of the current list that
+  The permission dialog has one choice as its answer, no internet, which is a
+  button of its own and is chosen there, without opening the place. The
+  drawing shows apps of the current list that
   declare something there: those with an icon first, then by stars, then by
   name. An app stands in one closed place while the others have more to show,
   and the place with the fewest chooses first (`shownOnce`); an open place

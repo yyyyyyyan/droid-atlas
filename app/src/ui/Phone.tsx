@@ -9,7 +9,8 @@
  * them while there are others to show (`shownOnce`).
  *
  * To assistive technology the places are a list of buttons, named by place
- * and count; the drawing inside each is hidden. A pressed place opens at full
+ * and count; the drawing inside each is hidden. One choice, no internet, is a
+ * button of its own in the closed permission dialog. A pressed place opens at full
  * size inside the phone, as its panel, sheet or dialog would, with its
  * choices as toggle buttons and apps as links to their details. It has no
  * address and is no history entry: the platform's close request, its close
@@ -18,7 +19,7 @@
 
 import { Fragment, type ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
-import { choiceLabel, PLACE_LABELS, type AbilityId } from "../catalog/abilities.ts";
+import { PLACE_LABELS, type AbilityId } from "../catalog/abilities.ts";
 import { toggleFilter, type Query } from "../catalog/filters.ts";
 import type { Entry } from "../catalog/model.ts";
 import { having, phonePlaces, shownOnce, type PhoneChoice, type PhonePlace, type Shelf } from "../catalog/phone.ts";
@@ -98,12 +99,8 @@ function Icons({ apps, count = apps.length, size = 40 }: { apps: readonly Entry[
   ))}</>;
 }
 
-/** What the closed permission dialog shows as its two answers: what was chosen, more than two of them as a number, else two examples. */
-function answers(ids: readonly AbilityId[]): { text: string; on: boolean }[] {
-  const chosen = ids.map((id) => ({ text: choiceLabel(id), on: true }));
-  if (chosen.length > 2) return [...chosen.slice(0, 1), { text: `${chosen.length - 1} more`, on: true }];
-  return [...chosen, ...(["no-internet", "no-camera"] as const).filter((id) => !ids.includes(id)).map((id) => ({ text: choiceLabel(id), on: false }))].slice(0, 2);
-}
+/** The one choice that is made on the closed phone itself, as the answer in the permission dialog. */
+const DIRECT = "no-internet";
 
 function Keys() {
   return (
@@ -171,8 +168,7 @@ const CLOSED: Readonly<Record<PlaceId, (drawn: Drawn) => ComponentChildren>> = {
   permissions: ({ place }) => (
     <span class="ph-dialog">
       <span class="ph-asked"><Icon name="shield" size={24} /></span>
-      <span class="ph-about"><Label text={place.count === 0 ? `Permissions · ${NO_APPS}` : "Permissions"} count={place.count} opens={opens(place)} /></span>
-      {answers(place.on).map(({ text, on }) => <span key={text} class={`ph-answer${on ? " is-on" : ""}`}>{on && <Icon name="check" size={18} />}{text}</span>)}
+      <span class="ph-about"><Label text={place.count === 0 ? `Permissions · ${NO_APPS}` : "Permissions"} count={place.count} opens={opens(place)} />{place.on.some((id) => id !== DIRECT) && <Chosen ids={place.on.filter((id) => id !== DIRECT)} />}</span>
     </span>
   ),
   "share-sheet": ({ place, shown }) => (
@@ -206,12 +202,14 @@ const CLOSED: Readonly<Record<PlaceId, (drawn: Drawn) => ComponentChildren>> = {
   },
 };
 
-function Closed({ drawn, onOpen }: { drawn: Drawn; onOpen(id: PlaceId): void }) {
+function Closed({ drawn, onOpen, choose }: { drawn: Drawn; onOpen(id: PlaceId): void; choose: Choose }) {
   const { place } = drawn;
+  const direct = place.choices.find((choice) => choice.id === DIRECT);
   return (
     <li class={`ph-at is-${place.id}`}>
       <button type="button" data-place={place.id} aria-label={`${PLACE_LABELS[place.id]}, ${plural(place.count, "app")}`} disabled={place.count === 0 && place.on.length === 0} onClick={() => onOpen(place.id)} />
       <span class={`ph-draw${place.count === 0 && place.on.length === 0 && place.id !== "tv-and-car" ? " is-none" : ""}`} aria-hidden="true">{CLOSED[place.id](drawn)}</span>
+      {direct && <Choice choice={direct} choose={choose} kind="direct" />}
     </li>
   );
 }
@@ -477,9 +475,10 @@ export function Phone({ scope, query, apply }: { scope: readonly Entry[]; query:
   );
   const open = places.find(({ place }) => place.id === openId);
   const onTheScreen = open && openId !== "tv-and-car";
-  const panel = open && <Open key={openId} drawn={open} choose={(id) => apply(toggleFilter(vocabulary, query, id))} onClose={() => setOpenId(null)} />;
+  const choose: Choose = (id) => apply(toggleFilter(vocabulary, query, id));
+  const panel = open && <Open key={openId} drawn={open} choose={choose} onClose={() => setOpenId(null)} />;
   const closed = (beside: boolean): ComponentChildren => places.filter(({ place }) => (place.id === "tv-and-car") === beside)
-    .map((drawn) => <Closed key={drawn.place.id} drawn={drawn} onOpen={setOpenId} />);
+    .map((drawn) => <Closed key={drawn.place.id} drawn={drawn} onOpen={setOpenId} choose={choose} />);
   return (
     <div class="stage place" style={placeStyle(PHONE_TONE)}>
       <div class="ph">

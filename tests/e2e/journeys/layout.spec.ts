@@ -507,7 +507,7 @@ for (const [project, width, height] of WINDOWS) {
       expect(await crampedRows(page), view.name).toEqual([]);
       expect(await cutWords(page, ".say"), view.name).toEqual([]);
       if (view.hash.startsWith("#/phone")) {
-        const drawn = page.getByRole("list", { name: /^Places/ }).getByRole("button");
+        const drawn = page.getByRole("list", { name: /^Places/ }).getByRole("button", { name: / apps?$/ });
         const places = await drawn.count();
         if (places === 0) {
           await expect(page.getByRole("main").getByRole("button", { name: /^(What should the app do\?|Add to what the app should do)$/ }), "the list asks where the drawing has no room").toBeInViewport();
@@ -525,7 +525,7 @@ for (const [project, width, height] of WINDOWS) {
           const name = (await button.getAttribute("aria-label")) ?? "";
           const box = await button.boundingBox();
           expect(Math.min(box?.width ?? 0, box?.height ?? 0), `${name}: a target of 44 px`).toBeGreaterThanOrEqual(44);
-          await button.click();
+          await button.click({ position: { x: 20, y: 12 } });
           const open = page.locator(".ph-open");
           await expect(open).toBeVisible();
           expect(await cutWords(page, ".ph-open"), name).toEqual([]);
