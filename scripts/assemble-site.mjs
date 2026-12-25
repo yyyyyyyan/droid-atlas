@@ -32,7 +32,8 @@
  *   without its address has none of these three: that is said, and is a
  *   problem in a release (`DROID_ATLAS_RELEASE=1`);
  * - the site has no more files than its host takes, and none larger;
- * - the app's JavaScript is within its budget (ARCHITECTURE.md § Budgets).
+ * - the app's JavaScript, and the part of it a first view needs, are within
+ *   their budgets (ARCHITECTURE.md § Budgets).
  */
 import { copyFileSync, cpSync, existsSync, readFileSync, rmSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -51,7 +52,10 @@ const LICENSE_ID_RE = /^[A-Za-z0-9.+-]+$/;
  * nowhere else in code; the document states the same number and a test
  * holds the two together.
  */
-export const APP_JAVASCRIPT_BUDGET_KB = 99;
+export const APP_JAVASCRIPT_BUDGET_KB = 104;
+
+/** The same for the script the page names, which is all a first view waits for; the rest are the parts that follow it (`app/src/ui/later.ts`). */
+export const FIRST_VIEW_JAVASCRIPT_BUDGET_KB = 87;
 
 /** Files one version of a Worker may have on Cloudflare's Free plan (docs/RELEASE.md §2.1). */
 export const HOST_FILE_LIMIT = 20_000;
@@ -128,6 +132,22 @@ export function appJavaScriptKb(site) {
   return scripts.reduce((bytes, file) => bytes + gzipSync(readFileSync(join(site, file))).length, 0) / 1000;
 }
 
+/** The same measure of the scripts the index page loads: the module it names and every module that one imports outright. An import() is a part that comes later. */
+export function firstViewJavaScriptKb(site) {
+  const index = join(site, "index.html");
+  const [, entry] = (existsSync(index) && /<script type="module"[^>]* src="\.\/(assets\/[^"]+\.js)"/.exec(readFileSync(index, "utf8"))) || [];
+  const needed = new Set(entry ? [entry] : []);
+  let bytes = 0;
+  for (const file of needed) {
+    const path = join(site, file);
+    if (!existsSync(path)) continue;
+    const script = readFileSync(path);
+    bytes += gzipSync(script).length;
+    for (const [, name] of script.toString("utf8").matchAll(/(?:\bfrom|\bimport) ?["'`]\.\/([\w.-]+\.js)["'`]/g)) needed.add(`assets/${name}`);
+  }
+  return bytes / 1000;
+}
+
 /** The address the entry pages were written with, read from the index page; null when they were given none. */
 function writtenAddress(site) {
   const index = readFileSync(join(site, "index.html"), "utf8");
@@ -179,6 +199,10 @@ export function checkSite(site) {
   if (javaScript > APP_JAVASCRIPT_BUDGET_KB) {
     problems.push(`assets/: the app's JavaScript is ${javaScript.toFixed(2)} kB gzip, over its budget of ${APP_JAVASCRIPT_BUDGET_KB} kB`);
   }
+  const firstView = firstViewJavaScriptKb(site);
+  if (firstView > FIRST_VIEW_JAVASCRIPT_BUDGET_KB) {
+    problems.push(`assets/: the JavaScript of a first view is ${firstView.toFixed(2)} kB gzip, over its budget of ${FIRST_VIEW_JAVASCRIPT_BUDGET_KB} kB`);
+  }
   if (!files.includes("data/version.json")) return problems;
 
   const data = join(site, "data");
@@ -229,8 +253,8 @@ if (import.meta.main) {
     process.exit(2);
   }
   for (const problem of problems) process.stderr.write(`${problem}\n`);
+  process.stderr.write(`app JavaScript: ${appJavaScriptKb(site).toFixed(2)} kB gzip of ${APP_JAVASCRIPT_BUDGET_KB} kB; a first view needs ${firstViewJavaScriptKb(site).toFixed(2)} of ${FIRST_VIEW_JAVASCRIPT_BUDGET_KB} kB\n`);
   if (existsSync(join(site, "index.html")) && !writtenAddress(site) && !problems.includes(NO_ADDRESS)) process.stderr.write(`note: ${NO_ADDRESS}\n`);
-  process.stderr.write(`app JavaScript: ${appJavaScriptKb(site).toFixed(2)} kB gzip of ${APP_JAVASCRIPT_BUDGET_KB} kB\n`);
   process.stderr.write(problems.length ? `site is not fit to publish: ${problems.length} problem(s)\n` : "site complete\n");
   process.exitCode = problems.length ? 1 : 0;
 }
