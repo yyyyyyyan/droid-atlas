@@ -239,7 +239,7 @@ button.ph-all { cursor: pointer; font-weight: 700; }
 
 .ph:has(> .ph-open) > .ph-screen { opacity: 0.35; }
 .ph-beside[inert]:has(+ .ph-open) { visibility: hidden; }
-.ph-open.is-share-sheet { inset: 26px 0 0; border-radius: 28px 28px 0 0; }
+.ph-open.is-share-sheet { inset: max(26px, var(--ph-h) * 0.048) 0 0; border-radius: 28px 28px 0 0; }
 @container (max-width: 270px) {
   .ph-open { padding-inline: 9px; }
   .ph-open .ph-dialog { padding: 4px 8px 4px 12px; }

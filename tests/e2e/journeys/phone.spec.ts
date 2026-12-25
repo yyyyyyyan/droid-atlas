@@ -79,6 +79,22 @@ test("the drawing says in words that its places are pressed, and how many apps e
   }
 });
 
+test("an app in a closed place is shown whole or not at all, and never over the name", async ({ page }) => {
+  for (const [width, height] of isWide(page) ? [[1024, 600], [1440, 900]] as const : [[320, 568], [360, 640], [390, 844]] as const) {
+    await page.setViewportSize({ width, height });
+    await launch(page, "#/phone");
+    const cut = await page.locator(".ph-screen .ph-line").evaluateAll((lines) => lines.flatMap((line) => {
+      const name = line.querySelector(".ph-label")?.getBoundingClientRect();
+      const room = line.querySelector(".ph-apps")?.getBoundingClientRect();
+      if (!name || !room) return [];
+      return [...line.querySelectorAll(".ph-apps > *")].map((app) => app.getBoundingClientRect())
+        .filter((box) => box.top < room.bottom && (box.bottom > room.bottom + 1 || box.left < name.right || box.right > room.right + 1))
+        .map(() => line.textContent ?? "");
+    }));
+    expect(cut, `${width} × ${height}`).toEqual([]);
+  }
+});
+
 test("a closed place holds nothing that looks pressed and is not: its name, its count, two of its apps and the sign that it opens", async ({ page }) => {
   await launch(page, "#/phone");
   for (const name of Object.keys(PLACES) as PlaceName[]) {
