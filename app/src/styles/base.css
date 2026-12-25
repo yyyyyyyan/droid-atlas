@@ -561,14 +561,13 @@ noscript .entry-list { text-align: center; }
  * read, under the header.
  */
 @media (scripting: enabled) {
-  /* The display typeface is a fifth of all a first visit loads. It comes with the app and not ahead of the catalog. */
+  /* The display typeface is a seventh of all a first visit loads. It comes with the app and not ahead of the catalog. */
   .entry .sheet-title h1, .entry-place { font-family: var(--font-ui); }
   .entry article {
     position: fixed;
     inset: auto 0 0 0;
     z-index: 21;
     height: 64dvh;
-    padding-bottom: 20px;
     border-radius: 28px 28px 0 0;
     background: var(--surface);
     overflow-y: auto;
@@ -578,6 +577,19 @@ noscript .entry-list { text-align: center; }
   .entry .sheet-section { margin-inline: var(--sheet-pad, 16px); }
   .entry .sheet-section > .entry-list { margin-inline: 0; padding-inline: 0; }
   .entry article > .credit { margin-inline: var(--sheet-pad, 16px); }
+  /* Where the buttons of the details will stand, so that what is there does not pass for the whole. */
+  .entry article { padding-bottom: calc(84px + var(--safe-b)); }
+  .entry-wait {
+    position: fixed;
+    inset: auto 0 0 0;
+    z-index: 22;
+    padding: 23px 16px calc(23px + var(--safe-b));
+    border-top: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--text-2);
+    font: 600 14.5px/18px var(--font-ui);
+    text-align: center;
+  }
   /* No length, not `none`: taking `none` away again would start the animation on the sheet that already stands. */
   .from-entry :is(.bsheet, .sheet.is-panel), .from-entry .bsheet::backdrop { animation-duration: 0s; }
 }
@@ -765,6 +777,7 @@ noscript .entry-list { text-align: center; }
   @media (scripting: enabled) {
     .entry:has(article) { margin-right: var(--panel-w); }
     .entry article { --sheet-pad: 24px; inset: 0 0 0 auto; z-index: 10; width: var(--panel-w); height: auto; border-left: 1px solid var(--line); border-radius: 0; }
+    .entry-wait { box-sizing: border-box; left: auto; width: var(--panel-w); border-left: 1px solid var(--line); }
   }
 
   .nav {

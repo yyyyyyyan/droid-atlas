@@ -243,7 +243,9 @@ function Boot() {
       return (
         <>
           <NavBar current={destinationOf(route)} />
-          <div role="status" aria-label="Loading" />
+          {entry.querySelector("article")
+            ? <p class="entry-wait" role="status">Loading…</p>
+            : <div role="status" aria-label="Loading" />}
         </>
       );
     }

@@ -938,8 +938,9 @@ with `sitemap.xml`, `robots.txt` and `404.html`, and
 **The app takes over.** The text stands in the page until the app has a view
 to draw, and both change in one frame. Where script runs, the text stands
 where the app's details will: in the half-height sheet on a phone, in the
-panel on a wide screen, under the category's header in its place. Without
-script it is a page to read. When the hash asks for another place than the
+panel on a wide screen, under the category's header in its place. "Loading…"
+stands where the details' buttons will, so that nobody takes the text for the
+whole. Without script it is a page to read. When the hash asks for another place than the
 page is about, `theme.js` removes the text and the ordinary loading frame
 shows. A category or an ability read down to some app stays at that app. On a slow line (2 s latency, 400 kbit/s, a processor slowed four times, 1,306
 invented apps) an app's name is on screen after 6.9 seconds instead of 17.4,
@@ -1212,7 +1213,7 @@ parts.
   shell of a newer deploy.
 - **An entry page leaves the display typeface to the app.** Its title is set in
   the interface's typeface while the catalog loads. The display typeface is a
-  sixth of what a first visit loads, and would stand in front of the catalog.
+  seventh of what a first visit loads, and would stand in front of the catalog.
 - **A press is answered first.** In the filter panel and on the drawn phone a
   choice changes the counts in one frame and the rows of the list in the next.
 
