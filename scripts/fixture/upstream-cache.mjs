@@ -511,10 +511,11 @@ const share = (mimeTypes, more) => ({ component: activity("org.fixture.Share", m
 const textAction = (name) => ({ component: activity(name), mimeTypes: ["text/plain"], schemes: [] });
 const asks = (...names) => names.map((name) => ({ name: `android.permission.${name}`, maxSdkVersion: null }));
 
-/** An invented package reading (`schema/package-reading.ts`); without `surfaces` it is of format 1. */
+/** An invented package reading (`schema/package-reading.ts`); without `surfaces` it is of format 1, whose share targets say less. */
 function packageReading({ pkg, slug, version, interfaces = {}, surfaces, permissions = [] }) {
   const file = `${pkg}_1.apk`;
   const url = slug ? `https://github.com/${slug}/releases/download/v1.0.0/${file}` : `https://f-droid.org/repo/${file}`;
+  const { shareTargets = [] } = interfaces;
   return {
     format: surfaces ? 2 : 1,
     evidence: "statically-discovered",
@@ -525,7 +526,7 @@ function packageReading({ pkg, slug, version, interfaces = {}, surfaces, permiss
     version: { name: version, code: 1 },
     manifest: { sha256: sha256(`${url} manifest`), sizeBytes: 9000 },
     transfer: { requests: 4, bytes: 80_000 },
-    interfaces: { tiles: [], taskerPlugin: [], shareTargets: [], links: [], actions: [], shizuku: { permission: false, provider: false }, ...interfaces },
+    interfaces: { tiles: [], taskerPlugin: [], shareTargets: [], links: [], actions: [], shizuku: { permission: false, provider: false }, ...interfaces, shareTargets: surfaces ? shareTargets : shareTargets.map(({ schemes: _schemes, byDefault: _byDefault, ...target }) => target) },
     ...(surfaces
       ? { surfaces: { widgets: [], shortcuts: [], home: [], wallpapers: [], keyboards: [], autofill: [], textActions: [], television: [], car: false, ...surfaces }, permissions }
       : {}),
@@ -535,7 +536,8 @@ function packageReading({ pkg, slug, version, interfaces = {}, surfaces, permiss
 /**
  * Yes, no and unknown of each kind: components that are declared, absent and
  * disabled, a share target no other app can start, a reading of the earlier
- * format, permissions asked for, not asked for, capped and the app's own.
+ * format, permissions asked for, not asked for, capped and the app's own, and
+ * one asked for in a version newer than the one the indexes list without it.
  * The apps not named here have no reading.
  */
 const READINGS = [
@@ -548,8 +550,9 @@ const READINGS = [
   }),
   packageReading({
     pkg: "org.fixture.keys",
-    version: "1.0.0",
+    version: "1.1.0",
     surfaces: { keyboards: [service("org.fixture.keys.Ime")], textActions: [textAction("org.fixture.keys.Translate")] },
+    permissions: asks("CAMERA"),
   }),
   packageReading({
     pkg: "org.fixture.browser",

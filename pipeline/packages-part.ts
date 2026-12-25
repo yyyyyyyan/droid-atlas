@@ -92,12 +92,13 @@ function indexLists(app: App, details: Record<"fdroid" | "izzy", Record<string, 
       package: facts.pkg,
       permissions: names.map((name) => ({ name, maxSdkVersion: entry?.permissionCaps?.[name] ?? null })),
       complete: names.length >= facts.permissionCount,
+      internet: facts.declaresInternet,
     };
   });
 }
 
-function readOf(app: App, reading: PackageReading): PackageRead {
-  const names = isCurrent(reading) && app.index.length === 0 ? new Set(reading.permissions.map(({ name }) => JSON.stringify(name))).size : null;
+function readOf(reading: PackageReading): PackageRead {
+  const names = isCurrent(reading) ? new Set(reading.permissions.map(({ name }) => JSON.stringify(name))).size : null;
   return {
     version: typeof reading.version.name === "string" ? reading.version.name : null,
     from: reading.source.host,
@@ -108,14 +109,13 @@ function readOf(app: App, reading: PackageReading): PackageRead {
 }
 
 function answersFor(app: App, reading: PackageReading | null, details: Record<"fdroid" | "izzy", Record<string, DetailsEntry>>, apiLevel: number): AppAbilities {
-  const lists = app.index.length > 0 ? indexLists(app, details) : reading ? [permissionListOf(reading)].filter((list) => list !== null) : [];
+  const lists = [reading && permissionListOf(reading), ...indexLists(app, details)].filter((list) => list !== null);
   const answers: Record<AbilityId, Answer> = { ...surfaceAnswers(reading), ...permissionsFrom(lists, apiLevel) };
-  /* The facet is what the indexes state of the internet, and the filter has one count. */
-  if (app.facets.noInternet !== null) answers["no-internet"] = app.facets.noInternet ? "yes" : "no";
   const having = (answer: Answer): AbilityId[] => ABILITIES.filter(({ id }) => answers[id] === answer).map(({ id }) => id);
   const yes = having("yes");
-  const until = Object.fromEntries(Object.entries(askedUntil(lists, apiLevel)).filter(([id]) => yes.includes(id as AbilityId)));
-  return { yes, unknown: having("unknown"), ...(Object.keys(until).length > 0 ? { until } : {}), ...(reading ? { read: readOf(app, reading) } : {}) };
+  /* The first list is the one a row and the details quote. */
+  const until = Object.fromEntries(Object.entries(lists[0] ? askedUntil(lists[0], apiLevel) : {}).filter(([id]) => yes.includes(id as AbilityId)));
+  return { yes, unknown: having("unknown"), ...(Object.keys(until).length > 0 ? { until } : {}), ...(reading ? { read: readOf(reading) } : {}) };
 }
 
 const isApp = (app: App): boolean => app.listings.some((listing) => listing.kind === "app");
@@ -172,7 +172,7 @@ export function packagesHeader(statements: PackageStatements, project: { url: st
     source: { name: "The apps’ packages", url: project.url, commit: null, retrieved: days.reduce((a, b) => (b > a ? b : a), "") || project.date },
     license: "CC0-1.0",
     licenseUrl: "https://creativecommons.org/publicdomain/zero/1.0/",
-    attribution: "Read by Droid Atlas from each app’s package, as F-Droid or the project’s GitHub release serves it. Permission answers for apps F-Droid or IzzyOnDroid lists follow the permissions those indexes state.",
+    attribution: "Read by Droid Atlas from each app’s package, as F-Droid or the project’s GitHub release serves it. For an app F-Droid or IzzyOnDroid lists, the permission answers also follow the permissions those indexes state.",
     changes: `Compiled by Droid Atlas on ${project.date}: what each manifest declares, statically discovered and reduced to answers, counts, content types, a version name and a date. No package was run, and no text or file of an app is included.`,
     warranty: "Provided without warranty; see the license.",
   };

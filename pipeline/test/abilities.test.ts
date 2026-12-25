@@ -30,7 +30,7 @@ const CARRIERS: Record<string, { started: "by the system" | "by another app"; ma
   tv: { started: "by the system", make: (c) => ({ surfaces: { ...EMPTY.surfaces, television: [c] } }) },
   selection: { started: "by another app", make: (c) => ({ surfaces: { ...EMPTY.surfaces, textActions: [{ component: c, mimeTypes: ["text/plain"], schemes: [] }] } }) },
   tasker: { started: "by another app", make: (c) => ({ interfaces: { ...EMPTY.interfaces, taskerPlugin: [{ role: "action-edit", component: c }] } }) },
-  photo: { started: "by another app", make: (c) => ({ interfaces: { ...EMPTY.interfaces, shareTargets: [{ component: c, single: true, multiple: false, mimeTypes: ["image/*"] }] } }) },
+  photo: { started: "by another app", make: (c) => ({ interfaces: { ...EMPTY.interfaces, shareTargets: [{ component: c, single: true, multiple: false, mimeTypes: ["image/*"], schemes: [], byDefault: true }] } }) },
 };
 const EMPTY = reading();
 
@@ -82,12 +82,21 @@ test("a filter Android would not offer for one shared item is no", () => {
   assert.equal(answer("photo", { shareTargets: [{ ...target, schemes: ["content"] }] }), "no", "shared content has no address, so a scheme never matches");
   assert.equal(answer("photo", { shareTargets: [{ ...target, byDefault: false }] }), "no");
   assert.equal(answer("photo", { shareTargets: [{ ...target, single: false, multiple: true }] }), "no", "several at once only");
-  const { schemes: _schemes, byDefault: _byDefault, ...before } = target;
-  assert.equal(surfaceAnswers(earlierReading({ interfaces: { shareTargets: [before] } })).photo, "yes", "the earlier format does not say");
   const action = { component: part(), mimeTypes: ["text/plain"], schemes: [] };
   assert.equal(answer("selection", {}, { textActions: [action] }), "yes");
   assert.equal(answer("selection", {}, { textActions: [{ ...action, mimeTypes: ["image/*"] }] }), "no");
   assert.equal(answer("selection", {}, { textActions: [{ ...action, mimeTypes: [] }] }), "no");
+});
+
+test("the earlier format cannot say yes to sharing: a target that may count is unknown, none for the type is no", () => {
+  const before = (mimeTypes: string[], more: Partial<PackageInterfaces["shareTargets"][number]> = {}) => ({ component: part(), single: true, multiple: false, mimeTypes, ...more });
+  const of = (...shareTargets: PackageInterfaces["shareTargets"]) => earlierReading({ interfaces: { shareTargets } });
+  const answers = surfaceAnswers(of(before(["image/*"])));
+  assert.deepEqual([answers.photo, answers.text, answers.video, answers.sound, answers.document], ["unknown", "no", "no", "no", "no"]);
+  assert.equal(surfaceAnswers(of(before(["*/*"]))).document, "unknown");
+  assert.equal(surfaceAnswers(of(before(["image/*"], { single: false, multiple: true }))).photo, "no");
+  assert.equal(surfaceAnswers(of(before(["image/*"], { component: part({ exported: false }) }))).photo, "no");
+  assert.equal(proofOf(of(before(["image/*"]))).types, undefined, "no content type is quoted for it");
 });
 
 test("nothing read is unknown, and the earlier format answers only what it holds", () => {
@@ -134,8 +143,7 @@ test("a permission asked for only up to an earlier Android does not count, excep
 });
 
 test("a permission still asked for on earlier versions is named with the last of them", () => {
-  const lists = [list(["android.permission.ACCESS_FINE_LOCATION", 30], ["android.permission.ACCESS_COARSE_LOCATION", 28], "android.permission.CAMERA"), list(["android.permission.READ_CONTACTS", LEVEL])];
-  assert.deepEqual(askedUntil(lists, LEVEL), { "no-location": 30 });
+  assert.deepEqual(askedUntil(list(["android.permission.ACCESS_FINE_LOCATION", 30], ["android.permission.ACCESS_COARSE_LOCATION", 28], "android.permission.CAMERA", ["android.permission.READ_CONTACTS", LEVEL]), LEVEL), { "no-location": 30 });
 });
 
 test("the app's own permissions never count, and another app's whose name only starts alike does", () => {
@@ -149,6 +157,10 @@ test("a name that was not read, or a list that is not whole, leaves every no unp
   }
   const asked = permissionAnswers({ ...list("android.permission.INTERNET"), complete: false }, LEVEL);
   assert.deepEqual([asked["no-internet"], asked["no-camera"], asked["no-permissions"]], ["no", "unknown", "no"]);
+  for (const [internet, said] of [[true, "no"], [false, "yes"]] as const) {
+    const answers = permissionAnswers({ ...list(), complete: false, internet }, LEVEL);
+    assert.deepEqual([answers["no-internet"], answers["no-camera"]], [said, "unknown"], "an index says so of the internet whatever names it lists");
+  }
 });
 
 test("of two lists for one app, one that asks decides", () => {

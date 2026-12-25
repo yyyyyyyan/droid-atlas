@@ -62,26 +62,44 @@ test("of two readings of one app the newest is used", () => {
   for (const order of [readings, [...readings].reverse()]) assert.deepEqual(taken([app("a", { index: [facts("fdroid", "org.example.app")] })], order), { a: "fdroid:org.example.app@new" });
 });
 
-test("permissions of an app an index lists follow the index, of any other its package; the internet follows the facet", () => {
+test("every list of permissions there is counts: one that asks is a no, whoever's it is", () => {
   const asksForCamera = reading({ permissions: [{ name: "android.permission.CAMERA", maxSdkVersion: null }, { name: "android.permission.INTERNET", maxSdkVersion: null }] });
   const listed = app("listed", { index: [facts("fdroid", "org.example.app", { permissionCount: 2 }), facts("izzy", "org.example.app")] });
   const details = { fdroid: { listed: { permissions: ["android.permission.RECORD_AUDIO", "android.permission.READ_CONTACTS"], permissionCaps: { "android.permission.READ_CONTACTS": 22 } } }, izzy: {} };
   const own = { ...asksForCamera, source: { host: "github" as const, url: "https://github.com/o/r/releases/download/v1/a.apk" } };
   const { apps } = packageStatements([listed, app("own", { slug: "o/r" })], [asksForCamera, own], details, LEVEL);
   const never = (id: string): string[] => apps[id]?.yes.filter((one) => one.startsWith("no-")) ?? [];
-  assert.deepEqual(never("listed"), ["no-internet", "no-location", "no-camera", "no-contacts"]);
+  assert.deepEqual(never("listed"), ["no-location", "no-contacts"], "the package asks for the camera and the internet, the index names the microphone");
   assert.deepEqual(never("own"), ["no-location", "no-microphone", "no-contacts"]);
-  assert.deepEqual(apps["listed"]?.until, { "no-contacts": 22 });
+  assert.equal(apps["listed"]?.until, undefined, "the package is quoted, and its list has no contacts permission");
   assert.equal(apps["own"]?.until, undefined);
-  assert.equal(apps["listed"]?.read?.permissions, undefined, "an index counts them already");
+  assert.equal(apps["listed"]?.read?.permissions, 2);
   assert.equal(apps["own"]?.read?.permissions, 2);
+});
+
+test("without a list of the package's own the indexes answer, and the first of them is the one quoted", () => {
+  const listed = app("a", { index: [facts("fdroid", "org.example.app", { permissionCount: 1 }), facts("izzy", "org.example.app", { permissionCount: 1 })] });
+  const capped = (level: number) => ({ a: { permissions: ["android.permission.CAMERA"], permissionCaps: { "android.permission.CAMERA": level } } });
+  for (const readings of [[], [earlierReading()]]) {
+    const { apps } = packageStatements([listed], readings, { fdroid: capped(28), izzy: capped(30) }, LEVEL);
+    assert.ok(apps["a"]?.yes.includes("no-camera"));
+    assert.deepEqual(apps["a"]?.until, { "no-camera": 28 });
+    assert.equal(apps["a"]?.read?.permissions, undefined, "the earlier format holds no permissions");
+  }
+});
+
+test("a permission for the internet that ends at an earlier Android is answered like any other", () => {
+  const listed = app("a", { index: [facts("fdroid", "org.example.app", { permissionCount: 1, declaresInternet: true })] });
+  const { apps } = packageStatements([listed], [], { fdroid: { a: { permissions: ["android.permission.INTERNET"], permissionCaps: { "android.permission.INTERNET": 22 } } }, izzy: {} }, LEVEL);
+  assert.ok(apps["a"]?.yes.includes("no-internet"));
+  assert.deepEqual(apps["a"]?.until, { "no-internet": 22 });
 });
 
 test("an index that names fewer permissions than it counts leaves the rest unknown", () => {
   const { apps } = packageStatements([app("a", { index: [facts("fdroid", "org.example.app", { permissionCount: 3 })] })], [], { fdroid: { a: { permissions: ["android.permission.CAMERA"] } }, izzy: {} }, LEVEL);
   assert.ok(apps["a"]?.unknown.includes("no-location"));
   assert.ok(!apps["a"]?.unknown.includes("no-camera"));
-  assert.ok(apps["a"]?.yes.includes("no-internet"), "the facet is the index's own statement of the internet");
+  assert.ok(apps["a"]?.yes.includes("no-internet"), "the index says so of the internet whatever names it lists");
 });
 
 test("an app nobody read or listed is absent, a guide never has an answer, and a listed app without a reading knows only permissions", () => {
@@ -93,7 +111,7 @@ test("an app nobody read or listed is absent, a guide never has an answer, and a
 
 test("an entry says which version was read, from where and on which day", () => {
   const { apps } = packageStatements([app("a", { index: [facts("fdroid", "org.example.app")] })], [reading({ version: "4.1.0", interfaces: { tiles: [TILE, TILE] } })], NO_DETAILS, LEVEL);
-  assert.deepEqual(apps["a"]?.read, { version: "4.1.0", from: "fdroid", on: "2026-11-20", tiles: 2 });
+  assert.deepEqual(apps["a"]?.read, { version: "4.1.0", from: "fdroid", on: "2026-11-20", tiles: 2, permissions: 0 });
   const unread = reading();
   unread.version.name = { unread: "resource-reference", ref: "0x7f140001" };
   assert.equal(packageStatements([app("a", { index: [facts("fdroid", "org.example.app")] })], [unread], NO_DETAILS, LEVEL).apps["a"]?.read?.version, null);

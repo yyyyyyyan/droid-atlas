@@ -12,6 +12,8 @@
  *   it while it runs. So is one whose flag was not read.
  * - What another app has to start (a share target, a text action, a Tasker
  *   plug-in) counts only when it is not declared `exported="false"`.
+ * - "Never asks for" is yes only when every list of permissions there is, the
+ *   package's own and each index's, says so.
  */
 import type { Declared, DeclaredComponent, PackageReading, RequestedPermission, TaskerRole } from "./package-reading.ts";
 
@@ -105,15 +107,15 @@ function meets(declared: Declared<string>, asked: string): Answer {
   return typeof declared !== "string" ? "unknown" : typesMeet(declared, asked) ? "yes" : "no";
 }
 
-/** Whether a component takes content of a type that comes without an address: its filter names the type and no scheme. */
+/** Whether a component takes content of a type that comes without an address: its filter names the type and no scheme. Unknown at best where the schemes were not read. */
 function takes(target: { component: DeclaredComponent; mimeTypes: readonly Declared<string>[]; schemes?: readonly Declared<string>[] }, asked: string): Answer {
   const reach = reachable(target.component);
   const type = either(target.mimeTypes.map((mime) => meets(mime, asked)));
   if (reach === "no" || type === "no" || (target.schemes?.length ?? 0) > 0) return "no";
-  return reach === "yes" && type === "yes" ? "yes" : "unknown";
+  return reach === "yes" && type === "yes" && target.schemes ? "yes" : "unknown";
 }
 
-/** The share targets Android offers for one item. A reading of format 1 does not say which filters lack `DEFAULT`, so it counts them. */
+/** The share targets Android may offer for one item. A reading of format 1 has neither their schemes nor `DEFAULT`, so `takes` never says yes of one. */
 function offered(reading: PackageReading): PackageReading["interfaces"]["shareTargets"] {
   return reading.interfaces.shareTargets.filter((target) => target.single && target.byDefault !== false);
 }
@@ -155,6 +157,8 @@ export interface PermissionList {
   permissions: readonly RequestedPermission[];
   /** False when the source holds names it does not list. */
   complete: boolean;
+  /** Whether the source says it asks for the internet, which an index states whatever names it lists. */
+  internet?: boolean;
 }
 
 /**
@@ -174,8 +178,9 @@ export function permissionAnswers(list: PermissionList, apiLevel: number): Recor
     }));
     return asks === "yes" ? "no" : asks === "unknown" || unsure ? "unknown" : "yes";
   };
+  const internet = never(ASKED["no-internet"]);
   return {
-    "no-internet": never(ASKED["no-internet"]),
+    "no-internet": internet === "unknown" && list.internet !== undefined ? (list.internet ? "no" : "yes") : internet,
     "no-location": never(ASKED["no-location"]),
     "no-camera": never(ASKED["no-camera"]),
     "no-microphone": never(ASKED["no-microphone"]),
@@ -185,14 +190,14 @@ export function permissionAnswers(list: PermissionList, apiLevel: number): Recor
 }
 
 /**
- * For each "never asks for" whose permission is asked for on earlier Android
- * versions, the last API level it is asked for on, so that nothing says the
- * package does not declare it.
+ * For each "never asks for" whose permission a list holds for earlier Android
+ * versions, the last API level it is asked for on, so that nothing quotes the
+ * list as not holding it.
  */
-export function askedUntil(lists: readonly PermissionList[], apiLevel: number): Partial<Record<PermissionAbility, number>> {
+export function askedUntil(list: PermissionList, apiLevel: number): Partial<Record<PermissionAbility, number>> {
   const until: Partial<Record<PermissionAbility, number>> = {};
   for (const [id, names] of Object.entries(ASKED) as [keyof typeof ASKED, readonly string[]][]) {
-    const caps = lists.flatMap((list) => list.permissions).flatMap(({ name, maxSdkVersion: cap }) => (typeof name === "string" && names.includes(name) && typeof cap === "number" && cap < apiLevel ? [cap] : []));
+    const caps = list.permissions.flatMap(({ name, maxSdkVersion: cap }) => (typeof name === "string" && names.includes(name) && typeof cap === "number" && cap < apiLevel ? [cap] : []));
     if (caps.length > 0) until[id] = Math.max(...caps);
   }
   return until;

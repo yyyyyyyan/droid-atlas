@@ -202,7 +202,7 @@ export interface PackageRead extends AbilityProof {
   from: "fdroid" | "github";
   /** ISO date of the reading. */
   on: string;
-  /** Distinct permission names the package asks for, for an app no index lists; absent when they were not read. */
+  /** Distinct permission names the package asks for; absent when they were not read, and then it is no source for "never asks for". */
   permissions?: number;
 }
 
@@ -210,17 +210,23 @@ export interface PackageRead extends AbilityProof {
 export interface AppAbilities {
   yes: AbilityId[];
   unknown: AbilityId[];
-  /** For a yes to "never asks for" whose permission is still declared for earlier Android versions, the last API level it is declared for. */
+  /**
+   * For a yes to "never asks for" whose permission is still declared for
+   * earlier Android versions, the last API level it is declared for. Of the
+   * list the app quotes: the package's when `read.permissions` is there, else
+   * that of the first index.
+   */
   until?: Partial<Record<AbilityId, number>>;
-  /** Absent when no package of the app has been read; `yes` then holds only what an index's permission list answers. */
+  /** Absent when no package of the app has been read; `yes` then holds only what the indexes' permission lists answer. */
   read?: PackageRead;
 }
 
 /**
  * What the apps' packages declare (`abilities.ts`), read by Droid Atlas from
- * the packages themselves. The permission abilities of an app F-Droid or
- * IzzyOnDroid lists follow the permissions those indexes state instead. An app
- * with neither a reading nor an index entry is absent: nothing is known.
+ * the packages themselves. For the permission abilities the permissions F-Droid
+ * and IzzyOnDroid state count beside the package's own: "never asks for" is a
+ * yes only when all of them say so. An app with neither a reading nor an index
+ * entry is absent: nothing is known.
  */
 export interface PackagesPart {
   header: PartHeader;
