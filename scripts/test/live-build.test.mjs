@@ -149,6 +149,12 @@ test("entry pages, cards and the sitemap are left to the next build: the mirror 
   await fixtureBuild(t, join(site, "data"));
   writeTree(site, { "app/org.fixture.browser.html": "page", "cards/0123456789abcdef.png": "card", "sitemap.xml": "map" });
   const out = join(tempDir(t), "data");
-  await mirror(await serve(t, site), out);
-  assert.deepEqual(walk(out).filter((file) => !/^(c|icons|licenses|upstream)\/|^version\.json$/.test(file)), []);
+  const requested = [];
+  await mirror(await serve(t, site, {}, requested), out, fast);
+  const isData = (file) => /^(c|icons|licenses|upstream)\/|^version\.json$/.test(file);
+  assert.deepEqual(requested.filter((path) => !path.startsWith("/data/") || !isData(path.slice("/data/".length))), []);
+  assert.equal(new Set(requested).size, requested.length, "each address is asked for once");
+  const written = walk(out);
+  assert.deepEqual(written.filter((file) => !isData(file)), []);
+  assert.deepEqual(written.filter((file) => !requested.includes(`/data/${file}`)), [], "and what is written is what was asked for");
 });
