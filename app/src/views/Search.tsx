@@ -12,13 +12,14 @@
 
 import { signal } from "@preact/signals";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
-import { describeQuery, isEmptyQuery, parseQuery, queryId, queryParams, runQuery, storedQueryName, type Query } from "../catalog/filters.ts";
-import { announce, isWide, useServices } from "../services.ts";
-import { addPin, removePin, type Pin } from "../state/pins.ts";
+import { isEmptyQuery, parseQuery, runQuery, storedQueryName, type Query } from "../catalog/filters.ts";
+import { isWide, useServices } from "../services.ts";
+import type { Pin } from "../state/pins.ts";
 import { CategoryHits } from "../ui/CategoryHits.tsx";
 import { AppList, openFilters, useListQuery } from "../ui/AppList.tsx";
 import { ChipLine } from "../ui/ChipLine.tsx";
 import { Icon } from "../ui/Icon.tsx";
+import { PinToggle } from "../ui/PinToggle.tsx";
 import { Tip } from "../ui/Tip.tsx";
 import { resultSet } from "../ui/results.ts";
 import { StoreNotice } from "../ui/StoreNotice.tsx";
@@ -85,25 +86,10 @@ export function Search() {
     }),
     [stored, vocabulary],
   );
-  const pinned = useMemo(() => {
-    const id = queryId(query);
-    return pinList.find((pin) => queryId(parseQuery(vocabulary, pinQuery(pin))) === id) ?? null;
-  }, [pinList, query, vocabulary]);
   const pinCounts = useMemo(
     () => new Map(pinList.map((pin) => [pin.id, runQuery(vocabulary, model.entries, parseQuery(vocabulary, pinQuery(pin))).length])),
     [pinList, model, vocabulary],
   );
-
-  const togglePin = (): void => {
-    if (pinned) {
-      removePin(pins, pinned.id);
-      announce("Pin removed");
-      return;
-    }
-    const params = queryParams(query);
-    addPin(pins, { id: `pin-${Date.now().toString(36)}`, name: describeQuery(vocabulary, query), q: params.q ?? "", f: params.f ?? "", sort: params.sort ?? "" });
-    announce("Query pinned");
-  };
 
   const follow = (pin: Pin): void => {
     const next: Query = parseQuery(vocabulary, pinQuery(pin));
@@ -193,11 +179,7 @@ export function Search() {
         scope={model.entries}
         mixed
         quiet={typing}
-        stripStart={!idle && (
-          <button type="button" class={`tchip tchip-pin${pinned ? " is-on" : ""}`} aria-pressed={pinned !== null} onClick={togglePin}>
-            <Icon name="pin" size={14} filled={pinned !== null} />{pinned ? "Pinned" : "Pin"}
-          </button>
-        )}
+        stripStart={!idle && <PinToggle query={query} />}
       >
         <CategoryHits text={query.text} />
       </AppList>

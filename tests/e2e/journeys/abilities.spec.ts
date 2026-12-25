@@ -345,6 +345,31 @@ test("choices are kept in a pin and named by what they say", async ({ page }) =>
   await expect.poll(() => sentenceText(page)).toBe(said("no-camera"));
 });
 
+test("wherever a list is asked what an app should do, the question can be pinned, and the pin opens in Search with the same apps", async ({ page }) => {
+  const category = build.atlas.categories.find(({ id }) => matchingApps(build, "", ["no-camera", `c:${id}`]).length > 0);
+  needs(category !== undefined, "category with an app that never asks for the camera");
+  if (!category) return;
+  const pin = page.getByRole("main").getByRole("button", { name: "Pin", exact: true });
+  await launch(page, "#/all");
+  await expect(pin, "nothing asked, nothing to pin").toHaveCount(0);
+  const lists = [["#/all?f=no-camera", "no-camera"], [`#/cat/${category.id}?f=no-camera`, `no-camera,c:${category.id}`], ["#/lens/no-internet?f=no-camera", "no-internet,no-camera"]] as const;
+  for (const [hash, tokens] of lists) {
+    const count = matchingApps(build, "", tokens.split(",")).length;
+    if (count === 0) continue;
+    await launch(page, hash);
+    await pin.click();
+    await expect(page.getByRole("main").getByRole("button", { name: "Pinned", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await launch(page, "#/search");
+    const kept = page.getByRole("region", { name: "Pins" }).getByRole("button", { name: new RegExp(`Never asks for the camera.*${count}$`) });
+    await expect(kept, hash).toBeVisible();
+    await kept.click();
+    await expect.poll(async () => new URLSearchParams(hashOf(page).split("?")[1]).get("f")?.split(",").sort()).toEqual(tokens.split(",").sort());
+    await expect(countStatus(page)).toHaveText(`${count.toLocaleString("en")} ${count === 1 ? "app" : "apps"}`);
+    await page.getByRole("main").getByRole("button", { name: "Pinned", exact: true }).click();
+    await expect(pin).toBeVisible();
+  }
+});
+
 test("a build without the part offers no ability, and its lists work as before", async ({ page }) => {
   const manifest = JSON.parse(JSON.stringify(build.manifest)) as typeof build.manifest;
   manifest.files = manifest.files.filter((file) => file.role !== "packages");

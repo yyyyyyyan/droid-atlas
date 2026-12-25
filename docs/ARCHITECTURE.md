@@ -692,6 +692,11 @@ be taken away there too, except the page's own. On a wide screen
 the panel stands at the side of the window over a page left bright, so the
 list is seen to change beside it.
 
+While a sentence stands over a list, the list has the pin toggle of Search
+(`ui/PinToggle.tsx`). The pin holds the whole question, with what the page
+itself stands for (a category, a filter), and opens in Search, where pins are
+kept, with the same apps. Saved has no toggle: no query names its apps.
+
 One line above the rows says whose word the answers are and how many apps have
 none (`abilityNote`; `COPY.md`). A row says what is so of its app for each
 ability in force, in place of the category: "9 switches · No camera
@@ -742,7 +747,17 @@ The list's filter panel stays the way to a precise choice.
   `Router.holdBack`), its close control, or a press outside it. In a browser
   without `CloseWatcher` it also closes when an app's details open.
 - **Not on the screen.** A television and a car's screen stand beside the
-  phone, whole at every width, with one app each on a phone. A rule stands for automation: a time, an arrow and the apps.
+  phone, whole at every width, with one app each on a phone. In a wide layout
+  taller than broad they stand under it. A rule stands for automation: a time, an arrow and the apps.
+- **Room.** In the wide layout the drawing is as large as leaves the list
+  beside it 400 px. Where the phone is small, on a phone and in a low window, a
+  place opens over all the room the drawing has. It shows whole rows of apps,
+  as many as fit and at least one. From 320 × 640 up it needs no scrolling; in
+  a smaller window, such as 320 × 568, the open place scrolls.
+- **A window under 560 px high**, such as a phone on its side, has no room for
+  the drawing: a place would be under 44 px high. `#/phone` then shows the list
+  of all apps, whose own question leads to the same choices. The address and
+  the choices stay, so the phone is back when the window is.
 - **A build without package readings** has no door, and the address leads on
   to all apps.
 

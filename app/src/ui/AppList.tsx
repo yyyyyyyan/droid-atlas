@@ -55,6 +55,7 @@ import { fitLine, showAll } from "./fit.ts";
 import { Icon } from "./Icon.tsx";
 import { countLine } from "./count.ts";
 import { Lead, PanelLead } from "./Lead.tsx";
+import { PinToggle } from "./PinToggle.tsx";
 import { resultSet } from "./results.ts";
 import { Row, rowHeight } from "./Row.tsx";
 import { Tip } from "./Tip.tsx";
@@ -90,7 +91,7 @@ interface Props {
   noun?: string;
   nounPlural?: string;
   label: string;
-  /** Extra controls at the front of the active filters (the pin toggle on Search). */
+  /** What stands before the active filters in place of the pin toggle a list has by itself. */
   stripStart?: ComponentChildren;
   /**
    * Set while a query is being typed on a phone: the tools row is put away so
@@ -326,11 +327,15 @@ export function AppList({
     <p class={`bar-count${filtered ? "" : " is-total"}`} role="status">{countText}</p>
   );
 
+  /* Search pins any query. Another list is pinned while it is asked what an app should do; Saved never, because no query names its apps. */
+  const first = stripStart || (sentence && natural !== "saved" && <PinToggle query={query} implied={implied} />);
+  /* Under a sentence that says it all there may be no active filter for the pin to stand before; on a phone it then needs no row of its own. */
+  const firstInTools = !wide && lead !== null && activeDefs.length === 0;
   /* The search field shows and clears the text; these chips hold the pin and the filters that narrow the results. */
-  const showActive = filtered && (activeDefs.length > 0 || (!quiet && (!lead || Boolean(stripStart))));
+  const showActive = filtered && (activeDefs.length > 0 || (!quiet && !lead));
   const activeChips = (
     <>
-      {!quiet && stripStart}
+      {!quiet && !firstInTools && first}
       {activeDefs.map((def) => (
         <button key={def.key} type="button" class="tchip is-on" onClick={() => apply(toggleFilter(vocabulary, query, def.key))}>
           <span class="tchip-text">{def.short}</span><span class="sr">, remove filter</span><Icon name="close" size={14} />
@@ -357,10 +362,11 @@ export function AppList({
         <Icon name="sort" size={18} />
         <span class="bar-sort-label">{current.short}</span>
       </button>
-      {(suggestions.length > 0 || (wide && showActive)) && (
+      {firstInTools && first}
+      {(suggestions.length > 0 || (wide && (showActive || first))) && (
         <div class="bar-fit" ref={fitRef}>
           <span class="bar-div" aria-hidden="true" />
-          {wide && showActive && (
+          {wide && (showActive || first) && (
             <div class="bar-active" role="group" aria-label="Active filters">{activeChips}</div>
           )}
           {suggestions.length > 0 && (
