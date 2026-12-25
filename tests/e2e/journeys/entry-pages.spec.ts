@@ -166,13 +166,26 @@ test("a page states every caution the app's own details state, before its links"
       ...[...panel.querySelectorAll(".fchip-caution, .fchip-alert, .sheet-warning")].map((node) => [node.textContent?.trim() ?? ""]),
       ...[...panel.querySelectorAll(".fact-caution .fact-value")].map((node) => [node.textContent?.trim() ?? "", node.closest(".fact")?.querySelector("dt")?.textContent?.trim() ?? ""]),
     ]);
-    const said = await page.evaluate((text) => {
+    const { said, unnamed } = await page.evaluate((text) => {
       const article = new DOMParser().parseFromString(text, "text/html").querySelector("article");
+      const words = (selector: string): string[] => [...(article?.querySelectorAll(selector) ?? [])].map((node) => node.textContent?.trim() ?? "");
+      const facts = [...words(".fact dt"), ...words(".fact-value")];
       const links = article?.querySelector("h2");
-      return [...(article?.querySelectorAll(".fchip, .sheet-warning, .fact-value") ?? [])]
-        .filter((node) => !links || (node.compareDocumentPosition(links) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0).map((node) => node.textContent?.trim() ?? "");
+      return {
+        said: [...(article?.querySelectorAll(".fchip, .sheet-warning, .fact-value") ?? [])]
+          .filter((node) => !links || (node.compareDocumentPosition(links) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0).map((node) => node.textContent?.trim() ?? ""),
+        unnamed: [...words(".fchip").filter((label) => !facts.some((fact) => fact.startsWith(label))), ...words(".fact").filter((_, at) => !words(".fact-source")[at])],
+      };
     }, await html(request, `/app/${app.id}`));
     stated += cautions.length;
+    expect(unnamed, `${app.id}: a caution without its source`).toEqual([]);
+    const sourceless = await sheet(page).evaluate((panel) => {
+      const shared = panel.querySelector("#sheet-facts span") !== null;
+      const facts = [...panel.querySelectorAll(".fact-caution")];
+      const named = facts.filter((line) => shared || line.querySelector(".fact-source")).flatMap((line) => [line.querySelector(".fact-value")?.textContent?.trim() ?? "", line.closest(".fact")?.querySelector("dt")?.textContent?.trim() ?? ""]);
+      return [...panel.querySelectorAll(".sheet-terms .fchip-caution, .sheet-terms .fchip-alert")].map((node) => node.textContent?.trim() ?? "").filter((label) => !named.includes(label));
+    });
+    expect(sourceless, `${app.id}: a label in the details without a fact that names its source`).toEqual([]);
     for (const words of cautions) {
       /* "Gone" marks a link, which the page leaves out; a list's own tag is worded "Uses root" where the details say "Root". */
       if (words[0] === "Gone") continue;
@@ -399,6 +412,33 @@ test("where the browser has no share sheet, the control at the top of the detail
   await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(`${baseURL?.replace(/\/$/, "")}${PAGE}`);
 });
 
+test("what the control at the top says belongs to the app that was copied, not to the next one", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.addInitScript(() => Object.defineProperty(navigator, "share", { configurable: true, value: undefined }));
+  /* The words go after 1.8 seconds, which the clock does not reach by itself. */
+  await page.clock.install();
+  requireShape(CATEGORIES.some((category) => appsInCategory(category.id).length > 2), "a category with three apps");
+  const category = CATEGORIES.find(({ id }) => appsInCategory(id).length > 2);
+  await launch(page, `#/cat/${category?.id}`);
+  await resultList(page).locator("[data-row] .row-link").first().click();
+  const said = sheet(page).getByText("Copied", { exact: true });
+  const copy = sheet(page).getByRole("button", { name: "Copy link to this app", exact: true });
+  await copy.click();
+  await expect(said).toBeVisible();
+  await page.clock.pauseAt(Date.now() + 60_000);
+  await copy.click();
+  await expect(said).toBeVisible();
+  await sheet(page).getByRole("button", { name: "Next result" }).click();
+  await expect(said).toBeHidden();
+  await page.clock.runFor(1000);
+  await copy.click();
+  await expect(said).toBeVisible();
+  await page.clock.runFor(1000);
+  await expect(said, "for its own 1.8 seconds").toBeVisible();
+  await page.clock.runFor(1000);
+  await expect(said).toBeHidden();
+});
+
 test("the manifest and the icons are found from every address the app shows", async ({ page, request }) => {
   /* The stylesheet is read once, as the page loads; these are looked up whenever the browser needs them. */
   const links = (): Promise<string[]> => page.locator("link:not([rel=canonical], [rel=stylesheet])").evaluateAll((all) => all.map((link) => (link as HTMLLinkElement).href));
@@ -476,8 +516,10 @@ test("an address nothing stands at answers 404 with the way back to the map", as
 test("an address of no app says so with the same way back without a service worker, and with one online and offline", async ({ browser, baseURL }) => {
   const context = await browser.newContext({ baseURL, serviceWorkers: "allow" });
   const page = await context.newPage();
-  const visit = async (): Promise<{ status: number | undefined; worker: boolean | undefined }> => {
-    const response = await page.goto("/app/unknown.app");
+  /* A region's id under cat/ and a source's category lead on behind the '#'; no page stands at either. */
+  const pageless = [`/cat/${[...APP.regions][0]}`, `/cat/${encodeURIComponent(APP.listings[0]?.category ?? "")}`];
+  const visit = async (address = "/app/unknown.app"): Promise<{ status: number | undefined; worker: boolean | undefined }> => {
+    const response = await page.goto(address);
     await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toHaveText("Not found");
     const seen = { status: response?.status(), worker: response?.fromServiceWorker() };
     await expect(page).toHaveTitle("Not found · Droid Atlas");
@@ -487,12 +529,17 @@ test("an address of no app says so with the same way back without a service work
     await expect(page.getByRole("heading", { level: 1, name: "Droid Atlas" })).toBeVisible();
     return seen;
   };
+  for (const address of pageless) expect((await page.request.get(address)).status(), address).toBe(404);
   expect(await visit()).toEqual({ status: 404, worker: false });
   await page.evaluate(async () => {
     await navigator.serviceWorker.ready;
     if (!navigator.serviceWorker.controller) await new Promise((resolve) => navigator.serviceWorker.addEventListener("controllerchange", resolve, { once: true }));
   });
-  expect(await visit()).toEqual({ status: 200, worker: true });
+  for (const address of ["/app/unknown.app", ...pageless]) expect(await visit(address), address).toEqual({ status: 200, worker: true });
+  await page.goto(pageless[0] ?? "");
+  await ready(page);
+  await page.reload();
+  await expect(page.getByRole("main").getByRole("heading", { level: 1 }), "loaded again").toHaveText("Not found");
   await context.setOffline(true);
   expect(await visit()).toEqual({ status: 200, worker: true });
   await context.close();

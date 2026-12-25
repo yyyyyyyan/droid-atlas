@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { appPath, canonicalPath, climb, hashAt, isEntryPath, pathFor, servable, type Standing } from "./address.ts";
-import { parseHash } from "./route.ts";
+import { buildHash, parseHash, placeOf } from "./route.ts";
 
 const every: Standing = { exists: () => true, abilities: new Set(["tile", "photo", "no-camera"]) };
 const nothing: Standing = { exists: () => false, abilities: new Set() };
@@ -29,6 +29,17 @@ describe("which hash an address stands for", () => {
     ["data/version.json", "", ""],
   ])("%s with %s", (path, hash, expected) => {
     expect(hashAt(path, hash)).toBe(expected);
+  });
+
+  test("an address no page stands at is no route, although the same words behind '#' would lead somewhere", () => {
+    const pageless = (): boolean => true;
+    for (const [path, name] of [["cat/personal", "/cat/personal"], ["phone/", "/phone"], ["cat/android-foss%2Flauncher", "/cat/android-foss/launcher"]] as const) {
+      const route = parseHash(hashAt(path, "", pageless));
+      expect(route.path, path).toEqual([name]);
+      expect(placeOf(route), path).toEqual({ kind: "unknown" });
+      expect(parseHash(buildHash(route)), "the same once the address is written and loaded again").toEqual(route);
+    }
+    expect(hashAt("cat/personal", "#/cat/personal", pageless)).toBe("#/cat/personal");
   });
 
   test("a percent-encoded path opens the same app", () => {
@@ -98,6 +109,7 @@ test("a page's links climb as many levels as its address is deep", () => {
   const html = '<link href="./theme.js"><a href="./#/">';
   expect(climb(html, "")).toBe(html);
   expect(climb(html, "phone")).toBe(html);
+  expect(climb('<meta content="./run.sh"><img src="./a.png">', "app/a")).toBe('<meta content="./run.sh"><img src="../a.png">');
   expect(climb(html, "app/a")).toBe('<link href="../theme.js"><a href="../#/">');
   expect(climb(html, "app/a/")).toBe('<link href="../../theme.js"><a href="../../#/">');
   expect(new URL("../theme.js", "https://example.org/sub/path/app/org.a").href).toBe("https://example.org/sub/path/theme.js");

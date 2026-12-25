@@ -401,15 +401,19 @@ function IconCredit({ entry }: { entry: Entry }) {
 /** Hands the app's address on from the sheet's top strip: to the device's own share sheet, else to the clipboard. */
 export function HandOn({ entry }: { entry: Entry }) {
   const url = shareUrl(entry.app.id, SITE_ROOT);
-  const [copied, setCopied] = useState(false);
+  /* The control stays while results are stepped through, and what it says is of the app that was copied. */
+  const { id } = entry.app;
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+  const copied = copiedId === id;
   const sends = typeof navigator.share === "function";
   const label = sends ? "Share this app" : "Copy link to this app";
   const press = async (): Promise<void> => {
     if (sends) return navigator.share({ title: `${entry.app.name} · ${PRODUCT_NAME}`, url }).catch(() => undefined);
     const ok = await copyText(url);
     announce(ok ? "Link copied" : "Copying failed");
-    setCopied(ok);
-    setTimeout(() => setCopied(false), 1800);
+    if (!ok) return setCopiedId(null);
+    setCopiedId(id);
+    setTimeout(() => setCopiedId((last) => (last === id ? null : last)), 1800);
     return undefined;
   };
   return (

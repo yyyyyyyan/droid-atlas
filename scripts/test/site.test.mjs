@@ -105,10 +105,16 @@ test("the entry pages are written again byte for byte, and one that is missing, 
   };
   refused(page, null, /app\/org\.fixture\.browser\.html: .* page is missing/);
   refused(page, html.replaceAll("atlas.example/app/", "other.example/app/"), /org\.fixture\.browser\.html: does not name its canonical address/);
+  refused(page, html.replace(/(property="og:image" content=")https:\/\/atlas\.example\//, "$1https://other.example/"), /org\.fixture\.browser\.html: names no card/);
   refused(card, null, /org\.fixture\.browser\.html: names no card/);
   refused(card, "x", /cards\/.*: does not match the hash in its name/);
   refused("sitemap.xml", readFileSync(join(out, "sitemap.xml"), "utf8").replace(/<url>.*browser<.*\n/, ""), /sitemap\.xml: does not list the entry pages/);
   for (const file of ["sitemap.xml", "robots.txt", "404.html"]) refused(file, null, new RegExp(`${file.replace(".", "\\.")}: missing`));
+  for (const stray of ["app/org.fixture.gone.html", "cat/gone.html", "can/gone.html", "old/page.html"]) {
+    writeTree(out, { [stray]: html });
+    assert.deepEqual(checkSite(out), [`${stray}: a page the catalog has no entry for`]);
+    rmSync(join(out, stray));
+  }
   assert.deepEqual(checkSite(out), []);
 });
 

@@ -626,6 +626,12 @@ sees a hash, so the path in front of it says the one thing they need to know:
   `#/can/<id>` becomes `#/all?f=<id>` on arrival, as `#/app/<id>` becomes a
   list with the app open; an ability this catalog has no app for is "Not
   found". With a hash, the hash decides.
+- An address without a hash that the host has no page for is "Not found" with
+  the service worker as without it, also where the same words behind `#/` lead
+  on: a source's category or a region's id under `/cat/`, an app whose id can
+  have no page, `/phone` in a build without package readings (`pageless` in
+  `router/browser.ts`). The bar then shows the whole address as one name
+  behind the `#`, so loading it again says the same.
 - Share, at the top of an app's details and at their end, Copy link and the QR
   code hand out `/app/<id>`. Links with a hash
   keep working.
@@ -661,9 +667,9 @@ page's.
 Explore, Search, Saved and About are the bottom-bar destinations. Settings is
 reached from About and belongs to it.
 
-A category address of a build before this taxonomy (a source's category id,
-or the `<region>/<slug>` of source categories once merged by name) is not
-"Not found": it is replaced on arrival by the category that took it in, or by
+A category address behind the `#` of a build before this taxonomy (a source's
+category id, or the `<region>/<slug>` of source categories once merged by
+name) is not "Not found": it is replaced on arrival by the category that took it in, or by
 its region when no single category did (a catch-all, a merged name whose
 parts went different ways). With `?app=` it leads to that app's own category
 with the sheet open. A stored pin is read the same way: a part that names an
@@ -800,7 +806,7 @@ The list's filter panel stays the way to a precise choice.
   the drawing: a place would be under 44 px high. `#/phone` then shows the list
   of all apps, whose own question leads to the same choices. The address and
   the choices stay, so the phone is back when the window is.
-- **A build without package readings** has no door, and the address leads on
+- **A build without package readings** has no door, and `#/phone` leads on
   to all apps.
 
 The proportions come from `platform/frameworks/base`, read on 2026-12-24 in
@@ -898,7 +904,9 @@ with `sitemap.xml`, `robots.txt` and `404.html`, and
   the start page says that it needs the script.
 - **Cautions.** An app's page states every caution its details state, in the
   same words and before the links: the labels, the sentence on privileged
-  access, and each fact with who states it (`catalog/cautions.ts`). They are
+  access, and each fact with who states it (`catalog/cautions.ts`). A label
+  names nobody, so the fact behind it stands under it with its source, as in
+  the details; a tag that only a list gives is such a fact too. They are
   taken by tone from the functions the details are drawn from, so a new
   caution is on both. The reason an index gives for an anti-feature is that
   index's text, and is left to the app.
@@ -929,7 +937,10 @@ with `sitemap.xml`, `robots.txt` and `404.html`, and
 - **Retired ids.** An app id with a successor (`Catalog.redirects`) has its
   successor's page, and a renamed category (`RENAMED_CATEGORIES`) that of the
   category that replaced it or of its region. Such a page names the
-  successor's canonical address and is not in the sitemap. An app id without
+  successor's canonical address and is not in the sitemap. Where
+  the successor's own id can have no page (Ids, below), the retired id keeps
+  one all the same: it has the successor's text, names its `#/app/<id>`
+  address as canonical, and the app opens that. An app id without
   a successor has no page, and answers 404.
 - **Links.** A link to another site follows § External links: a new tab, with
   `rel="noopener"`. The page offers no hand-off, because those depend on the
@@ -945,9 +956,8 @@ with `sitemap.xml`, `robots.txt` and `404.html`, and
   and the host's do. `index`, a name of dots and one ending in `.html` mean
   something else to the host, and one longer than 250 characters is no file
   name. They get no page and no place in the sitemap, and are opened, shared
-  and loaded again by their `#/app/<id>` address alone; a retired id whose
-  successor is one of them has no page either. The build names each it leaves
-  out.
+  and loaded again by their `#/app/<id>` address alone. The build names
+  each it leaves out.
 - **The site's address** is an argument (`--site-url`, from `SITE_URL`).
   Without it the pages have relative links and no canonical address, no
   preview picture and no sitemap, and the site check says so.

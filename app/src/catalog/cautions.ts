@@ -7,16 +7,29 @@
 
 import { ownValue } from "../../../schema/join.ts";
 import { factsFor, privilegeWarning, sheetChips, TAG_LABELS, type Tone } from "./facts.ts";
-import type { Entry, Model } from "./model.ts";
+import { originName, type Entry, type Model } from "./model.ts";
+import type { ListingTag } from "./schema.ts";
 
 export interface Cautions {
   /** The labels under the name. */
   badges: { text: string; tone: Tone }[];
   /** The sentence on a closed-source app with privileged access. */
   warning: string | null;
-  /** What the labels do not say yet, each with who states it. */
+  /** The facts behind them and any further one, each with who states it. */
   lines: { label: string; value: string; sources: string[] }[];
 }
+
+/** What a list's tag is a statement about, in the details' words. */
+const TAG_FACTS: Readonly<Record<Exclude<ListingTag, "recommended">, string>> = {
+  paid: "Price",
+  iap: "Price",
+  trial: "Price",
+  ads: "Ads",
+  root: "Root",
+  "source-available": "Code",
+  "closed-source": "Code",
+  archived: "Status",
+};
 
 const isCaution = ({ tone }: { tone: Tone }): boolean => tone === "caution" || tone === "alert";
 
@@ -24,13 +37,17 @@ export function cautionsFor(model: Model, entry: Entry): Cautions {
   /* A link's details show neither labels nor facts, only what its lists say. */
   const chips = entry.resource ? [] : sheetChips(entry).filter(isCaution);
   const stated = entry.resource ? [] : factsFor(model, entry).flatMap((fact) => fact.lines.filter(isCaution).map((line) => ({ label: fact.label, value: line.value, sources: line.sources })));
-  const said = [...chips.map((chip) => chip.text), ...stated.map((line) => line.value)];
-  const tags = [...new Set(entry.app.listings.flatMap((listing) => listing.tags))].filter((tag) => tag !== "recommended").map((tag) => ownValue(TAG_LABELS, tag) ?? tag)
-    /* A list's "Uses root" is the details' "Uses root access". */
-    .filter((label) => !said.some((words) => words.startsWith(label)));
+  const tags = [...new Set(entry.app.listings.flatMap((listing) => listing.tags))].filter((tag) => tag !== "recommended").map((tag) => ({
+    label: ownValue(TAG_FACTS, tag) ?? tag,
+    value: ownValue(TAG_LABELS, tag) ?? tag,
+    sources: [...new Set(entry.app.listings.filter((listing) => listing.tags.includes(tag)).map((listing) => originName(model, listing.source)))],
+  }));
+  /* A list's "Uses root" is the details' "Uses root access". */
+  const missing = (words: readonly string[]): typeof tags => tags.filter((tag) => !words.some((said) => said.startsWith(tag.value)));
+  const values = stated.map((line) => line.value);
   return {
-    badges: [...chips, ...tags.map((text) => ({ text, tone: "caution" as const }))],
+    badges: [...chips, ...missing([...chips.map((chip) => chip.text), ...values]).map(({ value }) => ({ text: value, tone: "caution" as const }))],
     warning: entry.resource ? null : privilegeWarning(entry),
-    lines: stated.filter((line) => !chips.some((chip) => chip.text === line.value || chip.text === line.label)),
+    lines: [...stated, ...missing(values)],
   };
 }

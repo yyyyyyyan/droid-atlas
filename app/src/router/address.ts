@@ -23,9 +23,17 @@ export function isEntryPath(path: string): boolean {
   return ENTRY_PATHS.some((entry) => new RegExp(`^${entry.replace("*", "[^/]+")}(\\.html)?/?$`).test(path));
 }
 
-/** The hash a page load asks for: its own, or for an entry address without one, the route of the same name. No page has an id ending in `.html`, so there it is the file's own name. */
-export function hashAt(path: string, hash: string): string {
-  return hash.length < 2 && isEntryPath(path) ? `#/${path.replace(/(\.html)?\/?$/, "")}` : hash;
+/**
+ * The hash a page load asks for: its own, or for an entry address without one, the route of the same name. No page has
+ * an id ending in `.html`, so there it is the file's own name. Where `pageless` says that the host has no page for that
+ * route, the whole address is one unknown name, so that the app says "Not found" as the host does, now and when it is loaded again.
+ */
+export function hashAt(path: string, hash: string, pageless: (route: Route) => boolean = () => false): string {
+  if (hash.length > 1 || !isEntryPath(path)) return hash;
+  const name = path.replace(/(\.html)?\/?$/, "");
+  const own = `#/${name}`;
+  const route = parseHash(own);
+  return pageless(route) ? `#/${encodeURIComponent(`/${levelKey(route)}`)}` : own;
 }
 
 /** The longest file name every file system takes, less ".html". */
@@ -73,8 +81,8 @@ export function pathFor(hash: string, standing: Standing): string {
   return canonicalPath(parseHash(hash), standing).replace(/#.*/, "");
 }
 
-/** The built page's links lead from the site's root; a page `path` deep needs them to climb first. */
+/** The built page's links lead from the site's root; a page `path` deep needs them to climb first. Only a link's own attributes change: a source's text may begin with "./" too. */
 export function climb(html: string, path: string): string {
   const up = "../".repeat(path.split("/").length - 1);
-  return up ? html.replaceAll('="./', `="${up}`) : html;
+  return up ? html.replace(/(\s(?:href|src)=")\.\//g, `$1${up}`) : html;
 }

@@ -61,12 +61,15 @@ describe("the table of entry pages", () => {
     expect(sitemap(entryPages(from), SITE)).not.toContain("org.old");
   });
 
-  test("a retired id whose successor can have no page has none either, and nothing links to one", () => {
-    const from = source([make({ id: "org.new.html", name: "New" })], { redirects: { "org.old": "org.new.html" } });
+  test.each(["org.new.html", "a".repeat(251)])("a retired id whose successor can have no page keeps one of its own, which leads to the successor's address behind the '#' (%s)", (successor) => {
+    const from = source([make({ id: successor, name: "New" })], { redirects: { "org.old": successor, "org.older": "org.old" } });
     const pages = entryPages(from);
-    expect(pages.filter((page) => page.path.startsWith("app/"))).toEqual([]);
-    for (const page of pages) expect(render(from, page.path)).not.toMatch(/href="[^"]*app\/org/);
-    expect(sitemap(pages, SITE)).not.toContain("org.new");
+    expect(pages.filter((page) => page.path.startsWith("app/")).map((page) => [page.path, page.canonical])).toEqual([["app/org.old", `#/app/${successor}`], ["app/org.older", `#/app/${successor}`]]);
+    const html = render(from, "app/org.old");
+    expect(html).toContain(`<link rel="canonical" href="https://atlas.example/#/app/${successor}"`);
+    expect(html).toContain('<h1 dir="auto">New</h1>');
+    for (const page of pages) expect(render(from, page.path)).not.toMatch(/href="\.[^"#]*app\//);
+    expect(sitemap(pages, SITE)).not.toMatch(/app\//);
   });
 
   test("a renamed category's address has the page of the one that replaced it, or of its region while that holds nothing", () => {
@@ -251,10 +254,21 @@ describe("cautions", () => {
     }
   });
 
-  test("each is said once, and an app that calls for none has none", () => {
+  test.each(Object.entries(KINDS))("%s: the page names who says so", (_, [subject]) => {
+    const { evidence: stated, facets: { archived, root, openness, paid } } = subject;
+    const unstated = (openness !== "open-source" && openness !== null && stated.openness.length === 0) || (paid && stated.pricing.length === 0) || (root && stated.root.length === 0) || (archived && stated.archived.length === 0);
+    const list: SourceInfo = { ...SHIZUKU, id: foss, name: "Android FOSS" };
+    const html = render(source([{ ...subject, id: "org.a" }], { sources: [SHIZUKU, list] }), "app/org.a");
+    const badges = [...html.matchAll(/<span class="fchip[^"]*">([^<]+)<\/span>/g)].map((match) => match[1] ?? "");
+    const facts = [...html.matchAll(/<dt>([^<]+)<\/dt><dd[^>]*><span[^>]*>([^<]+)<\/span><span class="fact-source">([^<]*)<\/span>/g)].map(([, label, value, by]) => ({ label, value, by }));
+    for (const badge of unstated ? [] : badges) expect(facts.some(({ label, value }) => label === badge || value === badge || value?.startsWith(badge)), badge).toBe(true);
+    for (const { by } of facts) expect(["Android FOSS", "GitHub", "F-Droid"]).toContain(by);
+  });
+
+  test("a warning is one label and one fact with its source, whoever repeats it, and an app that calls for none has none", () => {
     const [subject] = KINDS["closed source with root"] ?? [];
     const texts = said(render(source([{ ...(subject as App), id: "org.a", listings: [listing({ tags: ["root", "closed-source"] })] }]), "app/org.a"));
-    expect(texts.filter((text) => /root|closed/i.test(text))).toEqual(["Closed source", "Root", "Closed source, with root access."]);
+    expect(texts.filter((text) => /root|closed|code|foss/i.test(text))).toEqual(["Closed source", "Root", "Closed source, with root access.", "Code", "Closed source", foss, "Root", "Uses root access", foss]);
     expect(render(source([make({ id: "org.a", name: "A", listings: [listing({ tags: ["recommended"] })] })]), "app/org.a")).not.toMatch(/fchip|sheet-warning|class="fact|Recommended/);
   });
 });
@@ -306,6 +320,16 @@ describe("hostile names and texts", () => {
     expect(tags(html)).toEqual(tags(plain));
     expect(html).not.toMatch(/[\u0000-\u0008]|javascript:/);
     expect(html).toContain("$&amp; $&#39; $`");
+  });
+
+  test("a text that begins or goes on like a relative address is written as it is, in the tags and in the page", () => {
+    const text = './run.sh starts it, as href="./run.sh" does';
+    const html = render(source([make({ id: "org.a", name: "./A", summary: { value: text, origin: "fdroid" }, index: [index("fdroid", "org.a")] })]), "app/org.a");
+    expect(html).toContain(`<meta name="description" content="${escape(text)}">`);
+    expect(html).toContain(`<meta property="og:description" content="${escape(text)}">`);
+    expect(html).toMatch(/<meta property="og:title" content="\.\/A · /);
+    expect(html).toContain(`<p class="sheet-summary" dir="auto">${escape(text)}</p>`);
+    expect(html).toContain('<script src="../theme.js">');
   });
 
   test.each(["constructor", "toString", "__proto__"])("a license, an icon's license and an anti-feature called %s are written as they are", (word) => {

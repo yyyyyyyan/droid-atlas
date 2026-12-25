@@ -26,8 +26,9 @@
  *   `data/licenses/`, the manifest, `icons.json`, `third-party-licenses.txt`;
  * - nothing that must never be published is present (build reports outside
  *   `data/`, environment files, editor or VCS metadata, symbolic links);
- * - every page of the table in `app/build/entry-pages.ts` is there, each
- *   page names its canonical address and an existing card, and the sitemap
+ * - every page of the table in `app/build/entry-pages.ts` is there and no
+ *   other page is, each names its canonical address and an existing card
+ *   under the site's own address, and the sitemap
  *   lists exactly the pages that are their own canonical address. A site built
  *   without its address has none of these three: that is said, and is a
  *   problem in a release (`DROID_ATLAS_RELEASE=1`);
@@ -39,7 +40,7 @@ import { copyFileSync, cpSync, existsSync, readFileSync, rmSync, statSync } from
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { gzipSync } from "node:zlib";
-import { entryPages, readSource, writeEntryPages } from "../app/build/entry-pages.ts";
+import { entryPages, escape, readSource, writeEntryPages } from "../app/build/entry-pages.ts";
 import { describeEntryPages } from "./entry-pages.mjs";
 import { isSymlink, matchesAny, sha256, walk } from "./lib/files.mjs";
 
@@ -167,12 +168,15 @@ function checkEntryPages(site, files, problems) {
     }
     if (!address) continue;
     const html = readFileSync(join(site, file), "utf8");
-    if (!html.includes(`<link rel="canonical" href="${address}${page.canonical ?? page.path}"`)) problems.push(`${file}: does not name its canonical address`);
-    const card = /<meta property="og:image" content="([^"]+)">/.exec(html)?.[1]?.slice(address.length);
+    if (!html.includes(`<link rel="canonical" href="${escape(address + (page.canonical ?? page.path))}"`)) problems.push(`${file}: does not name its canonical address`);
+    const picture = /<meta property="og:image" content="([^"]+)">/.exec(html)?.[1];
+    const card = picture?.startsWith(address) ? picture.slice(address.length) : undefined;
     const named = card ? /^cards\/([0-9a-f]{16})\.png$/.exec(card)?.[1] : undefined;
     if (!card || !named || !present.has(card)) problems.push(`${file}: names no card the site has`);
     else if (!sha256(readFileSync(join(site, card))).startsWith(named)) problems.push(`${card}: does not match the hash in its name`);
   }
+  const known = new Set(["index.html", "404.html", ...pages.map((page) => `${page.path}.html`)]);
+  for (const file of files) if (file.endsWith(".html") && !known.has(file)) problems.push(`${file}: a page the catalog has no entry for`);
   if (address && present.has("sitemap.xml")) {
     const listed = [...readFileSync(join(site, "sitemap.xml"), "utf8").matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]);
     const expected = [address, ...pages.filter((page) => page.canonical === undefined).map((page) => address + page.path)];

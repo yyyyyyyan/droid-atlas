@@ -128,6 +128,26 @@ describe("an old category address", () => {
   });
 });
 
+describe("an address without a '#'", () => {
+  const pageless = (hash: string): boolean => places.pageless(parseHash(hash));
+
+  test("has no page at a region's id under cat/, nor at a source's category, where the form behind '#' leads on", () => {
+    expect(lands("#/cat/personal")).toBe("#/region/personal");
+    expect(["#/cat/personal", "#/cat/android-foss%2Flauncher"].map(pageless)).toEqual([true, true]);
+  });
+
+  test("has one at a category, at a renamed one, at a retired app, and is read as typed where neither form leads anywhere", () => {
+    expect(["#/cat/launchers", "#/cat/interface-tweaks", "#/cat/pdf-document-tools", "#/region/personal", "#/app/old-saver", "#/cat/never-a-category", "#/app/gone"].filter(pageless)).toEqual([]);
+  });
+
+  test("has none at an app whose id can have no page, nor at the drawn phone in a build that does not say what apps do", () => {
+    const from = buildModel(catalog({ apps: [app({ id: "org.a b", name: "A" })] }), NOW);
+    const { pageless: none } = catalogPlaces(from, buildVocabulary(from));
+    expect(none(parseHash("#/app/org.a%20b"))).toBe(true);
+    expect(none(parseHash("#/phone"))).toBe(true);
+  });
+});
+
 describe("a stored search that names an old category", () => {
   test("filters by the successor", () => {
     expect(parseQuery(vocabulary, { f: "c:awesome-shizuku/power-management,r:system" }).filters).toEqual(["r:system", "c:battery-power"]);
