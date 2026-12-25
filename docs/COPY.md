@@ -162,6 +162,10 @@ and never ask for the internet."
 - Each choice is a phrase after "apps that": a verb a person would use of the
   phone in their hand, in the words they have for it. "A switch in the quick
   settings", since "tile" beside "switch" reads as two things.
+- "Never" means on any Android version. An app that asks for the camera only up
+  to Android 11 asks for it.
+- An app that names permissions of its own asks for "no permissions but its
+  own", in the sentence, the choice, the row and the details alike.
 - One app takes the singular ("1 app that puts…"). None is "No apps that…".
 - The sentence holds the list's count, so no other part of the screen says it.
 - What a package declares is said as declared. "Never asks for the camera" is
@@ -180,9 +184,12 @@ and never ask for the internet."
 
 The answers rest on someone's statement, so the list says whose, by the rule
 above: "The apps’ packages state this. For 473 other apps it is unknown."
-Where a choice is about permissions, F-Droid and IzzyOnDroid state it too, and
-are named: "F-Droid, IzzyOnDroid and the apps’ packages state this. For 12
-other apps it is unknown."
+Where a choice is about permissions, F-Droid and IzzyOnDroid can state it too:
+"F-Droid and the apps’ packages state this. For 12 other apps it is unknown."
+
+- Named are those who state something of the apps in question, always in the
+  order F-Droid, IzzyOnDroid, the packages: apps the list holds, and apps left
+  out on a stated no. Where nobody does, the line only gives the number.
 
 - The number is of apps with no answer, not of apps that answer no: nobody
   states anything of them, or what is stated leaves it open.

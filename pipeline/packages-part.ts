@@ -11,7 +11,6 @@
 import { existsSync, statSync } from "node:fs";
 import {
   ABILITIES,
-  askedUntil,
   permissionListOf,
   permissionsFrom,
   proofOf,
@@ -90,9 +89,9 @@ function indexLists(app: App, details: Record<"fdroid" | "izzy", Record<string, 
     const names = entry?.permissions ?? [];
     return {
       package: facts.pkg,
-      permissions: names.map((name) => ({ name, maxSdkVersion: entry?.permissionCaps?.[name] ?? null })),
-      complete: names.length >= facts.permissionCount,
-      internet: facts.declaresInternet,
+      permissions: names.map((name) => ({ name })),
+      complete: !facts.noManifest && names.length >= facts.permissionCount,
+      ...(facts.noManifest ? {} : { internet: facts.declaresInternet }),
     };
   });
 }
@@ -108,26 +107,23 @@ function readOf(reading: PackageReading): PackageRead {
   };
 }
 
-function answersFor(app: App, reading: PackageReading | null, details: Record<"fdroid" | "izzy", Record<string, DetailsEntry>>, apiLevel: number): AppAbilities {
+function answersFor(app: App, reading: PackageReading | null, details: Record<"fdroid" | "izzy", Record<string, DetailsEntry>>): AppAbilities {
   const lists = [reading && permissionListOf(reading), ...indexLists(app, details)].filter((list) => list !== null);
-  const answers: Record<AbilityId, Answer> = { ...surfaceAnswers(reading), ...permissionsFrom(lists, apiLevel) };
+  const answers: Record<AbilityId, Answer> = { ...surfaceAnswers(reading), ...permissionsFrom(lists) };
   const having = (answer: Answer): AbilityId[] => ABILITIES.filter(({ id }) => answers[id] === answer).map(({ id }) => id);
-  const yes = having("yes");
-  /* The first list is the one a row and the details quote. */
-  const until = Object.fromEntries(Object.entries(lists[0] ? askedUntil(lists[0], apiLevel) : {}).filter(([id]) => yes.includes(id as AbilityId)));
-  return { yes, unknown: having("unknown"), ...(Object.keys(until).length > 0 ? { until } : {}), ...(reading ? { read: readOf(reading) } : {}) };
+  return { yes: having("yes"), unknown: having("unknown"), ...(reading ? { read: readOf(reading) } : {}) };
 }
 
 const isApp = (app: App): boolean => app.listings.some((listing) => listing.kind === "app");
 
 /** The answers for every app a reading or an index says something about, in the catalog's order. */
-export function packageStatements(apps: readonly App[], readings: readonly PackageReading[], details: Record<"fdroid" | "izzy", Record<string, DetailsEntry>>, apiLevel: number): PackageStatements {
+export function packageStatements(apps: readonly App[], readings: readonly PackageReading[], details: Record<"fdroid" | "izzy", Record<string, DetailsEntry>>): PackageStatements {
   const installable = apps.filter(isApp);
   const found = readingsByApp(installable, readings);
-  const statements: PackageStatements = { apiLevel, apps: {} };
+  const statements: PackageStatements = { apps: {} };
   for (const app of installable) {
     const reading = found.get(app.id) ?? null;
-    if (reading || app.index.length > 0) statements.apps[app.id] = answersFor(app, reading, details, apiLevel);
+    if (reading || app.index.length > 0) statements.apps[app.id] = answersFor(app, reading, details);
   }
   return statements;
 }
@@ -146,7 +142,6 @@ export function readPackageStatements(
   path: string | undefined,
   apps: readonly App[],
   details: Record<"fdroid" | "izzy", Record<string, DetailsEntry>>,
-  apiLevel: number,
 ): { statements: PackageStatements | null; report: PackagesReport } {
   if (path === undefined) return { statements: null, report: emptyReport("not-given") };
   try {
@@ -156,7 +151,7 @@ export function readPackageStatements(
     const readings = Object.values(store.readings);
     const report = { ...emptyReport("read"), readings: readings.length, dropped, earlier: readings.filter((reading) => !isCurrent(reading)).length };
     if (readings.length === 0) return { statements: null, report };
-    const statements = packageStatements(apps, readings, details, apiLevel);
+    const statements = packageStatements(apps, readings, details);
     const used = Object.values(statements.apps).filter((app) => app.read).length;
     const taken = new Set(readingsByApp(apps.filter(isApp), readings).values());
     return { statements, report: { ...report, apps: used, unused: readings.length - taken.size, answers: countAnswers(apps, statements) } };
@@ -173,7 +168,7 @@ export function packagesHeader(statements: PackageStatements, project: { url: st
     license: "CC0-1.0",
     licenseUrl: "https://creativecommons.org/publicdomain/zero/1.0/",
     attribution: "Read by Droid Atlas from each app’s package, as F-Droid or the project’s GitHub release serves it. For an app F-Droid or IzzyOnDroid lists, the permission answers also follow the permissions those indexes state.",
-    changes: `Compiled by Droid Atlas on ${project.date}: what each manifest declares, statically discovered and reduced to answers, counts, content types, Tasker roles, Android versions, a version name, the host and a date. No package was run, and no text or file of an app is included.`,
+    changes: `Compiled by Droid Atlas on ${project.date}: what each manifest declares, statically discovered and reduced to answers, counts, content types, Tasker roles, a version name, the host and a date. No package was run, and no text or file of an app is included.`,
     warranty: "Provided without warranty; see the license.",
   };
 }

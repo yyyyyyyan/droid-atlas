@@ -37,6 +37,8 @@ export interface FakePackage {
   oldReasons?: Record<string, unknown>;
   icon?: { locale?: string; name: string; sha256: string } | null;
   versionName?: string;
+  /** False for an entry that states no version at all. */
+  versions?: false;
 }
 
 /** An index-v2 document with the given fake packages. */
@@ -57,7 +59,7 @@ export function fakeIndexJson(packages: Record<string, FakePackage>, timestamp =
         lastUpdated: 1_690_000_000_000,
         icon: icon ? { [icon.locale ?? "en-US"]: { name: icon.name, sha256: icon.sha256, size: 100 } } : undefined,
       },
-      versions: {
+      versions: p.versions === false ? {} : {
         old: {
           added: 1_600_000_000_000,
           file: { name: `/${pkg}_1.apk`, size: 1000 },
