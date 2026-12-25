@@ -1,9 +1,9 @@
 # Droid Atlas — the app
 
 A mobile-first, installable web app for finding Android apps in the catalogs
-Droid Atlas gathers. It is a static site: one HTML file, one JavaScript bundle,
-one stylesheet, self-hosted fonts, a service worker, and a `data/` directory of
-JSON the pipeline writes. There is no server, no account, and no third-party
+Droid Atlas gathers. It is a static site: one HTML file, one JavaScript bundle with
+a few parts that come after the first view, its stylesheet, self-hosted fonts, a
+service worker, and a `data/` directory of JSON the pipeline writes. There is no server, no account, and no third-party
 request unless the reader taps a link.
 
 Stack: Preact 11 with `@preact/signals`, Vite 8, strict TypeScript 7, Vitest 5,
@@ -100,7 +100,8 @@ rail's 24 px mark is the full drawing.
 ```
 index.html            the page template; %PRODUCT_NAME% and colors are filled from src/product.ts
 manifest, sw.js, _headers   are generated into dist/ (build/)
-public/theme.js       applies stored theme and density before first paint (the CSP allows no inline script)
+public/theme.js       applies stored theme and density before first paint (the CSP allows no inline script), and asks a
+                      first visit's `version.json` and manifest while the app's script is on its way
 public/icons/         generated PNG icons (committed);  icons/  the drawings they come from (below)
 public/data/          written by the pipeline; gitignored
 build/
@@ -118,6 +119,7 @@ src/
                       `platformOf`, the one place the platform (Android, iOS, a computer) is decided
   catalog/
     load.ts           version.json → manifest → parts, sha256 check, part headers, on-demand files
+    early.ts          the answers `theme.js` asked for before the script had arrived
     source.ts         loadCatalog: fetch the parts, joinCatalog (schema/join.ts)
     model.ts          Catalog → Model
     facts.ts          what a row, the sheet's facts and its statistics say about an entry; the measure a sorted row shows
@@ -147,6 +149,7 @@ src/
   lib/                format.ts, treemap.ts (the region map's rows: cut one at a time on a phone, all at once on the wide map,
                       where a tile also lists categories and so must not be a sliver)
   ui/                 components and their pure helpers
+                      (later.ts: a part of the app that comes after the first view; Waiting.tsx: its page until then)
   views/              Explore, Levels (region / category / lens / all apps), Phone, Search, Saved, Settings,
                       AboutHome (what it is, how to use it), About (sources and licenses), IconCredits,
                       Health, TextPage (a license or the third-party notices, read inside the app), NotFound
@@ -291,7 +294,10 @@ UI helpers worth knowing before changing a screen:
 1. A launch first looks in Cache Storage for the build stored on the device
    (`offline/client.ts`). With one, `version.json` is not fetched: the stored
    build is rendered. Without one (first visit, no service worker), `load.ts`
-   fetches `data/version.json` past the HTTP cache.
+   fetches `data/version.json` past the HTTP cache. `theme.js` has asked for it
+   and for the manifest while the script was on its way, unless a worker answered
+   for the page, and `early.ts` hands those answers over. On a slow line that is
+   two round trips less before the first view.
 2. `load.ts` fetches the manifest and `source.ts` the atlas, source, index and
    GitHub parts, and Android's permission statements and what the packages declare
    where the build has them (`LoadedCatalog.android`, read by

@@ -783,6 +783,15 @@ export function abilityNote(vocabulary: Vocabulary, base: readonly Entry[], quer
   return `${who ? `${who}. ` : ""}For ${unknown.toLocaleString("en")} ${who ? "other " : ""}${unknown === 1 ? "app" : "apps"} it is unknown.`;
 }
 
+/** How many entries each region and category token holds, in one pass: there are about a hundred of them, and an entry is in one of each. */
+function tally(entries: readonly Entry[]): Map<string, number> {
+  const found = new Map<string, number>();
+  for (const { app, category } of entries) {
+    for (const key of [`r:${app.region}`, category && `c:${category.id}`]) if (key) found.set(key, (found.get(key) ?? 0) + 1);
+  }
+  return found;
+}
+
 /**
  * For each token, how many results the query would have with it switched on.
  * A token in a choice group is counted against the query without that group's
@@ -796,6 +805,7 @@ export function countOptions(vocabulary: Vocabulary, scope: readonly Entry[], qu
   const current = textual.filter(predicate(vocabulary, query.filters));
   const bases = new Map<string, Entry[]>();
   const counts = new Map<string, number>();
+  let placed: Map<string, number> | null = null;
   for (const key of keys) {
     const def = vocabulary.def(key);
     if (!def) continue;
@@ -811,6 +821,11 @@ export function countOptions(vocabulary: Vocabulary, scope: readonly Entry[], qu
       const about = def.antiFeature.id;
       const others = query.filters.filter((other) => vocabulary.def(other)?.antiFeature?.id !== about);
       if (others.length !== query.filters.length) base = textual.filter(predicate(vocabulary, others));
+    }
+    if (def.group === "region" || def.group === "category") {
+      placed ??= tally(base);
+      counts.set(key, placed.get(def.key) ?? 0);
+      continue;
     }
     let count = 0;
     for (const entry of base) if (def.test(entry)) count += 1;

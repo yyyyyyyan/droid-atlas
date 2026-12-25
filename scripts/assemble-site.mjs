@@ -22,7 +22,8 @@
  *   `data/licenses/`, the manifest, `icons.json`, `third-party-licenses.txt`;
  * - nothing that must never be published is present (build reports outside
  *   `data/`, environment files, editor or VCS metadata, symbolic links);
- * - the app's JavaScript is within its budget (ARCHITECTURE.md § Budgets).
+ * - the app's JavaScript, and the part of it a first view needs, are within
+ *   their budgets (ARCHITECTURE.md § Budgets).
  */
 import { copyFileSync, cpSync, existsSync, readFileSync, rmSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -39,7 +40,10 @@ const LICENSE_ID_RE = /^[A-Za-z0-9.+-]+$/;
  * nowhere else in code; the document states the same number and a test
  * holds the two together.
  */
-export const APP_JAVASCRIPT_BUDGET_KB = 98;
+export const APP_JAVASCRIPT_BUDGET_KB = 102;
+
+/** The same for the script the page names, which is all a first view waits for; the rest are the parts that follow it (`app/src/ui/later.ts`). */
+export const FIRST_VIEW_JAVASCRIPT_BUDGET_KB = 85;
 
 function readJson(path) {
   return JSON.parse(readFileSync(path, "utf8"));
@@ -107,6 +111,22 @@ export function appJavaScriptKb(site) {
   return scripts.reduce((bytes, file) => bytes + gzipSync(readFileSync(join(site, file))).length, 0) / 1000;
 }
 
+/** The same measure of the scripts the index page loads: the module it names and every module that one imports outright. An import() is a part that comes later. */
+export function firstViewJavaScriptKb(site) {
+  const index = join(site, "index.html");
+  const [, entry] = (existsSync(index) && /<script type="module"[^>]* src="\.\/(assets\/[^"]+\.js)"/.exec(readFileSync(index, "utf8"))) || [];
+  const needed = new Set(entry ? [entry] : []);
+  let bytes = 0;
+  for (const file of needed) {
+    const path = join(site, file);
+    if (!existsSync(path)) continue;
+    const script = readFileSync(path);
+    bytes += gzipSync(script).length;
+    for (const [, name] of script.toString("utf8").matchAll(/(?:\bfrom|\bimport) ?["'`]\.\/([\w.-]+\.js)["'`]/g)) needed.add(`assets/${name}`);
+  }
+  return bytes / 1000;
+}
+
 /** Every problem that makes `site` unfit to publish; empty when it is fit. */
 export function checkSite(site) {
   const problems = [];
@@ -122,6 +142,10 @@ export function checkSite(site) {
   const javaScript = appJavaScriptKb(site);
   if (javaScript > APP_JAVASCRIPT_BUDGET_KB) {
     problems.push(`assets/: the app's JavaScript is ${javaScript.toFixed(2)} kB gzip, over its budget of ${APP_JAVASCRIPT_BUDGET_KB} kB`);
+  }
+  const firstView = firstViewJavaScriptKb(site);
+  if (firstView > FIRST_VIEW_JAVASCRIPT_BUDGET_KB) {
+    problems.push(`assets/: the JavaScript of a first view is ${firstView.toFixed(2)} kB gzip, over its budget of ${FIRST_VIEW_JAVASCRIPT_BUDGET_KB} kB`);
   }
   if (!files.includes("data/version.json")) return problems;
 
@@ -170,7 +194,7 @@ if (import.meta.main) {
     process.exit(2);
   }
   for (const problem of problems) process.stderr.write(`${problem}\n`);
-  process.stderr.write(`app JavaScript: ${appJavaScriptKb(site).toFixed(2)} kB gzip of ${APP_JAVASCRIPT_BUDGET_KB} kB\n`);
+  process.stderr.write(`app JavaScript: ${appJavaScriptKb(site).toFixed(2)} kB gzip of ${APP_JAVASCRIPT_BUDGET_KB} kB; a first view needs ${firstViewJavaScriptKb(site).toFixed(2)} of ${FIRST_VIEW_JAVASCRIPT_BUDGET_KB} kB\n`);
   process.stderr.write(problems.length ? `site is not fit to publish: ${problems.length} problem(s)\n` : "site complete\n");
   process.exitCode = problems.length ? 1 : 0;
 }

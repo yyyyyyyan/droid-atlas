@@ -122,6 +122,8 @@
 .guides-line.find-line:active { background: var(--text-2); }
 .guides-line.find-line .icon { color: inherit; }
 .find-line .guides-name { font: 700 18px/1.2 var(--font-display); }
+.ph-mark { flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.find-line .ph-mark { margin: 8px 6px 8px 0; }
 .find-such { display: block; margin-top: 3px; font: 500 13px/1.3 var(--font-ui); }
 .find-line + .mosaic { height: clamp(340px, calc(100svh - 370px), 600px); }
 .guides-line:active { background: var(--surface-2); }
