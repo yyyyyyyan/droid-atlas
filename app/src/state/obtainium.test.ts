@@ -128,7 +128,7 @@ describe("what stays behind, and why", () => {
       onGithub("a/none", []),
       onGithub("a/store-build", ["org.example.app.fdroid"]),
       onGithub("a/two-apps", ["org.example.first", "org.example.second"]),
-      onGithub("a/variant", ["org.example.bare", "org.example.bare.fdroid"]),
+      onGithub("a/variant", ["org.example.bare", "org.example.bare.fdroid"], { channels: [channel("play", "org.example.bare", { listed: null }), channel("fdroid", "org.example.bare.fdroid", { variant: "F-Droid build" })] }),
       onGithub("a/fork", ["org.upstream.app"], { github: fork.github && { ...fork.github, forkOf: "upstream/app" } }),
       onGithub("a/bad-id", ["../../etc"]),
       onGithub("b/suite", ["org.suite.a"], { id: "suite-a", name: "suite a" }),
@@ -136,6 +136,18 @@ describe("what stays behind, and why", () => {
     ]);
     expect(apps.map((one) => one.id)).toEqual(["org.example.bare"]);
     expect(left).toEqual([["id", "a/none"], ["id", "a/store-build"], ["id", "a/two-apps"], ["id", "a/fork"], ["id", "a/bad-id"], ["id", "suite a"], ["id", "suite b"]]);
+  });
+
+  test("an id that begins with another's is no variant of it: org.ex.mail.calendar is an app of its own", () => {
+    const { count, left } = exported([onGithub("ex/mail", ["org.ex.mail", "org.ex.mail.calendar"], { channels: [channel("play", "org.ex.mail", { listed: null }), channel("play", "org.ex.mail.calendar", { listed: null })] })]);
+    expect([count, left]).toEqual([0, [["id", "ex/mail"]]]);
+  });
+
+  test("a repository the catalog says ships several apps is treated as one that two entries share", () => {
+    const suite = (id: string, more: Partial<App> = {}): App => onGithub(`ex/${id}`, [`org.ex.${id}`], { repo: { host: "github", url: `https://github.com/ex/${id}`, slug: `ex/${id}`, multiPackage: true }, ...more });
+    const { apps, left } = exported([suite("listed", { channels: [channel("izzy", "org.ex.listed")] }), suite("unlisted")]);
+    expect(apps.map((one) => one.url)).toEqual(["https://apt.izzysoft.de/fdroid/index/apk/org.ex.listed"]);
+    expect(left).toEqual([["id", "ex/unlisted"]]);
   });
 
   test("every suffix that names a store or a flavor puts the id in doubt, and a name that only ends like one does not", () => {

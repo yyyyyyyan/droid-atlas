@@ -102,6 +102,13 @@ test("an app shares its repository when another app, not a guide, has the same o
   expect(model.entries.filter((entry) => entry.sharesRepo).map((entry) => entry.app.id)).toEqual(["calendar", "mail"]);
 });
 
+test("an app shares its repository when the catalog says that it ships several, though no other of them is listed", () => {
+  const repo = { host: "github" as const, url: "https://github.com/suite/apps", slug: "suite/apps" };
+  const shares = (one: App): boolean | undefined => modelOf([one]).byId.get(one.id)?.sharesRepo;
+  expect(shares(app({ id: "mail", repo: { ...repo, multiPackage: true } }))).toBe(true);
+  expect(shares(app({ id: "mail", repo })), "a catalog that does not state it").toBe(false);
+});
+
 describe("model", () => {
   const model = modelOf(APPS, { "old-freezer": "freezer", "older-freezer": "old-freezer", gone: null, loop: "loop" });
 

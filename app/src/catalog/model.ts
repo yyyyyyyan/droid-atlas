@@ -27,7 +27,7 @@ export interface Entry {
   sources: Set<SourceId>;
   /** A guide, site or further-reading link rather than an installable app. */
   resource: boolean;
-  /** Another app comes from the same repository, so a release there may be of either. */
+  /** Another app, in the catalog or not, comes from the same repository, so a release there may be of either. */
   sharesRepo: boolean;
   /** When the app most recently entered one of the catalogs. */
   addedAt: number | null;
@@ -131,7 +131,7 @@ export function buildModel(catalog: Catalog, now: number): Model {
       categoryText: categoryText.get(app.category) ?? "",
       sources,
       resource: listings.length > 0 && listings.every((listing) => listing.kind === "resource"),
-      sharesRepo: (repos.get(app.repo?.url ?? "") ?? 0) > 1,
+      sharesRepo: app.repo?.multiPackage === true || (repos.get(app.repo?.url ?? "") ?? 0) > 1,
       addedAt,
       releasedAt: release?.at ?? null,
       releaseOrigin: release?.origin ?? null,

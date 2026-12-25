@@ -22,7 +22,8 @@
  *   left out when the source is a store listing, which is already a row.
  *
  * - Obtainium takes a repository's latest release whichever app it is of, so
- *   where several apps share one, a live store listing is its source instead.
+ *   where several apps share one, or the catalog says that it ships several,
+ *   a live store listing is its source instead.
  *
  * The forms are the same in every Android browser, so the oracle asks only
  * whether the page runs on Android.
@@ -96,11 +97,14 @@ export function isResource(app: App): boolean {
   return app.listings.length > 0 && app.listings.every((listing) => listing.kind === "resource");
 }
 
+/** The suffixes identity rule 3 takes for another build of the same app. */
+const VARIANTS = new Set(["fdroid", "foss", "floss", "libre", "oss", "free", "play", "playstore", "gplay", "reproducible", "stable", "beta", "alpha", "nightly", "preview", "canary", "edge"]);
+
 const everyApp = loadBuild().apps.filter((app) => !isResource(app));
 
 export function sharesRepository(app: App): boolean {
   const url = app.atlas.repo?.url;
-  return url !== undefined && everyApp.filter((other) => other.atlas.repo?.url === url).length > 1;
+  return app.atlas.repo?.multiPackage === true || url !== undefined && everyApp.filter((other) => other.atlas.repo?.url === url).length > 1;
 }
 
 /** The source Obtainium would track: GitHub releases with an APK, else a live F-Droid listing, else a live IzzyOnDroid one; a listing first where the repository is shared. */
@@ -123,7 +127,7 @@ export function obtainiumId(app: App): { id: string } | "source" | "id" {
   const [first, ...others] = app.atlas.packages;
   if (!first || !PACKAGE.test(first) || sharesRepository(app) || app.github?.forkOf) return "id";
   const named = ["fdroid", "foss", "floss", "oss", "libre", "play", "gplay", "playstore", "gplaystore"].includes(first.split(".").at(-1)?.toLowerCase() ?? "");
-  return named || others.some((pkg) => !pkg.startsWith(`${first}.`)) ? "id" : { id: first };
+  return named || others.some((pkg) => !pkg.startsWith(`${first}.`) || !VARIANTS.has(pkg.slice(first.length + 1).toLowerCase())) ? "id" : { id: first };
 }
 
 export function expectedActions(app: App, android = true): ExpectedAction[] {

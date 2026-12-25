@@ -249,11 +249,17 @@ export interface ImportSource {
 
 /**
  * The id a repository's releases go by: the app's one verified id, or the bare
- * one beside its variants. A fork's may be the id of the app it came from.
+ * one beside its variants, which the pipeline labels on their channels (an id
+ * that only starts like another is of another app). A fork's may be the id of
+ * the app it came from.
  */
 function releasedPackage(app: App): string | null {
   const [first, ...rest] = app.packages;
-  return isValidPackage(first) && !app.github?.forkOf && !STORE_BUILD.test(first) && rest.every((pkg) => pkg.startsWith(`${first}.`)) ? first : null;
+  const isVariant = (pkg: string): boolean => {
+    const channels = app.channels.filter((c) => c.pkg === pkg);
+    return channels.length > 0 && channels.every((c) => c.variant !== null);
+  };
+  return isValidPackage(first) && !app.github?.forkOf && !STORE_BUILD.test(first) && rest.every(isVariant) ? first : null;
 }
 
 /**
@@ -261,7 +267,7 @@ function releasedPackage(app: App): string | null {
  * is known to carry an APK, otherwise a live F-Droid listing, otherwise a live
  * IzzyOnDroid listing. Returns null when none of those is verified.
  *
- * @param shared other apps come from the same repository. Obtainium takes the
+ * @param shared the repository ships other apps too. Obtainium takes the
  * latest release whichever app it is of, and holds one app per address, so a
  * listing, which is of one app, comes first.
  */
@@ -367,7 +373,7 @@ export function resourceLink(app: App): Action | null {
  * it is a link to, then whatever else its catalog attaches. Empty when the
  * page is framed, and for entries that carry nothing usable.
  *
- * @param shared other apps come from the same repository (`Entry.sharesRepo`)
+ * @param shared the repository ships other apps too (`Entry.sharesRepo`)
  */
 export function actionsFor(app: App, platform: Platform = platformOf(), framed: boolean = isFramed(), shared = false): Action[] {
   if (framed) return [];

@@ -685,9 +685,11 @@ by a direct tap. Actions are not rendered when the app is framed
 
 One rule, `importSource`, picks what Obtainium tracks, for the link and for
 the exported file: GitHub releases when the latest carries an APK, else a live
-F-Droid listing, else a live IzzyOnDroid one. Where several apps of the
-catalog share a repository a listing comes first, because Obtainium takes the
-repository's latest release whichever app it is of.
+F-Droid listing, else a live IzzyOnDroid one. Where a repository's releases do
+not say which app is meant, a listing comes first: Obtainium takes the latest
+release whichever app it is of. That is a repository several apps of the
+catalog share, or one marked `multiPackage` (§ Identity, rule 2). With no
+listing the link still gives the repository, and the export leaves the app out.
 
 ### Offline and updates
 
