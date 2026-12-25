@@ -2,8 +2,8 @@ import { describe, expect, test } from "vitest";
 import type { AbilityId } from "../../../schema/abilities.ts";
 import type { AppAbilities, PackageAnswers } from "../../../schema/parts.ts";
 import { ABILITIES, abilityLabel, canBeAbout, choiceLabel, declaredWords, readPackages, rowWords, sentenceFor } from "./abilities.ts";
-import { abilitiesFor, factsFor, fitWords, rowChips, sheetChips } from "./facts.ts";
-import { abilityNote, antiFeatureNote, buildVocabulary, countOptions, describeQuery, parseQuery, queryParams, runQuery, toggleFilter } from "./filters.ts";
+import { abilitiesFor, factsFor, fitWords, orderNote, rowChips, sheetChips } from "./facts.ts";
+import { abilityNote, antiFeatureNote, buildVocabulary, countOptions, describeQuery, parseQuery, pinnedQuery, queryParams, runQuery, sortDef, toggleFilter, type SortId } from "./filters.ts";
 import { app, catalog, listing } from "./fixtures.ts";
 import { buildModel, type Entry, type Model } from "./model.ts";
 import type { IndexFacts } from "./schema.ts";
@@ -131,6 +131,34 @@ describe("the filters", () => {
   });
 });
 
+describe("a pin of a page", () => {
+  const shown = (implied: string[], f: string): string[] => {
+    const page = model.entries.filter((entry) => implied.every((key) => vocabulary.def(key)?.test(entry)));
+    return runQuery(vocabulary, page, parseQuery(vocabulary, { f }, implied)).map((entry) => entry.app.id);
+  };
+  const pinned = (implied: string[], f: string) => pinnedQuery(model, vocabulary, parseQuery(vocabulary, { f }, implied), implied);
+
+  test("reopens what the page showed, or is not offered where no query says it", () => {
+    const pages = [[], ["r:personal"], ["r:system"], ["c:launchers"], ["c:system-tools"], ["no-internet"]];
+    const places = ["", "r:personal", "r:system", "c:launchers", "c:system-tools", "c:launchers,c:system-tools", "r:system,c:launchers"];
+    for (const implied of pages) {
+      for (const place of places) {
+        const f = ["no-camera", place].filter(Boolean).join(",");
+        const query = pinned(implied, f);
+        const reopened = query ? runQuery(vocabulary, model.entries, query).map((entry) => entry.app.id) : [];
+        expect(reopened, `${implied.join()} with ${f}`).toEqual(shown(implied, f));
+      }
+    }
+  });
+
+  test("a place outside the page is not kept, and with no other place there is no pin", () => {
+    expect(pinned(["r:personal"], "photo,c:system-tools")).toBeNull();
+    expect(pinned(["r:personal"], "photo,c:system-tools,c:launchers")?.filters).toEqual(["photo", "c:launchers"]);
+    expect(pinned(["c:launchers"], "photo,r:personal")?.filters).toEqual(["photo", "c:launchers"]);
+    expect(pinned(["r:personal"], "photo")?.filters).toEqual(["photo", "r:personal"]);
+  });
+});
+
 describe("the line above the rows", () => {
   const note = (f: string, q = "", implied: string[] = []) => abilityNote(vocabulary, model.entries, ask(f, q), implied);
 
@@ -248,6 +276,18 @@ describe("the order of an answer", () => {
     expect(order("photo", "match")).toEqual(["gallery", "crop", "vault", "steamphoto"]);
     expect(order("photo,tile", "match")).toEqual(["crop", "gallery", "vault", "steamphoto"]);
     expect(order("photo", "stars")).toEqual(["vault", "steamphoto", "gallery", "crop"]);
+  });
+
+  test("the line over the list names the order in force, whichever it is", () => {
+    const line = (sort: SortId, text = "", asked: AbilityId[] = ["photo"], from = scope) => orderNote(model, runQuery(vocabulary, from, parseQuery(vocabulary, { f: asked.join(","), q: text }), { sort }), sortDef(vocabulary, sort), text, asked);
+    expect(line("match")).toBe("Apps made for this first, then by GitHub stars");
+    expect(line("match", "", ["no-camera"])).toBe("By GitHub stars");
+    expect(line("match", "", ["photo"], [made("gallery", "Shows them", null)])).toBe("Apps made for this first, then by name");
+    expect((["name", "stars", "release", "added", "saved"] as const).map((sort) => line(sort))).toEqual(["By name", "By GitHub stars", "Recently updated first", "Recently added first", "Recently saved first"]);
+    expect(orderNote(model, scope, sortDef(vocabulary, "match"), "shows", ["photo"]), "a search orders by how well the text matches").toBe("Best match first");
+    expect(orderNote(model, [], sortDef(vocabulary, "name"), "", ["photo"])).toBeNull();
+    const counted = scope.map((one) => ({ ...one, downloads: { fdroid: { origin: "fdroid" as const, count: 5, from: "2026-10-13", to: "2026-11-11", url: "https://example.org/" } } }));
+    expect(orderNote(model, counted, { id: "dl-fdroid", label: "F-Droid downloads", short: "F-Droid downloads", measure: true }, "", ["photo"])).toBe("By F-Droid downloads · Oct 13 – Nov 11, 2026");
   });
 
   test("no app is made for leaving something alone", () => {

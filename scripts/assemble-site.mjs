@@ -40,10 +40,10 @@ const LICENSE_ID_RE = /^[A-Za-z0-9.+-]+$/;
  * nowhere else in code; the document states the same number and a test
  * holds the two together.
  */
-export const APP_JAVASCRIPT_BUDGET_KB = 101;
+export const APP_JAVASCRIPT_BUDGET_KB = 102;
 
 /** The same for the script the page names, which is all a first view waits for; the rest are the parts that follow it (`app/src/ui/later.ts`). */
-export const FIRST_VIEW_JAVASCRIPT_BUDGET_KB = 85;
+export const FIRST_VIEW_JAVASCRIPT_BUDGET_KB = 86;
 
 function readJson(path) {
   return JSON.parse(readFileSync(path, "utf8"));

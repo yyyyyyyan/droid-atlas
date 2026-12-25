@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ABILITIES, permissionAnswers, permissionsFrom, PLACES, proofOf, surfaceAnswers, typesMeet, type AbilityId, type Answer } from "../../schema/abilities.ts";
+import { ABILITIES, permissionAnswers, permissionListOf, permissionsFrom, PLACES, proofOf, surfaceAnswers, typesMeet, type AbilityId, type Answer } from "../../schema/abilities.ts";
 import type { CurrentReading, DeclaredComponent, PackageInterfaces, PackageSurfaces, RequestedPermission } from "../../schema/package-reading.ts";
 import { earlierReading, reading } from "./readings.ts";
 
@@ -65,6 +65,24 @@ test("Tasker lists a plug-in by its edit screen, so one without is no", () => {
   assert.deepEqual(proofOf(reading({ interfaces: plugin("action-edit", "action-fire", "condition-query") })).tasker, ["action-edit"]);
 });
 
+test("an application that is disabled, or may be, answers for nothing", () => {
+  const all = { interfaces: { tiles: [tile()], taskerPlugin: [{ role: "action-edit" as const, component: part() }] }, surfaces: { widgets: [part()], car: true } };
+  for (const applicationEnabled of [false, REF]) {
+    const off = reading({ ...all, permissions: [{ name: "android.permission.CAMERA", maxSdkVersion: null }], applicationEnabled });
+    const list = permissionListOf(off) ?? assert.fail("no list");
+    assert.deepEqual(new Set(Object.values({ ...surfaceAnswers(off), ...permissionAnswers(list) })), new Set(["unknown"]));
+    assert.deepEqual(proofOf(off), {});
+  }
+  const on = surfaceAnswers(reading({ ...all, applicationEnabled: true }));
+  assert.deepEqual([on.tile, on.tasker, on.widget, on.car, on.tv], ["yes", "yes", "yes", "yes", "no"]);
+});
+
+test("only an activity can be Tasker's edit screen", () => {
+  const of = (type: DeclaredComponent["type"]) => ({ taskerPlugin: [{ role: "action-edit" as const, component: part({ type }) }] });
+  assert.deepEqual((["activity", "activity-alias", "receiver", "service"] as const).map((type) => answer("tasker", of(type))), ["yes", "yes", "no", "no"]);
+  assert.equal(proofOf(reading({ interfaces: of("receiver") })).tasker, undefined);
+});
+
 test("one enabled component is enough beside a disabled one", () => {
   assert.equal(answer("tile", { tiles: [tile({ enabled: false }), tile()] }), "yes");
 });
@@ -114,6 +132,11 @@ test("the earlier format cannot say yes to sharing: a target that may count is u
   assert.equal(surfaceAnswers(of(before(["image/*"], { single: false, multiple: true }))).photo, "no");
   assert.equal(surfaceAnswers(of(before(["image/*"], { component: part({ exported: false }) }))).photo, "no");
   assert.equal(proofOf(of(before(["image/*"]))).types, undefined, "no content type is quoted for it");
+  for (const beyond of [{ schemes: [] }, { schemes: ["content"] }, { byDefault: true }, { byDefault: false }, { schemes: [], byDefault: true }]) {
+    const claimed = of(before(["image/*"], beyond));
+    assert.equal(surfaceAnswers(claimed).photo, "unknown", `what the format does not hold is not believed: ${JSON.stringify(beyond)}`);
+    assert.equal(proofOf(claimed).types, undefined);
+  }
 });
 
 test("nothing read is unknown, and the earlier format answers only what it holds", () => {

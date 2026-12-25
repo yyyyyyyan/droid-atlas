@@ -3,9 +3,11 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { ABILITIES } from "../../schema/abilities.ts";
 import type { App, IndexFacts } from "../../schema/catalog.ts";
 import type { PackageReading } from "../../schema/package-reading.ts";
 import { parseIndex } from "../enrich/index-v2.ts";
+import { computeEvidence, computeFacets, type FacetInput } from "../facets.ts";
 import { packageStatements, packagesHeader, packagesPart, readingsByApp, readPackageStatements } from "../packages-part.ts";
 import { earlierReading, reading } from "./readings.ts";
 
@@ -104,6 +106,28 @@ test("an index that read no manifest of the app states no list, so nothing is sa
   assert.deepEqual(answers([factsOf("org.example.empty")])?.yes, never, "a manifest that asks for nothing is an answer");
 });
 
+test("a permission entry an index holds and nobody can read leaves open every answer it could change", () => {
+  const read = (manifest: Record<string, unknown>) => {
+    const { packages } = parseIndex("fdroid", "https://f-droid.org/repo", {
+      repo: { timestamp: 1_700_000_000_000 },
+      packages: { "org.example.app": { metadata: {}, versions: { one: { added: 1, manifest: { versionName: "1.0", versionCode: 1, ...manifest } } } } },
+    });
+    const record = packages.get("org.example.app") ?? assert.fail("no record");
+    const input = { listings: [], index: [record.facts], channels: [], github: null, licenses: [] } satisfies FacetInput;
+    const answers = packageStatements([app("a", { index: [record.facts] })], [], { fdroid: { a: { permissions: record.permissions } }, izzy: {} }).apps["a"] ?? assert.fail("no answers");
+    return { noInternet: computeFacets(input, computeEvidence(input)).noInternet, yes: answers.yes, unknown: answers.unknown.filter((id) => id.startsWith("no-")) };
+  };
+  const never = ["no-internet", "no-location", "no-camera", "no-microphone", "no-contacts", "no-permissions"];
+  for (const damaged of [[{ name: null }], [{ name: " " }], [{}], [null], ["android.permission.INTERNET"], "android.permission.INTERNET", null]) {
+    for (const key of ["usesPermission", "usesPermissionSdk23"]) {
+      assert.deepEqual(read({ [key]: damaged }), { noInternet: null, yes: [], unknown: never }, `${key}: ${JSON.stringify(damaged)}`);
+    }
+  }
+  const beside = read({ usesPermission: [{ name: null }, { name: "android.permission.INTERNET" }, { name: "android.permission.CAMERA" }] });
+  assert.deepEqual(beside, { noInternet: false, yes: [], unknown: ["no-location", "no-microphone", "no-contacts"] }, "what is named beside it is asked for all the same");
+  assert.deepEqual(read({ usesPermission: [] }), { noInternet: true, yes: never, unknown: [] });
+});
+
 test("an index that names fewer permissions than it counts leaves the rest unknown", () => {
   const { apps } = packageStatements([app("a", { index: [facts("fdroid", "org.example.app", { permissionCount: 3 })] })], [], { fdroid: { a: { permissions: ["android.permission.CAMERA"] } }, izzy: {} });
   assert.ok(apps["a"]?.unknown.includes("no-location"));
@@ -148,6 +172,23 @@ test("readings that are absent, missing, unreadable or a directory leave the par
   }
   const empty = read(stored('{"format":1,"readings":{},"failures":{}}'));
   assert.deepEqual([empty.statements, empty.report.status, empty.report.readings], [null, "read", 0]);
+});
+
+test("a package whose application is disabled is unknown for everything, and its own list is not quoted", () => {
+  const off = reading({ interfaces: { tiles: [TILE] }, permissions: [{ name: "android.permission.CAMERA", maxSdkVersion: null }], applicationEnabled: false });
+  const { apps } = packageStatements([app("a", { index: [facts("fdroid", "org.example.app")] })], [off], NO_DETAILS);
+  assert.deepEqual(apps["a"]?.yes, []);
+  assert.equal(apps["a"]?.unknown.length, ABILITIES.length);
+  assert.deepEqual(apps["a"]?.read, { version: "1.0", from: "fdroid", on: "2026-11-20" });
+});
+
+test("a stored reading of the earlier format is not believed on what that format does not hold", () => {
+  const target = { component: { type: "activity", name: "org.example.S", exported: true, enabled: null, permission: null }, single: true, multiple: false, mimeTypes: ["image/*"], schemes: [] } as const;
+  const claimed = { ...earlierReading({ interfaces: { shareTargets: [{ ...target, mimeTypes: ["image/*"], schemes: [] }] } }), file: { name: "org.example.app_1.apk", sizeBytes: 100, sha256: "1".repeat(64) } };
+  const { statements, report } = readPackageStatements(stored(JSON.stringify({ format: 1, readings: { [`sha256:${"1".repeat(64)}`]: claimed }, failures: {} })), [app("a", { index: [facts("fdroid", "org.example.app")] })], NO_DETAILS);
+  assert.equal(report.readings, 1);
+  assert.ok(!statements?.apps["a"]?.yes.includes("photo"));
+  assert.ok(statements?.apps["a"]?.unknown.includes("photo"));
 });
 
 test("a store with hostile entries keeps the good ones, and nothing of the bad reaches the report", () => {

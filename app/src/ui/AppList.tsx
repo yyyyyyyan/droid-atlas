@@ -21,9 +21,10 @@
 import { signal } from "@preact/signals";
 import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "preact/hooks";
-import { aboutCount, canBeAbout, sentenceFor, type SentencePart } from "../catalog/abilities.ts";
-import { sharedChipKeys, sortNote, type Chip } from "../catalog/facts.ts";
+import { canBeAbout, sentenceFor, type SentencePart } from "../catalog/abilities.ts";
+import { orderNote, sharedChipKeys, sortNote, type Chip } from "../catalog/facts.ts";
 import {
+  ABILITY_HINT,
   PANEL_GROUPS,
   abilityNote,
   antiFeatureNote,
@@ -32,6 +33,7 @@ import {
   effectiveSort,
   isEmptyQuery,
   parseQuery,
+  pinnedQuery,
   queryParams,
   runQuery,
   searchWords,
@@ -295,12 +297,10 @@ export function AppList({
   /* A narrow row leaves out what does not fit, so what the reader chose stands before what the page is about. */
   const asked = useMemo(() => [...query.filters, ...implied].flatMap((key) => vocabulary.def(key)?.ability ?? []), [vocabulary, implied.join(","), query.filters]);
   const current = sortDef(vocabulary, sort);
-  const inOrder = sort === answered && !ownOrder;
-  const note = useMemo(() => {
-    const [first] = results;
-    if (!inOrder || !first) return sortNote(model, results, sort);
-    return sort === "match" && aboutCount(first, askedFor) > 0 ? "Apps made for this first, then by GitHub stars" : "By GitHub stars";
-  }, [model, results, sort, inOrder]);
+  const note = useMemo(
+    () => (askedFor.length > 0 ? orderNote(model, results, current, query.text, askedFor) : sortNote(model, results, sort)),
+    [model, results, current, query],
+  );
   const statedBy = useMemo(
     () => antiFeatureNote(model, vocabulary, within ?? scope, query, implied),
     [model, vocabulary, within, scope, query, implied.join(",")],
@@ -351,7 +351,8 @@ export function AppList({
   );
 
   /* Search pins any query. Another list is pinned while it is asked what an app should do; Saved never, because no query names its apps. */
-  const first = stripStart || (sentence && natural !== "saved" && <PinToggle query={query} implied={implied} />);
+  const pin = sentence && natural !== "saved" && pinnedQuery(model, vocabulary, query, implied);
+  const first = stripStart || (pin && <PinToggle query={pin} />);
   /* Under a sentence that says it all there may be no active filter for the pin to stand before; on a phone it then needs no row of its own. */
   const firstInTools = !wide && lead !== null && activeDefs.length === 0;
   /* The search field shows and clears the text; these chips hold the pin and the filters that narrow the results. */
@@ -661,6 +662,7 @@ function FilterPanel({ open, onClose, onClosed, scope, query, offered, implied, 
       </header>
       {model.abilities && <PanelLead parts={sentence} fixed={implied} onRemove={(key) => onChange(toggleFilter(vocabulary, query, key))} />}
       <div class="bsheet-body" data-sheet-scroll>
+        {open && offered.some((def) => def.ability) && <p class="panel-hint">{ABILITY_HINT}</p>}
         {open && PANEL_GROUPS.map((group) => {
           const isFact = FACT_GROUPS.includes(group.id) || PLACES.some((place) => place === group.id);
           const all = offered.filter((def) => def.group === group.id && (isFact || group.id === "anti" || query.filters.includes(def.key) || (counts.get(def.key) ?? 0) > 0));
