@@ -12,6 +12,7 @@
  */
 
 import { useEffect, useMemo } from "preact/hooks";
+import type { AbilityId } from "../catalog/abilities.ts";
 import type { Entry } from "../catalog/model.ts";
 import { formatDay, licenseName, parseTime, plural, timeAgo } from "../lib/format.ts";
 import { safeWebUrl } from "../links.ts";
@@ -31,6 +32,8 @@ import { Row } from "../ui/Row.tsx";
 /** Six in one column; where the newest entries have room for two columns, eight, four in each. */
 const WHAT = "Mostly open-source Android apps, from two lists people keep by hand. No account, no analytics.";
 const NEWEST_SHOWN = 8;
+/** What the example under the question asks for: it stands there only while both can be chosen. */
+const EXAMPLE_ASKS: readonly AbilityId[] = ["photo", "no-internet"];
 const NO_FACTS: ReadonlySet<string> = new Set();
 
 export function Explore() {
@@ -88,7 +91,7 @@ export function Explore() {
           <PhoneMark />
           <span class="guides-name">
             {QUESTION}{" "}
-            <span class="find-such">“Takes a photo, never asks for the internet”</span>
+            {EXAMPLE_ASKS.every((id) => vocabulary.def(id)) && <span class="find-such">“Accepts shared photos, never asks for the internet”</span>}
           </span>
           <Icon name="next" size={18} />
         </RouteLink>

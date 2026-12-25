@@ -212,6 +212,8 @@ export interface AppAbilities {
   unknown: AbilityId[];
   /** Absent when no package of the app has been read; `yes` then holds only what the indexes' permission lists answer. */
   read?: PackageRead;
+  /** The noes an index states although its list is not whole (`IndexFacts.noManifest`): it names a permission beside an entry nobody can read. Absent when there are none. */
+  named?: Partial<Record<"fdroid" | "izzy", AbilityId[]>>;
 }
 
 /**

@@ -119,7 +119,8 @@ export function readPackages(value: unknown, apps: readonly { id: string }[]): P
     const entry = entries[at];
     if (!isRecord(entry) || !Array.isArray(entry.yes) || !Array.isArray(entry.unknown)) continue;
     const read = readRead(entry.read);
-    answers[id] = { yes: ids(entry.yes), unknown: ids(entry.unknown), ...(read ? { read } : {}) };
+    const named = isRecord(entry.named) ? { fdroid: ids(entry.named.fdroid), izzy: ids(entry.named.izzy) } : undefined;
+    answers[id] = { yes: ids(entry.yes), unknown: ids(entry.unknown), ...(read ? { read } : {}), ...(named ? { named } : {}) };
   }
   return answers;
 }
@@ -138,11 +139,11 @@ export function answerOf(entry: { app: Entry["app"]; can: AppAbilities | null },
 export const ANSWERERS = ["fdroid", "izzy", "packages"] as const;
 export type Answerer = (typeof ANSWERERS)[number];
 
-/** Who states something of an ability for an entry: its package where that was read, and, of a permission, each index that read a manifest of it. */
+/** Who states something of an ability for an entry: its package where that was read, and, of a permission, each index that read a manifest of it, or names it in a list that is not whole. */
 export function answerersOf(entry: Entry, id: AbilityId): Answerer[] {
   const read = entry.can?.read;
   if (!id.startsWith("no-")) return read ? ["packages"] : [];
-  const indexes = entry.app.index.filter((index) => !index.noManifest).map((index) => index.origin);
+  const indexes = entry.app.index.filter((index) => !index.noManifest || entry.can?.named?.[index.origin]?.includes(id)).map((index) => index.origin);
   return read?.permissions === undefined ? indexes : [...indexes, "packages"];
 }
 

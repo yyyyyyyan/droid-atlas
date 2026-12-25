@@ -394,7 +394,9 @@ shows, and how yes, no or unknown follows from a package reading.
   entry that states no version, or none whose manifest the index read, has no
   list (`IndexFacts.noManifest`): its count of 0 is not an answer, and
   neither is what a list with an entry that cannot be read leaves out.
-  `Facets.noInternet` is then null unless some index's list asks for it.
+  `Facets.noInternet` is then null unless some index's list asks for it. What
+  such a list names is asked for all the same, and the part says which answers
+  it decided (`AppAbilities.named`), so the line over a list names that index.
 - **One answer for the internet.** `no-internet` follows the same rule, and the
   filter, the chip, the lens and every count use it. Where an index's list is
   cut short, its own statement about the internet (`declaresInternet`) stands

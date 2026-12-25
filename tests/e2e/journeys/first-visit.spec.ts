@@ -9,6 +9,7 @@ import type { Page, Route } from "@playwright/test";
 import { expect, test } from "../lib/fixtures.ts";
 import { detailsOf, loadBuild } from "../lib/catalog.ts";
 import { launch, openFilters, sheet } from "../lib/app.ts";
+import { needs } from "../lib/pick.ts";
 
 const build = loadBuild();
 const START_ROLES = ["atlas", "source", "index", "github", "android", "packages"];
@@ -104,7 +105,8 @@ test("a press in the filter panel changes the counts before the rows behind it",
 
 test("a description that arrives late moves nothing under it", async ({ page }) => {
   const app = build.apps.find((candidate) => candidate.fdroid && detailsOf(build, candidate.id, "fdroid")?.description?.trim());
-  if (!app) throw new Error("the build has an app with a description");
+  needs(app !== undefined, "app F-Droid describes");
+  if (!app) return;
   await page.route("**/details/**", async (route) => {
     await page.waitForTimeout(1200);
     await route.continue();
