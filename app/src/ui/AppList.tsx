@@ -21,7 +21,7 @@
 import { signal } from "@preact/signals";
 import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
-import { proofFor, sentenceFor, type SentencePart } from "../catalog/abilities.ts";
+import { sentenceFor, type SentencePart } from "../catalog/abilities.ts";
 import { sharedChipKeys, sortNote, type Chip } from "../catalog/facts.ts";
 import {
   GROUPS,
@@ -284,7 +284,7 @@ export function AppList({
   /* While a query is typed on a phone the results come first, and the choices are chips like every other filter. */
   const lead = quiet ? null : sentence;
   const activeDefs = query.filters.filter((key) => !lead?.some((part) => part.key === key)).map((key) => vocabulary.def(key)).filter((def): def is FilterDef => def !== undefined);
-  /* A narrow row cuts its last line short, so what the reader chose stands before what the page is about. */
+  /* A narrow row leaves out what does not fit, so what the reader chose stands before what the page is about. */
   const asked = useMemo(() => [...query.filters, ...implied].flatMap((key) => vocabulary.def(key)?.ability ?? []), [vocabulary, implied.join(","), query.filters]);
   const current = sortDef(vocabulary, sort);
   const note = useMemo(() => sortNote(model, results, sort), [model, results, sort]);
@@ -430,7 +430,7 @@ export function AppList({
                 selected={entry.app.id === selectedId}
                 sort={current.measure ? sort : undefined}
                 meta={metaOf?.(entry)}
-                proof={asked.length > 0 ? proofFor(model, entry, asked) ?? undefined : undefined}
+                asked={asked.length > 0 ? asked : undefined}
                 marks={marksOf?.(entry)}
                 search={query.text.trim() || undefined}
                 words={words}

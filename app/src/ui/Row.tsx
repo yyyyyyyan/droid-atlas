@@ -10,6 +10,9 @@
  *   at every width;
  * - compact: the name, and one line that starts with two or three worded
  *   labels and goes on into the summary.
+ * While the list is asked what an app should do, what the row says for it
+ * (`rowWords`) stands in place of the category, or of the compact summary, as
+ * much as fits whole.
  * Beside it is the save button.
  *
  * A resource is a link, not an app, and is one: a link glyph, its title, the
@@ -18,7 +21,8 @@
  */
 
 import { useMemo } from "preact/hooks";
-import { COMPACT_EXTRA, compactTags, measureWidth, META_FLOOR, metaWidth, nameWidth, rowChips, rowLine, rowMeasure, summaryShown, type Chip, type Measure } from "../catalog/facts.ts";
+import { chipsWidth, COMPACT_EXTRA, compactTags, fitWords, measureWidth, META_FLOOR, metaWidth, nameWidth, rowChips, rowLine, rowMeasure, summaryShown, wordsRoom, type Chip, type Measure } from "../catalog/facts.ts";
+import { rowWords, type AbilityId } from "../catalog/abilities.ts";
 import { markMatches, matchReason, type MatchReason, type SortId } from "../catalog/filters.ts";
 import type { Entry } from "../catalog/model.ts";
 import { rowFallback } from "../catalog/statements.ts";
@@ -100,8 +104,8 @@ interface RowProps {
   sort?: SortId;
   /** Replaces the category name on a mixed row's last line. */
   meta?: string;
-  /** What the app's package declares, while a filter asks for it: said on the last line, in either density. */
-  proof?: string;
+  /** The abilities the list is narrowed to: what is so of this app for each is said on the last line, in either density. Pass the same array while they are the same. */
+  asked?: readonly AbilityId[];
   /** Chips the page names on this row before any other, whatever room they take (Saved's marks). */
   marks?: readonly Chip[];
   /** Follows the category on the last line, after a separator, when there is room for all of it (Explore says when each new entry arrived). */
@@ -181,29 +185,36 @@ function MatchLine({ match, words }: { match: MatchReason; words: readonly strin
   );
 }
 
-function AppRow({ entry, index, total, density, mixed, hidden, selected, sort, meta, proof, marks, when, search, words }: RowProps) {
+/** The gap between the words and the labels, in px. */
+const WORDS_LEAD = 8;
+
+function AppRow({ entry, index, total, density, mixed, hidden, selected, sort, meta, asked, marks, when, search, words: found }: RowProps) {
   const { model } = useServices();
   const { app } = entry;
   const compact = density === "compact";
   const summary = app.summary?.value ?? rowFallback(entry);
-  const place = (meta && proof ? `${meta} · ${proof}` : proof) ?? meta ?? (mixed && entry.category ? entry.category.name : null);
-  const line = rowLine(listWidth.value, isWide.value);
+  const words = useMemo(() => (asked && !meta ? rowWords(entry, asked) : []), [entry, asked, meta]);
+  const line = rowLine(listWidth.value, isWide.value) + (compact ? COMPACT_EXTRA : 0);
+  const category = meta ?? (mixed && entry.category ? entry.category.name : null);
+  const beside = words.length > 0 ? wordsRoom(words) : { full: category ? metaWidth(category) : 0, least: category ? META_FLOOR : 0 };
   const chips = compact
-    ? compactTags(model, entry, hidden, 3, line + COMPACT_EXTRA, marks)
-    : rowChips(model, entry, hidden, line - (place ? metaWidth(place) : 0), line - (place ? META_FLOOR : 0), marks);
+    ? compactTags(model, entry, hidden, 3, line - (words.length > 0 ? beside.least : 0), marks)
+    : rowChips(model, entry, hidden, line - beside.full, line - beside.least, marks);
+  const said = fitWords(words, line - chipsWidth(chips) - (chips.length > 0 ? WORDS_LEAD : 0));
+  const place = words.length > 0 ? null : category;
   const measure = sort ? rowMeasure(model, entry, sort) : null;
   const longName = !compact && nameWidth(app.name) > line - (measure ? measureWidth(measure) : 0);
   /* Between the name and the last line a comfortable row has two lines, or one under a name that takes two. Where a search matched takes one, when the summary in all of them would not show the words, and the summary gets what is left. */
   const between = longName ? 1 : 2;
   const matchLine = useMemo(
     () => (search && !compact
-      ? matchReason(entry, search, model, summaryShown(app.summary?.value ?? "", line, between), mixed && !meta && !proof)
+      ? matchReason(entry, search, model, summaryShown(app.summary?.value ?? "", line, between), place !== null && !meta)
       : null),
-    [model, entry, search, compact, line, between, mixed, meta, proof],
+    [model, entry, search, compact, line, between, place, meta],
   );
   const summaryLines = compact ? 1 : between - (matchLine ? 1 : 0);
-  const summaryText = compact && proof ? <span class="row-sum">{proof}</span> : summary && summaryLines > 0
-    ? <span class={app.summary ? "row-sum" : "row-sum is-address"} dir="auto"><Marked text={summary} words={app.summary ? words : undefined} /></span>
+  const summaryText = compact && said ? <span class="row-said">{said}</span> : summary && summaryLines > 0
+    ? <span class={app.summary ? "row-sum" : "row-sum is-address"} dir="auto"><Marked text={summary} words={app.summary ? found : undefined} /></span>
     : null;
   return (
     <li
@@ -217,7 +228,7 @@ function AppRow({ entry, index, total, density, mixed, hidden, selected, sort, m
         <AppIcon entry={entry} size={compact ? 32 : 48} />
         <span class="row-body">
           <span class="row-top">
-            <span class="row-name" dir="auto"><Marked text={app.name} words={words} /></span>
+            <span class="row-name" dir="auto"><Marked text={app.name} words={found} /></span>
             {measure && <MeasureTag measure={measure} />}
           </span>
           {compact
@@ -228,15 +239,16 @@ function AppRow({ entry, index, total, density, mixed, hidden, selected, sort, m
               </span>
             )
             : summaryText}
-          {matchLine && <MatchLine match={matchLine} words={words} />}
-          {!compact && (place || chips.length > 0) && (
+          {matchLine && <MatchLine match={matchLine} words={found} />}
+          {!compact && (said || place || chips.length > 0) && (
             <span class="row-foot">
+              {said && <span class="row-said">{said}</span>}
               {place && (
                 <span class="row-meta">
                   <span class="dot" />
                   {when
                     ? <span class="row-meta-text has-when"><span class="row-meta-name">{place}</span><span class="row-meta-when"> · {when}</span></span>
-                    : <span class="row-meta-text"><Marked text={place} words={proof || meta ? undefined : words} /></span>}
+                    : <span class="row-meta-text"><Marked text={place} words={meta ? undefined : found} /></span>}
                 </span>
               )}
               {chips.length > 0 && <span class="row-chips">{chips.map((chip) => <FactChip key={chip.key} chip={chip} />)}</span>}

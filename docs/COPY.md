@@ -164,13 +164,16 @@ and never ask for the internet."
   settings", since "tile" beside "switch" reads as two things.
 - One app takes the singular ("1 app that puts…"). None is "No apps that…".
 - The sentence holds the list's count, so no other part of the screen says it.
-- Android's own word stands beside the known one only where a person will meet
-  it: "9 switches (tiles)", "photo sharing (image/*)".
 - What a package declares is said as declared. "Never asks for the camera" is
   true of the permissions; nothing claims that an app works, or is safe.
-- A row says who declares it: "4.1.0 declares 9 switches (tiles)" of the version
-  read, "F-Droid lists no camera permission" of an index. A version never stands
-  beside an index's statement, which may be of another one.
+- A row says only what is particular to its app, in a person's words, in the
+  ordinary secondary color: "9 switches", "Accepts photos · No internet
+  permission", "Works with Tasker: actions and conditions". The line above the
+  list has said whose word it is (rule 7).
+- What does not fit a row is said shorter ("No internet"), then left out
+  whole. It is never cut.
+- The version, its source and date, the content types and Android's own words
+  stand in the app's details: "9 switches (tiles)", "photo sharing (image/*)".
 - The way in is one question, "What should the app do?", in the same words on
   Explore, over a list and over the choices.
 

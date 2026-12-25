@@ -15,7 +15,7 @@
  */
 
 import { androidVersion, compactNumber, fileSize, formatDate, formatDateRange, parseTime, plural, shortDate, timeAgo } from "../lib/format.ts";
-import { ABILITIES, abilityLabel, answerOf, choiceLabel, declaredWords, ownPermissions, quotedIndex, untilWords, type AbilityId } from "./abilities.ts";
+import { ABILITIES, abilityLabel, answerOf, choiceLabel, declaredWords, ownPermissions, quotedIndex, untilWords, type AbilityId, type RowWords } from "./abilities.ts";
 import { isBareLicense, licenseTerms, ownerLabel, repositoryOwner } from "./fact-tokens.ts";
 import { antiFeatureMeaning, antiFeatureName, downloadSortOrigin, type SortId } from "./filters.ts";
 import { originName, type Entry, type Model } from "./model.ts";
@@ -317,8 +317,33 @@ export function rowChips(model: Model, entry: Entry, hidden: ReadonlySet<string>
   return [...pinned, ...fitChips(allChips(model, entry).filter((chip) => !keys.has(chip.key)), hidden, room - taken, most - taken)];
 }
 
+const WORDS_BETWEEN = " · ";
+/** The gap between what a row says for the choices and the labels beside it, in px. */
+const WORDS_GAP = 8;
+
+function wordsWidth(words: readonly string[]): number {
+  return Math.ceil(summaryWidth(words.join(WORDS_BETWEEN))) + WORDS_GAP;
+}
+
+/** The room a row's words for the choices take in full, and the least that keeps the first of them, in px. */
+export function wordsRoom([first, ...rest]: readonly RowWords[]): { full: number; least: number } {
+  return first ? { full: wordsWidth([first, ...rest].map(({ text }) => text)), least: wordsWidth([first.brief]) } : { full: 0, least: 0 };
+}
+
+/**
+ * What a row says for the choices in `room` px: in full, else shorter, else
+ * without those that do not fit. None is ever cut; "" when none fits.
+ */
+export function fitWords(words: readonly RowWords[], room: number): string {
+  const full = words.map(({ text }) => text);
+  if (wordsWidth(full) <= room) return full.join(WORDS_BETWEEN);
+  const kept: string[] = [];
+  for (const { brief } of words) if (wordsWidth([...kept, brief]) <= room) kept.push(brief);
+  return kept.join(WORDS_BETWEEN);
+}
+
 /** What chips take of a line set side by side. */
-function chipsWidth(chips: readonly Chip[]): number {
+export function chipsWidth(chips: readonly Chip[]): number {
   return chips.reduce((sum, chip, index) => sum + chipWidth(chip) + (index > 0 ? CHIP_GAP : 0), 0);
 }
 

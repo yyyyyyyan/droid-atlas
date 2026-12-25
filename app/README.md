@@ -122,7 +122,7 @@ src/
     model.ts          Catalog → Model
     facts.ts          what a row, the sheet's facts and its statistics say about an entry; the measure a sorted row shows
     abilities.ts      what an app adds to a phone: the words of each ability, the packages part as read, the
-                      sentence over a list, and what a row says the package declares
+                      sentence over a list, and what a row and the details say for each
     filters.ts        filter vocabulary (each anti-feature its own pair of filters), URL ⇄ query, running a query,
                       ranking, counts, sorts, where a search matched, and the line above a list an anti-feature
                       or ability filter narrows: whose statement it is and how many apps nobody states anything of

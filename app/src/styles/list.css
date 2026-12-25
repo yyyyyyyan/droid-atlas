@@ -327,6 +327,8 @@
 .row-meta-text.has-when { display: flex; flex-wrap: wrap; height: 18px; }
 .row-meta-name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .row-meta-when { flex: none; white-space: pre; }
+/* What the row says for what was asked: chosen to fit whole, so never cut. */
+.row-said { flex: none; font: 500 12.5px/18px var(--font-ui); color: var(--text-2); white-space: nowrap; }
 /* The chips on the line were chosen to fit beside the category's whole name; a caution that does not is shown all the same, and the name gives way to it. */
 .row-chips { display: flex; flex: 0 0 auto; gap: 4px; max-width: calc(100% - 68px); margin-left: auto; overflow: hidden; }
 .row-chips:first-child { max-width: 100%; margin-left: 0; }
