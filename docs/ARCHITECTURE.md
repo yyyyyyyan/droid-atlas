@@ -692,7 +692,17 @@ The list's filter panel stays the way to a precise choice.
   `Router.holdBack`), its close control, or a press outside it. In a browser
   without `CloseWatcher` it also closes when an app's details open.
 - **Not on the screen.** A television and a car's screen stand beside the
-  phone, whole at every width, with one app each on a phone. A rule stands for automation: a time, an arrow and the apps.
+  phone, whole at every width, with one app each on a phone. In a wide layout
+  taller than broad they stand under it. A rule stands for automation: a time, an arrow and the apps.
+- **Room.** In the wide layout the drawing is as large as leaves the list
+  beside it 400 px. Where the phone is small, on a phone and in a low window, a
+  place opens over all the room the drawing has. It shows whole rows of apps,
+  as many as fit and at least one. From 320 × 640 up it needs no scrolling; in
+  a smaller window, such as 320 × 568, the open place scrolls.
+- **A window under 560 px high**, such as a phone on its side, has no room for
+  the drawing: a place would be under 44 px high. `#/phone` then shows the list
+  of all apps, whose own question leads to the same choices. The address and
+  the choices stay, so the phone is back when the window is.
 - **A build without package readings** has no door, and the address leads on
   to all apps.
 

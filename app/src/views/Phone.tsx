@@ -1,12 +1,14 @@
 /**
  * Every app, asked for by pressing the place on a drawn phone where it should
  * show: the phone, and with it the list the choices make, which is the list of
- * all apps in every other way. On a wide screen the two stand side by side.
+ * all apps in every other way. On a wide screen the two stand side by side. In
+ * a window too low for the drawing (a phone on its side) the list of all apps
+ * stands here, and its own question leads to the same choices.
  */
 
 import { useMemo } from "preact/hooks";
 import { ALL_APPS } from "../router/route.ts";
-import { useServices } from "../services.ts";
+import { isShort, useServices } from "../services.ts";
 import { AppList, nounsFor, useListQuery } from "../ui/AppList.tsx";
 import { QUESTION } from "../ui/Lead.tsx";
 import { PlaceHead } from "../ui/LevelHead.tsx";
@@ -19,6 +21,14 @@ export function PhoneLevel() {
   const { query, apply } = useListQuery();
   const apps = useMemo(() => model.entries.filter((entry) => !entry.resource), [model]);
   const head = <PlaceHead title={QUESTION}><LevelSwitch to="list" /></PlaceHead>;
+  if (model.abilities && isShort.value) {
+    return (
+      <div class="view view-list place">
+        <PlaceHead title="All apps" />
+        <AppList label="All apps" scope={apps} mixed {...nounsFor(apps)} />
+      </div>
+    );
+  }
   if (!model.abilities) {
     return (
       <div class="view view-list place">
