@@ -460,14 +460,14 @@ async function crampedRows(page: Page): Promise<string[]> {
   });
 }
 
-/** Words broken in two, cut at the edge of the box that holds them, or running out of it, inside `root`. Names of apps have two lines by design and are left out. */
+/** Words broken in two, cut at the edge of the box that holds them, or running out of it, inside `root`. Names of apps have two lines by design and are left out, and so are the initials that stand for an icon in a closed place, which is shown whole or not at all (`phone.spec.ts`). */
 async function cutWords(page: Page, root: string): Promise<string[]> {
   return page.evaluate((selector) => {
     const out: string[] = [];
     const walker = document.createTreeWalker(document.querySelector(selector) ?? document.createElement("p"), NodeFilter.SHOW_TEXT);
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
       const holder = node.parentElement;
-      if (!holder || !node.textContent?.trim() || holder.closest(".sr, .ph-name, .tip, svg")) continue;
+      if (!holder || !node.textContent?.trim() || holder.closest(".sr, .ph-name, .ph-apps, .tip, svg")) continue;
       const words = document.createRange();
       words.selectNodeContents(node);
       const box = words.getBoundingClientRect();

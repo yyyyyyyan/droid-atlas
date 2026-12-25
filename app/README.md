@@ -166,10 +166,11 @@ UI helpers worth knowing before changing a screen:
   they make. It scrolls away; the sticky bar does not. While it is a sentence
   it holds the count and the choices, so the bar has neither, and the bar has
   the pin toggle (`ui/PinToggle.tsx`), beside Sort where no other filter is on.
-- `ui/Phone.tsx`, `styles/phone.css` — the drawn phone of `#/phone`. `CLOSED`
-  holds the picture of each place and `OPEN` what it becomes when pressed;
-  `catalog/phone.ts` says which apps and counts go in. Closed places are laid
-  out in Android's dp (`--dp`), open ones in px with 44 px targets. An open
+- `ui/Phone.tsx`, `styles/phone.css` — the drawn phone of `#/phone`. `Surface`
+  is a closed place, `Beside` the television and the car, and `OPEN` what a
+  place becomes when pressed; `catalog/phone.ts` says which apps and counts go
+  in. Outlines and gaps are parts of the drawing's height (`--ph-h`), words and
+  the 44 px targets are in px. An open
   place shows as many rows of apps as fit (`Fill`), and at least one. It scrolls
   only in a window smaller than 320 × 640. Under 560 px of height (`isShort`)
   `views/Phone.tsx` shows the list with its own question instead.
