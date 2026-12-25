@@ -354,27 +354,29 @@ Saved → Export to Obtainium. A second file, for Obtainium's own import
   own defaults for the rest. Notes, dates, removed apps, pins and settings are
   not in the file.
 - The address is `importSource` in `links.ts`, the same as in "Add to
-  Obtainium": one rule, which prefers the store listing where a repository's
-  releases do not say which app is meant.
+  Obtainium": one rule, which prefers a confirmed store listing where the
+  package id of the released APK is in doubt.
 - The file holds what Saved holds at that moment, whatever the page's search
   and filters show. An app saved under a retired id is in it as the app the
   redirect leads to.
 - The panel names each app left out, with the reason:
   - no source the catalog confirms: no GitHub release with an APK, and no live
     listing of the app itself;
-  - a package id the released APK may not have: none verified, several, one
-    build's own (`.fdroid`, `.beta`), a fork's, or that of a repository that
-    ships several apps, with no listing;
+  - a package id the released APK may not have, and no confirmed listing to
+    take instead: none verified, several, one build's own (`.fdroid`,
+    `.beta`), a fork's, or that of a repository that ships several apps;
   - an id another saved app has.
 - Those gone from the catalogs are counted, and named in the page's own
   section. Obtainium refuses to install an APK whose id is not the one it
   holds, so a doubtful id is not written.
 - An import replaces the whole entry Obtainium holds under the same id, its
   source and settings included, and the panel says so.
+- After the download the panel says what to press in Obtainium. The line goes
+  once the panel would write another file than the one downloaded.
 
-A file that is not JSON, not an export, from a newer version, or over 4 MB is
-refused and nothing changes; a section in a shape this version does not read
-is skipped and named. `MIGRATIONS` is where an upgrade from an older file
+What Droid Atlas's own import in Settings accepts: a file that is not JSON, not
+a Droid Atlas export, from a newer version, or over 4 MB is refused and nothing
+changes; a section in a shape this version does not read is skipped and named. `MIGRATIONS` is where an upgrade from an older Droid Atlas file
 version goes; it is empty because version 1 is the first.
 
 The storage prefix, the export format name, the manifest `id` and the cache
