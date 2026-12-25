@@ -233,8 +233,10 @@ describe("cautions", () => {
     const [entry] = model.entries;
     if (!entry || entry.resource) return;
     const texts = said(html);
-    for (const chip of sheetChips(entry)) expect(texts.includes(chip.text), chip.text).toBe(chip.tone === "caution" || chip.tone === "alert");
     const warning = privilegeWarning(entry);
+    /* "Shizuku" is no caution, and stands there only as the fact a warning that names it rests on. */
+    const behind = (text: string): boolean => text === "Shizuku" && Boolean(warning?.includes(text)) && entry.app.evidence.shizuku.length > 0;
+    for (const chip of sheetChips(entry)) expect(texts.includes(chip.text), chip.text).toBe(chip.tone === "caution" || chip.tone === "alert" || behind(chip.text));
     if (warning !== null) expect(texts).toContain(warning);
     for (const fact of factsFor(model, entry)) for (const line of fact.lines) {
       if (line.tone === "caution" || line.tone === "alert") expect(texts.includes(line.value) || texts.includes(fact.label), `${fact.label}: ${line.value}`).toBe(true);
@@ -250,6 +252,17 @@ describe("cautions", () => {
     const facts = [...html.matchAll(/<dt>([^<]+)<\/dt><dd[^>]*><span[^>]*>([^<]+)<\/span><span class="fact-source">([^<]*)<\/span>/g)].map(([, label, value, by]) => ({ label, value, by }));
     for (const badge of unstated ? [] : badges) expect(facts.some(({ label, value }) => label === badge || value === badge || value?.startsWith(badge)), badge).toBe(true);
     for (const { by } of facts) expect(["Android FOSS", "GitHub", "F-Droid"]).toContain(by);
+  });
+
+  test("a warning that names Shizuku says whether a list placed the app there or an index found the permission in its package", () => {
+    const of = (shizuku: App["evidence"]["shizuku"], openness = "closed-source" as App["facets"]["openness"]): string[] => said(render(source([make({
+      id: "org.a", name: "A", facets: facets({ openness, shizuku: true }), evidence: evidence({ openness: openness === "closed-source" ? [...closed.openness] : [], shizuku }),
+    })]), "app/org.a"));
+    const from = (texts: string[]): string[] => texts.slice(texts.indexOf("Shizuku")).filter((text) => !text.startsWith("<"));
+    expect(from(of([foss]))).toEqual(["Shizuku", "Listed", foss]);
+    expect(from(of(["fdroid"]))).toEqual(["Shizuku", "Requests the permission", "F-Droid"]);
+    expect(from(of(["fdroid", foss]))).toEqual(["Shizuku", "Requests the permission", "F-Droid", "Shizuku", "Listed", foss]);
+    expect(of([foss], "open-source"), "without the warning Shizuku is no caution").not.toContain("Shizuku");
   });
 
   test("a warning is one label and one fact with its source, whoever repeats it, and an app that calls for none has none", () => {
