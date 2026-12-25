@@ -176,10 +176,14 @@ export function allChips(model: Model, entry: Entry): Chip[] {
   return chips.sort((a, b) => weight(a) - weight(b));
 }
 
-/** The labels under the name in an app's details, before its description: its terms, and that it never asks for the internet. */
+/** The labels under the name in an app's details, before its description: its terms, that it never asks for the internet, and the day of its latest release. */
 export function sheetChips(entry: Entry): Chip[] {
   const offline: Chip = { key: "no-internet", text: "No internet permission", tone: "good" };
-  return [...termChips(entry), ...(answerOf(entry, "no-internet") === "yes" ? [offline] : [])];
+  return [
+    ...termChips(entry),
+    ...(answerOf(entry, "no-internet") === "yes" ? [offline] : []),
+    ...(entry.releasedAt !== null ? [{ key: "released", text: `Updated ${formatDate(entry.releasedAt)}`, tone: "neutral" } as const] : []),
+  ];
 }
 
 /**
