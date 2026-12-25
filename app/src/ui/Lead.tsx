@@ -2,7 +2,8 @@
  * What an app list opens with in a build that says what the apps' packages
  * declare: the question that leads to the choices, or, once one is made, the
  * sentence the choices add up to. Each choice in the sentence is the control
- * that takes it away, and in the list one more control adds to them. The
+ * that takes it away, laid out as words so that the sentence wraps like text,
+ * and in the list one more control adds to them. The
  * filter sheet, where the choices themselves are at hand, opens with the same
  * sentence; the choice its page stands for is text there, because the sheet
  * holds only what the page can change.
@@ -23,13 +24,28 @@ interface SentenceProps {
   children?: ComponentChildren;
 }
 
+/** A choice as a control among words: a `button` is a box that cannot break across lines. */
+function Phrase({ text, comma, onRemove }: { text: string; comma: boolean; onRemove(from: HTMLElement): void }) {
+  const last = text.lastIndexOf(" ") + 1;
+  const onKeyDown = (event: KeyboardEvent): void => {
+    if (event.key !== "Enter" && event.key !== " ") return;
+    event.preventDefault();
+    if (!event.repeat) onRemove(event.currentTarget as HTMLElement);
+  };
+  return (
+    <span role="button" tabIndex={0} class="say-part" aria-label={`${text}, remove`} onClick={(event) => onRemove(event.currentTarget)} onKeyDown={onKeyDown}>
+      <span class="say-words"><u>{text.slice(0, last)}</u><span class="whole"><u>{text.slice(last)}</u>{comma && ","}<Icon name="close" size={16} /></span></span>
+    </span>
+  );
+}
+
 function Sentence({ parts, fixed = [], onRemove, children }: SentenceProps) {
   /* The control that was pressed is gone with its choice, or with its whole page; the focus moves to the one that took its place. */
   const remove = (key: string, at: number, inSheet: boolean): void => {
     onRemove(key);
     requestAnimationFrame(() => {
       const lead = document.querySelector<HTMLElement>(inSheet ? "dialog[open] .say" : ".list > .say");
-      const controls = lead?.matches("button") ? [lead] : [...lead?.querySelectorAll<HTMLElement>("button") ?? []];
+      const controls = lead?.matches("button") ? [lead] : [...lead?.querySelectorAll<HTMLElement>("button, [role=button]") ?? []];
       (controls[Math.min(at, controls.length - 1)] ?? document.getElementById("filter-title"))?.focus({ preventScroll: true });
     });
   };
@@ -37,20 +53,16 @@ function Sentence({ parts, fixed = [], onRemove, children }: SentenceProps) {
   let at = -1;
   return (
     <>
-      <span role="status">{count?.text}</span>
+      <span role="status" class="whole">{count?.text}</span>
       {rest.map((part, place) => {
         const { key } = part;
-        /* A comma stands with the words it follows, before the mark that takes them away. */
-        if (key === undefined) return part.text === ", " ? " " : part.text;
-        const comma = rest[place + 1]?.text === ", " && <span>,</span>;
-        if (fixed.includes(key)) return <span key={key}>{part.text}{comma}</span>;
+        /* A comma stands with the words it follows, before the mark that takes them away; "and" goes to the next line with the words after it. */
+        if (key === undefined) return part.text === ", " ? " " : part.text.replace(/ (and|or|in) $/, " $1\u00a0");
+        const comma = rest[place + 1]?.text === ", ";
+        if (fixed.includes(key)) return <span key={key}>{part.text}{comma && ","}</span>;
         at += 1;
         const index = at;
-        return (
-          <button key={key} type="button" class="say-part" aria-label={`${part.text}, remove`} onClick={(event) => remove(key, index, event.currentTarget.closest("dialog") !== null)}>
-            <span>{part.text}</span>{comma}<Icon name="close" size={16} />
-          </button>
-        );
+        return <Phrase key={key} text={part.text} comma={comma} onRemove={(from) => remove(key, index, from.closest("dialog") !== null)} />;
       })}
       {children}
     </>
