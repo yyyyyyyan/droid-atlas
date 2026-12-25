@@ -5,10 +5,10 @@ import { join } from "node:path";
 import { test } from "node:test";
 import type { App, IndexFacts } from "../../schema/catalog.ts";
 import type { PackageReading } from "../../schema/package-reading.ts";
+import { parseIndex } from "../enrich/index-v2.ts";
 import { packageStatements, packagesHeader, readingsByApp, readPackageStatements } from "../packages-part.ts";
 import { earlierReading, reading } from "./readings.ts";
 
-const LEVEL = 37;
 const NO_DETAILS = { fdroid: {}, izzy: {} };
 const TILE = { type: "service", name: "org.example.T", exported: true, enabled: null, permission: null } as const;
 
@@ -67,54 +67,63 @@ test("every list of permissions there is counts: one that asks is a no, whoever'
   const listed = app("listed", { index: [facts("fdroid", "org.example.app", { permissionCount: 2 }), facts("izzy", "org.example.app")] });
   const details = { fdroid: { listed: { permissions: ["android.permission.RECORD_AUDIO", "android.permission.READ_CONTACTS"], permissionCaps: { "android.permission.READ_CONTACTS": 22 } } }, izzy: {} };
   const own = { ...asksForCamera, source: { host: "github" as const, url: "https://github.com/o/r/releases/download/v1/a.apk" } };
-  const { apps } = packageStatements([listed, app("own", { slug: "o/r" })], [asksForCamera, own], details, LEVEL);
+  const { apps } = packageStatements([listed, app("own", { slug: "o/r" })], [asksForCamera, own], details);
   const never = (id: string): string[] => apps[id]?.yes.filter((one) => one.startsWith("no-")) ?? [];
-  assert.deepEqual(never("listed"), ["no-location", "no-contacts"], "the package asks for the camera and the internet, the index names the microphone");
+  assert.deepEqual(never("listed"), ["no-location"], "the package asks for the camera and the internet, the index names the microphone and, up to Android 5.1, the contacts");
   assert.deepEqual(never("own"), ["no-location", "no-microphone", "no-contacts"]);
-  assert.equal(apps["listed"]?.until, undefined, "the package is quoted, and its list has no contacts permission");
-  assert.equal(apps["own"]?.until, undefined);
   assert.equal(apps["listed"]?.read?.permissions, 2);
   assert.equal(apps["own"]?.read?.permissions, 2);
 });
 
-test("without a list of the package's own the indexes answer, and the first of them is the one quoted", () => {
-  const listed = app("a", { index: [facts("fdroid", "org.example.app", { permissionCount: 1 }), facts("izzy", "org.example.app", { permissionCount: 1 })] });
-  const capped = (level: number) => ({ a: { permissions: ["android.permission.CAMERA"], permissionCaps: { "android.permission.CAMERA": level } } });
+test("without a list of the package's own the indexes answer, and a limit to earlier Android versions is still asking", () => {
+  const listed = app("a", { index: [facts("fdroid", "org.example.app", { permissionCount: 2, declaresInternet: true }), facts("izzy", "org.example.app")] });
+  const capped = { a: { permissions: ["android.permission.CAMERA", "android.permission.INTERNET"], permissionCaps: { "android.permission.CAMERA": 28, "android.permission.INTERNET": 30 } } };
   for (const readings of [[], [earlierReading()]]) {
-    const { apps } = packageStatements([listed], readings, { fdroid: capped(28), izzy: capped(30) }, LEVEL);
-    assert.ok(apps["a"]?.yes.includes("no-camera"));
-    assert.deepEqual(apps["a"]?.until, { "no-camera": 28 });
+    const { apps } = packageStatements([listed], readings, { fdroid: capped, izzy: {} });
+    assert.deepEqual(apps["a"]?.yes, ["no-location", "no-microphone", "no-contacts"]);
+    assert.ok(!apps["a"]?.unknown.some((id) => id.startsWith("no-")));
     assert.equal(apps["a"]?.read?.permissions, undefined, "the earlier format holds no permissions");
   }
 });
 
-test("a permission for the internet that ends at an earlier Android is answered like any other", () => {
-  const listed = app("a", { index: [facts("fdroid", "org.example.app", { permissionCount: 1, declaresInternet: true })] });
-  const { apps } = packageStatements([listed], [], { fdroid: { a: { permissions: ["android.permission.INTERNET"], permissionCaps: { "android.permission.INTERNET": 22 } } }, izzy: {} }, LEVEL);
-  assert.ok(apps["a"]?.yes.includes("no-internet"));
-  assert.deepEqual(apps["a"]?.until, { "no-internet": 22 });
+test("an index that read no manifest of the app states no list, so nothing is said of its permissions", () => {
+  const { packages } = parseIndex("fdroid", "https://f-droid.org/repo", {
+    repo: { timestamp: 1_700_000_000_000 },
+    packages: { "org.example.none": { metadata: {}, versions: {} }, "org.example.bare": { metadata: {}, versions: { one: { added: 1, file: {} } } }, "org.example.empty": { metadata: {}, versions: { one: { added: 1, manifest: { versionName: "1.0", versionCode: 1 } } } } },
+  });
+  const factsOf = (pkg: string): IndexFacts => packages.get(pkg)?.facts ?? assert.fail(pkg);
+  const never = ["no-internet", "no-location", "no-camera", "no-microphone", "no-contacts", "no-permissions"];
+  const answers = (index: IndexFacts[]) => packageStatements([app("a", { index })], [], NO_DETAILS).apps["a"];
+  for (const pkg of ["org.example.none", "org.example.bare"]) {
+    assert.equal(factsOf(pkg).noManifest, true, pkg);
+    assert.deepEqual(answers([factsOf(pkg)])?.yes, [], pkg);
+    assert.ok(never.every((id) => answers([factsOf(pkg)])?.unknown.some((one) => one === id)), pkg);
+    assert.deepEqual(answers([factsOf(pkg), facts("izzy", pkg)])?.yes, [], "the other index's list is not the whole of what is stated");
+  }
+  assert.equal(factsOf("org.example.empty").noManifest, undefined);
+  assert.deepEqual(answers([factsOf("org.example.empty")])?.yes, never, "a manifest that asks for nothing is an answer");
 });
 
 test("an index that names fewer permissions than it counts leaves the rest unknown", () => {
-  const { apps } = packageStatements([app("a", { index: [facts("fdroid", "org.example.app", { permissionCount: 3 })] })], [], { fdroid: { a: { permissions: ["android.permission.CAMERA"] } }, izzy: {} }, LEVEL);
+  const { apps } = packageStatements([app("a", { index: [facts("fdroid", "org.example.app", { permissionCount: 3 })] })], [], { fdroid: { a: { permissions: ["android.permission.CAMERA"] } }, izzy: {} });
   assert.ok(apps["a"]?.unknown.includes("no-location"));
   assert.ok(!apps["a"]?.unknown.includes("no-camera"));
   assert.ok(apps["a"]?.yes.includes("no-internet"), "the index says so of the internet whatever names it lists");
 });
 
 test("an app nobody read or listed is absent, a guide never has an answer, and a listed app without a reading knows only permissions", () => {
-  const { apps } = packageStatements([app("unknown"), app("guide", { kind: "resource", slug: "o/r" }), app("listed", { index: [facts("izzy", "org.example.b")] })], [reading({ slug: "o/r" })], NO_DETAILS, LEVEL);
+  const { apps } = packageStatements([app("unknown"), app("guide", { kind: "resource", slug: "o/r" }), app("listed", { index: [facts("izzy", "org.example.b")] })], [reading({ slug: "o/r" })], NO_DETAILS);
   assert.deepEqual(Object.keys(apps), ["listed"]);
   assert.ok(apps["listed"]?.unknown.includes("tile"));
   assert.equal(apps["listed"]?.read, undefined);
 });
 
 test("an entry says which version was read, from where and on which day", () => {
-  const { apps } = packageStatements([app("a", { index: [facts("fdroid", "org.example.app")] })], [reading({ version: "4.1.0", interfaces: { tiles: [TILE, TILE] } })], NO_DETAILS, LEVEL);
+  const { apps } = packageStatements([app("a", { index: [facts("fdroid", "org.example.app")] })], [reading({ version: "4.1.0", interfaces: { tiles: [TILE, TILE] } })], NO_DETAILS);
   assert.deepEqual(apps["a"]?.read, { version: "4.1.0", from: "fdroid", on: "2026-11-20", tiles: 2, permissions: 0 });
   const unread = reading();
   unread.version.name = { unread: "resource-reference", ref: "0x7f140001" };
-  assert.equal(packageStatements([app("a", { index: [facts("fdroid", "org.example.app")] })], [unread], NO_DETAILS, LEVEL).apps["a"]?.read?.version, null);
+  assert.equal(packageStatements([app("a", { index: [facts("fdroid", "org.example.app")] })], [unread], NO_DETAILS).apps["a"]?.read?.version, null);
 });
 
 function stored(content: string): string {
@@ -124,7 +133,7 @@ function stored(content: string): string {
 }
 
 test("readings that are absent, missing, unreadable or a directory leave the part out and are named in the report", () => {
-  const read = (path: string | undefined) => readPackageStatements(path, [app("a")], NO_DETAILS, LEVEL);
+  const read = (path: string | undefined) => readPackageStatements(path, [app("a")], NO_DETAILS);
   for (const [path, status] of [
     [undefined, "not-given"],
     [join(tmpdir(), "no-such-readings.json"), "missing"],
@@ -146,7 +155,7 @@ test("a store with hostile entries keeps the good ones, and nothing of the bad r
   const hostile = { ...good, file: { ...good.file, sha256: "2".repeat(64) }, version: { name: "<img src=x>\u0000", code: 1 } };
   const elsewhere = { ...good, file: { ...good.file, sha256: "3".repeat(64) }, source: { host: "fdroid", url: "https://evil.example/repo/a.apk" } };
   const path = stored(`{"format":1,"readings":{"sha256:${"1".repeat(64)}":${JSON.stringify(good)},"sha256:${"2".repeat(64)}":${JSON.stringify(hostile)},"sha256:${"3".repeat(64)}":${JSON.stringify(elsewhere)},"__proto__":{"format":2}},"failures":{}}`);
-  const { statements, report } = readPackageStatements(path, [app("a", { index: [facts("fdroid", "org.example.app")] })], NO_DETAILS, LEVEL);
+  const { statements, report } = readPackageStatements(path, [app("a", { index: [facts("fdroid", "org.example.app")] })], NO_DETAILS);
   assert.deepEqual([report.status, report.readings, report.dropped, report.earlier, report.apps, report.unused], ["read", 1, 3, 1, 1, 0]);
   assert.deepEqual(statements?.apps["a"]?.yes.slice(0, 1), ["tile"]);
   assert.deepEqual(report.answers.tile, { yes: 1, no: 0, unknown: 0 });
@@ -154,7 +163,7 @@ test("a store with hostile entries keeps the good ones, and nothing of the bad r
 });
 
 test("the header says who read the facts, from what, and under which license they are published", () => {
-  const statements = packageStatements([app("a", { index: [facts("fdroid", "org.example.app")] })], [reading()], NO_DETAILS, LEVEL);
+  const statements = packageStatements([app("a", { index: [facts("fdroid", "org.example.app")] })], [reading()], NO_DETAILS);
   const header = packagesHeader(statements, { url: "https://example.org/", date: "2026-11-25" });
   assert.equal(header.license, "CC0-1.0");
   assert.equal(header.source.retrieved, "2026-11-20");

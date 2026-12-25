@@ -1,10 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ABILITIES, askedUntil, permissionAnswers, permissionsFrom, PLACES, proofOf, surfaceAnswers, typesMeet, type AbilityId, type Answer } from "../../schema/abilities.ts";
+import { ABILITIES, permissionAnswers, permissionsFrom, PLACES, proofOf, surfaceAnswers, typesMeet, type AbilityId, type Answer } from "../../schema/abilities.ts";
 import type { CurrentReading, DeclaredComponent, PackageInterfaces, PackageSurfaces, RequestedPermission } from "../../schema/package-reading.ts";
 import { earlierReading, reading } from "./readings.ts";
 
-const LEVEL = 37;
 const part = (more: Partial<DeclaredComponent> = {}): DeclaredComponent => ({ type: "activity", name: "org.example.C", exported: true, enabled: null, permission: null, ...more });
 const REF = { unread: "resource-reference", ref: "0x7f050001" } as const;
 
@@ -115,7 +114,7 @@ const list = (...permissions: (string | [RequestedPermission["name"], RequestedP
 });
 
 test("a package that asks for nothing never asks for anything", () => {
-  assert.ok(Object.values(permissionAnswers(list(), LEVEL)).every((one) => one === "yes"));
+  assert.ok(Object.values(permissionAnswers(list())).every((one) => one === "yes"));
 });
 
 test("each permission answers its own ability, and any of them rules out no-permissions", () => {
@@ -128,45 +127,39 @@ test("each permission answers its own ability, and any of them rules out no-perm
     ["android.permission.WRITE_CONTACTS", "no-contacts"],
     ["android.permission.GET_ACCOUNTS", "no-contacts"],
   ] as const) {
-    const answers = permissionAnswers(list(name), LEVEL);
+    const answers = permissionAnswers(list(name));
     assert.deepEqual(Object.entries(answers).filter(([, one]) => one === "no").map(([key]) => key), [id, "no-permissions"], name);
   }
 });
 
-test("a permission asked for only up to an earlier Android does not count, except against no-permissions", () => {
-  const capped = permissionAnswers(list(["android.permission.CAMERA", LEVEL - 1]), LEVEL);
-  assert.equal(capped["no-camera"], "yes");
-  assert.equal(capped["no-permissions"], "no");
-  assert.equal(permissionAnswers(list(["android.permission.CAMERA", LEVEL]), LEVEL)["no-camera"], "no");
-  assert.equal(permissionAnswers(list(["android.permission.CAMERA", 22], "android.permission.CAMERA"), LEVEL)["no-camera"], "no", "asked for again without a limit");
-  assert.equal(permissionAnswers(list(["android.permission.CAMERA", { unread: "unexpected-value" }]), LEVEL)["no-camera"], "unknown");
-});
-
-test("a permission still asked for on earlier versions is named with the last of them", () => {
-  assert.deepEqual(askedUntil(list(["android.permission.ACCESS_FINE_LOCATION", 30], ["android.permission.ACCESS_COARSE_LOCATION", 28], "android.permission.CAMERA", ["android.permission.READ_CONTACTS", LEVEL]), LEVEL), { "no-location": 30 });
+test("a permission asked for at any Android version is asked for, whatever limit it is declared with", () => {
+  for (const cap of [null, 1, 22, 30, 1000, { unread: "unexpected-value" } as const]) {
+    const answers = permissionAnswers(list(["android.permission.CAMERA", cap], ["android.permission.INTERNET", cap]));
+    assert.deepEqual([answers["no-camera"], answers["no-internet"], answers["no-permissions"], answers["no-location"]], ["no", "no", "no", "yes"], JSON.stringify(cap));
+  }
 });
 
 test("the app's own permissions never count, and another app's whose name only starts alike does", () => {
-  assert.equal(permissionAnswers(list("org.example.app.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"), LEVEL)["no-permissions"], "yes");
-  assert.equal(permissionAnswers(list("org.example.application.READ"), LEVEL)["no-permissions"], "no");
+  assert.equal(permissionAnswers(list("org.example.app.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"))["no-permissions"], "yes");
+  assert.equal(permissionAnswers(list("org.example.application.READ"))["no-permissions"], "no");
 });
 
 test("a name that was not read, or a list that is not whole, leaves every no unproven", () => {
   for (const partial of [list([REF, null]), { ...list(), complete: false }]) {
-    assert.ok(Object.values(permissionAnswers(partial, LEVEL)).every((one) => one === "unknown"));
+    assert.ok(Object.values(permissionAnswers(partial)).every((one) => one === "unknown"));
   }
-  const asked = permissionAnswers({ ...list("android.permission.INTERNET"), complete: false }, LEVEL);
+  const asked = permissionAnswers({ ...list("android.permission.INTERNET"), complete: false });
   assert.deepEqual([asked["no-internet"], asked["no-camera"], asked["no-permissions"]], ["no", "unknown", "no"]);
   for (const [internet, said] of [[true, "no"], [false, "yes"]] as const) {
-    const answers = permissionAnswers({ ...list(), complete: false, internet }, LEVEL);
+    const answers = permissionAnswers({ ...list(), complete: false, internet });
     assert.deepEqual([answers["no-internet"], answers["no-camera"]], [said, "unknown"], "an index says so of the internet whatever names it lists");
   }
 });
 
 test("of two lists for one app, one that asks decides", () => {
-  assert.equal(permissionsFrom([list(), list("android.permission.CAMERA")], LEVEL)["no-camera"], "no");
-  assert.equal(permissionsFrom([list(), { ...list(), complete: false }], LEVEL)["no-camera"], "unknown");
-  assert.equal(permissionsFrom([], LEVEL)["no-camera"], "unknown");
+  assert.equal(permissionsFrom([list(), list("android.permission.CAMERA")])["no-camera"], "no");
+  assert.equal(permissionsFrom([list(), { ...list(), complete: false }])["no-camera"], "unknown");
+  assert.equal(permissionsFrom([])["no-camera"], "unknown");
 });
 
 test("the proof counts what answers yes and names the narrowest type", () => {

@@ -210,13 +210,6 @@ export interface PackageRead extends AbilityProof {
 export interface AppAbilities {
   yes: AbilityId[];
   unknown: AbilityId[];
-  /**
-   * For a yes to "never asks for" whose permission is still declared for
-   * earlier Android versions, the last API level it is declared for. Of the
-   * list the app quotes: the package's when `read.permissions` is there, else
-   * that of the first index.
-   */
-  until?: Partial<Record<AbilityId, number>>;
   /** Absent when no package of the app has been read; `yes` then holds only what the indexes' permission lists answer. */
   read?: PackageRead;
 }
@@ -230,8 +223,6 @@ export interface AppAbilities {
  */
 export interface PackagesPart {
   header: PartHeader;
-  /** The Android release "never asks for" is answered for. */
-  apiLevel: number;
   apps: Record<string, AppAbilities>;
 }
 

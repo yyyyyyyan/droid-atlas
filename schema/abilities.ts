@@ -13,7 +13,8 @@
  * - What another app has to start (a share target, a text action, a Tasker
  *   plug-in) counts only when it is not declared `exported="false"`.
  * - "Never asks for" is yes only when every list of permissions there is, the
- *   package's own and each index's, says so.
+ *   package's own and each index's, says so. A permission asked for on any
+ *   Android version is asked for.
  */
 import type { Declared, DeclaredComponent, PackageReading, RequestedPermission, TaskerRole } from "./package-reading.ts";
 
@@ -154,30 +155,19 @@ function surface(reading: PackageReading, list: SurfaceList, counts: (component:
 export interface PermissionList {
   /** The package id. A permission named under it is the app's own and never counts. */
   package: string;
-  permissions: readonly RequestedPermission[];
-  /** False when the source holds names it does not list. */
+  permissions: readonly Pick<RequestedPermission, "name">[];
+  /** False when the source holds names it does not list, or has no manifest to list them from. */
   complete: boolean;
   /** Whether the source says it asks for the internet, which an index states whatever names it lists. */
   internet?: boolean;
 }
 
-/**
- * What a list of permissions says of each permission ability.
- *
- * @param apiLevel the platform release the answers are for. A permission
- *   asked for only up to an earlier one is not asked for there; it is still a
- *   permission the package asks for, so it counts against `no-permissions`.
- */
-export function permissionAnswers(list: PermissionList, apiLevel: number): Record<PermissionAbility, Answer> {
+/** What a list of permissions says of each permission ability. */
+export function permissionAnswers(list: PermissionList): Record<PermissionAbility, Answer> {
   const counted = list.permissions.filter(({ name }) => typeof name !== "string" || !name.startsWith(`${list.package}.`));
   const unsure = !list.complete || counted.some(({ name }) => typeof name !== "string");
-  const never = (wanted: readonly string[]): Answer => {
-    const asks = either(counted.map(({ name, maxSdkVersion: cap }): Answer => {
-      if (typeof name !== "string" || !wanted.includes(name)) return "no";
-      return cap === null ? "yes" : typeof cap !== "number" ? "unknown" : cap < apiLevel ? "no" : "yes";
-    }));
-    return asks === "yes" ? "no" : asks === "unknown" || unsure ? "unknown" : "yes";
-  };
+  const never = (wanted: readonly string[]): Answer =>
+    counted.some(({ name }) => typeof name === "string" && wanted.includes(name)) ? "no" : unsure ? "unknown" : "yes";
   const internet = never(ASKED["no-internet"]);
   return {
     "no-internet": internet === "unknown" && list.internet !== undefined ? (list.internet ? "no" : "yes") : internet,
@@ -187,20 +177,6 @@ export function permissionAnswers(list: PermissionList, apiLevel: number): Recor
     "no-contacts": never(ASKED["no-contacts"]),
     "no-permissions": counted.some(({ name }) => typeof name === "string") ? "no" : unsure ? "unknown" : "yes",
   };
-}
-
-/**
- * For each "never asks for" whose permission a list holds for earlier Android
- * versions, the last API level it is asked for on, so that nothing quotes the
- * list as not holding it.
- */
-export function askedUntil(list: PermissionList, apiLevel: number): Partial<Record<PermissionAbility, number>> {
-  const until: Partial<Record<PermissionAbility, number>> = {};
-  for (const [id, names] of Object.entries(ASKED) as [keyof typeof ASKED, readonly string[]][]) {
-    const caps = list.permissions.flatMap(({ name, maxSdkVersion: cap }) => (typeof name === "string" && names.includes(name) && typeof cap === "number" && cap < apiLevel ? [cap] : []));
-    if (caps.length > 0) until[id] = Math.max(...caps);
-  }
-  return until;
 }
 
 const UNKNOWN_PERMISSIONS: Readonly<Record<PermissionAbility, Answer>> = {
@@ -213,8 +189,8 @@ const UNKNOWN_PERMISSIONS: Readonly<Record<PermissionAbility, Answer>> = {
 };
 
 /** Several lists for one app: it never asks for something only when every list says so. */
-export function permissionsFrom(lists: readonly PermissionList[], apiLevel: number): Record<PermissionAbility, Answer> {
-  const each = lists.map((list) => permissionAnswers(list, apiLevel));
+export function permissionsFrom(lists: readonly PermissionList[]): Record<PermissionAbility, Answer> {
+  const each = lists.map(permissionAnswers);
   const answers = { ...UNKNOWN_PERMISSIONS };
   for (const id of Object.keys(answers) as PermissionAbility[]) {
     const all = each.map((one) => one[id]);
