@@ -186,6 +186,8 @@ The answers rest on someone's statement, so the list says whose, by the rule
 above: "The apps’ packages state this. For 473 other apps it is unknown."
 Where a choice is about permissions, F-Droid and IzzyOnDroid can state it too:
 "F-Droid and the apps’ packages state this. For 12 other apps it is unknown."
+The Filters panel says it once, over the first group of choices and without a
+number.
 
 - Named are those who state something of the apps in question, always in the
   order F-Droid, IzzyOnDroid, the packages: apps the list holds, and apps left

@@ -100,6 +100,7 @@ export interface ManifestFacts {
   interfaces: PackageInterfaces;
   surfaces: PackageSurfaces;
   permissions: RequestedPermission[];
+  applicationEnabled: Declared<boolean> | null;
 }
 
 function children(element: AxmlElement | undefined, tag: string): AxmlElement[] {
@@ -323,5 +324,6 @@ export function readManifest(root: AxmlElement): ManifestFacts {
     interfaces,
     surfaces,
     permissions,
+    applicationEnabled: application ? flag(application, ATTR.enabled) : null,
   };
 }

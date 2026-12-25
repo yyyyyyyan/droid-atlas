@@ -664,6 +664,13 @@ test("the places an app shows on a phone are read where Android looks for them",
   assert.deepEqual(surfaces.keyboards[0]?.enabled, { unread: "resource-reference", ref: "0x7f050001" });
 });
 
+test("whether the application itself is enabled is read as declared", () => {
+  const of = (attributes: Parameters<typeof el>[1]): unknown => readManifest(parseAxml(encodeAxml(el("manifest", { "@package": PKG }, [el("application", attributes, [])])))).applicationEnabled;
+  assert.deepEqual([of({}), of({ enabled: true }), of({ enabled: false })], [null, true, false]);
+  assert.deepEqual(of({ enabled: { ref: 0x7f050001 } }), { unread: "resource-reference", ref: "0x7f050001" });
+  assert.equal(readManifest(parseAxml(encodeAxml(el("manifest", { "@package": PKG })))).applicationEnabled, null);
+});
+
 test("a share target keeps the schemes and the DEFAULT category of its own filter", () => {
   const { interfaces } = declaring([
     el("activity", { name: ".Share" }, [

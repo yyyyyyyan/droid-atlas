@@ -238,10 +238,12 @@ hash of the manifest bytes that were read.
   television launcher entries, and the application's Android Auto entry. And
   every permission `uses-permission` and `uses-permission-sdk-23` declare,
   with `maxSdkVersion` where one is written. Share targets gain the schemes
-  their filter names and whether it has the `DEFAULT` category.
+  their filter names and whether it has the `DEFAULT` category. The
+  application's own `enabled` is read as written too.
 - **Formats.** A reading states its format. Format 2 added the second list. A
   reading of format 1 stays in use for what it holds and says nothing about
-  the rest, which is unknown, never "none".
+  the rest, which is unknown, never "none". The format decides which facts are
+  believed, whatever else a stored entry holds.
 - **As Android reads it.** Elements count only where Android looks for them,
   and framework attributes are found by resource id alone: an attribute the
   file's resource map does not cover is invisible to Android and is not read.
@@ -367,7 +369,8 @@ shows, and how yes, no or unknown follows from a package reading.
 
 - **Unknown is never no.** A package nobody read is unknown. So is a component
   the manifest disables, because the app may enable it while it runs, and one
-  whose flag is a resource reference.
+  whose flag is a resource reference. A package whose application is itself
+  disabled is unknown for everything, permissions included.
 - **What another app starts** (a share target, a text action, a Tasker
   plug-in) does not count when it is declared `exported="false"`. The system
   starts the rest itself.
@@ -375,7 +378,8 @@ shows, and how yes, no or unknown follows from a package reading.
   wallpaper, a keyboard or an autofill service that does not require its
   `BIND_…` permission, so such a service is no answer to the ability.
 - **A Tasker plug-in** counts by its edit screen, which is what Tasker lists it
-  by. A component that only runs a setting cannot be chosen.
+  by. A component that only runs a setting cannot be chosen, and a receiver or
+  a service is no screen, whatever action it names.
 - **A share target** counts when Android would offer it for one shared item:
   its filter names `SEND`, has the `DEFAULT` category, and names no scheme,
   since shared content has no address to match. A reading of format 1 does not
@@ -396,7 +400,8 @@ shows, and how yes, no or unknown follows from a package reading.
   them have to say "never" for a yes, and anything else is unknown. An index
   entry that states no version, or none whose manifest the index read, has no
   list (`IndexFacts.noManifest`): its count of 0 is not an answer, and
-  `Facets.noInternet` is then null unless another index's list asks for it.
+  neither is what a list with an entry that cannot be read leaves out.
+  `Facets.noInternet` is then null unless some index's list asks for it.
 - **One answer for the internet.** `no-internet` follows the same rule, and the
   filter, the chip, the lens and every count use it. Where an index's list is
   cut short, its own statement about the internet (`declaresInternet`) stands
@@ -424,7 +429,8 @@ installed app from before the part does not ask for it, and an app that meets
 a build without it offers no abilities.
 
 **What has answers at first.** Readings of format 1 answer `tile` and `tasker`
-in full, since a tile and a plug-in need nothing that format lacks. They say no
+without the one thing that format lacks for them, whether the application itself
+is disabled; it is taken as enabled until the package is read again. They say no
 or unknown to the five share abilities, never yes. The other nine that are not
 about permissions are unknown until a package is read again. The six about
 permissions have answers from the first build for every app F-Droid or

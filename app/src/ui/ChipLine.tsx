@@ -22,11 +22,13 @@ interface Props {
   listClass?: string;
   /** What the expanding chip says while the row is collapsed. */
   more: string;
+  /** The figures on the chips, where they can change while the chips stay: the row is then laid out again. */
+  figures?: string;
   /** The chips, each in its own `li`. */
   children: ComponentChildren;
 }
 
-export function ChipLine({ as = "nav", label, class: rowClass = "cats", listClass, more, children }: Props) {
+export function ChipLine({ as = "nav", label, class: rowClass = "cats", listClass, more, figures, children }: Props) {
   const wide = isWide.value;
   const [open, setOpen] = useState(false);
   /* How many chips the collapsed wide line shows: opened, "Fewer" stands after them, where "All" was. */
@@ -65,7 +67,7 @@ export function ChipLine({ as = "nav", label, class: rowClass = "cats", listClas
       live = false;
       observer.disconnect();
     };
-  }, [wide, open, fits, names]);
+  }, [wide, open, fits, names, figures]);
 
   const at = !wide ? 0 : open ? fits : chips.length;
   const list = (

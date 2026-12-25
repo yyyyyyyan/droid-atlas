@@ -548,7 +548,7 @@ function packageReading({ pkg, slug, version, interfaces = {}, surfaces, permiss
     transfer: { requests: 4, bytes: 80_000 },
     interfaces: { tiles: [], taskerPlugin: [], shareTargets: [], links: [], actions: [], shizuku: { permission: false, provider: false }, ...interfaces, shareTargets: surfaces ? shareTargets : shareTargets.map(({ schemes: _schemes, byDefault: _byDefault, ...target }) => target) },
     ...(surfaces
-      ? { surfaces: { widgets: [], shortcuts: [], home: [], wallpapers: [], keyboards: [], autofill: [], textActions: [], television: [], car: false, ...surfaces }, permissions }
+      ? { surfaces: { widgets: [], shortcuts: [], home: [], wallpapers: [], keyboards: [], autofill: [], textActions: [], television: [], car: false, ...surfaces }, permissions, applicationEnabled: null }
       : {}),
   };
 }
