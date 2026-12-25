@@ -12,7 +12,7 @@
  *   labels and goes on into the summary.
  * While the list is asked what an app should do, what the row says for it
  * (`rowWords`) stands in place of the category, or of the compact summary, as
- * much as fits whole.
+ * much as fits whole. The reader's own note stays, after it.
  * Beside it is the save button.
  *
  * A resource is a link, not an app, and is one: a link glyph, its title, the
@@ -193,15 +193,15 @@ function AppRow({ entry, index, total, density, mixed, hidden, selected, sort, m
   const { app } = entry;
   const compact = density === "compact";
   const summary = app.summary?.value ?? rowFallback(entry);
-  const words = useMemo(() => (asked && !meta ? rowWords(entry, asked) : []), [entry, asked, meta]);
+  const words = useMemo(() => (asked ? rowWords(entry, asked) : []), [entry, asked]);
   const line = rowLine(listWidth.value, isWide.value) + (compact ? COMPACT_EXTRA : 0);
   const category = meta ?? (mixed && entry.category ? entry.category.name : null);
   const beside = words.length > 0 ? wordsRoom(words) : { full: category ? metaWidth(category) : 0, least: category ? META_FLOOR : 0 };
   const chips = compact
     ? compactTags(model, entry, hidden, 3, line - (words.length > 0 ? beside.least : 0), marks)
     : rowChips(model, entry, hidden, line - beside.full, line - beside.least, marks);
-  const said = fitWords(words, line - chipsWidth(chips) - (chips.length > 0 ? WORDS_LEAD : 0));
-  const place = words.length > 0 ? null : category;
+  const said = fitWords(words, line - chipsWidth(chips) - (chips.length > 0 ? WORDS_LEAD : 0) - (meta && !compact ? META_FLOOR : 0));
+  const place = words.length > 0 ? meta : category;
   const measure = sort ? rowMeasure(model, entry, sort) : null;
   const longName = !compact && nameWidth(app.name) > line - (measure ? measureWidth(measure) : 0);
   /* Between the name and the last line a comfortable row has two lines, or one under a name that takes two. Where a search matched takes one, when the summary in all of them would not show the words, and the summary gets what is left. */

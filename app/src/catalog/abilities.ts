@@ -229,7 +229,10 @@ function rowWord(entry: Entry, id: AbilityId): RowWords {
   const text = row ?? choice;
   const read = entry.can?.read;
   const until = untilWords(entry, id);
-  if (until) return { text: `${text.replace(/^No (.)/, (_, first: string) => first.toUpperCase())} ${until}`, brief: until.replace(/^up/, "Up") };
+  if (until) {
+    const asks = (words: string): string => `${words.replace(/^No (.)/, (_, first: string) => first.toUpperCase())} ${until}`;
+    return { text: asks(text), brief: asks(brief ?? text) };
+  }
   if (id === "tile" || id === "widget") {
     const words = plural((id === "tile" ? read?.tiles : read?.widgets) ?? 1, id === "tile" ? "switch" : "widget", id === "tile" ? "switches" : "widgets");
     return { text: words, brief: words };

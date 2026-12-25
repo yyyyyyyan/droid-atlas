@@ -206,6 +206,7 @@ describe("what a row and the details say", () => {
   test("a permission still declared for earlier versions is said to be, on the row and in the details", () => {
     const older = { ...entry("d"), can: { ...can(["no-camera"]), until: { "no-camera": 30 } } };
     expect(onRow(older, ["no-camera"])).toBe("Camera permission up to Android 11");
+    expect(rowWords(older, ["no-camera"])[0]?.brief).toBe("Camera up to Android 11");
     expect(factsFor(model, older).find((fact) => fact.key === "never")?.lines[0]?.links?.map((link) => link.label)).toEqual(["Camera (declared up to Android 11)"]);
   });
 
