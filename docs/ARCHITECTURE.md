@@ -423,7 +423,11 @@ the day, and the few facts a sentence about it needs: how many tiles and
 widgets, the Tasker roles, the narrowest content type that matched. A file from
 GitHub also has the package id its manifest states (`read.package`), which the
 export to Obtainium needs (§ External links) and nothing else in the catalog
-states. A build without it names no release's id as certain. The answers
+states. The id is there only when the file is of the release the catalog names:
+the same tag, not published again since the reading. The job keeps an older
+reading until the newer file is read. That one still answers, under its own
+version, and leaves the id out. A build without it names no release's id as
+certain. The answers
 stand in the order of the atlas's apps and have no app id: the part is loaded
 before the first view, and the ids were half of its size. A missing
 or unreadable store leaves the part out, an invalid entry leaves itself out,
@@ -1152,7 +1156,7 @@ so the rule gives nothing for it, whatever its repository releases.
 The exported file follows the same rule and asks for more in one place. An
 import replaces what Obtainium holds under the same id, settings included, so a
 wrong id would overwrite another app's entry. The file therefore gives a
-repository only with the id a reading of one of its releases states
+repository only with the id a reading of its current release states
 (`read.package`, § Abilities), and never for a repository of several apps. The
 catalog's own ids come from store listings, which say nothing of the APK on
 GitHub. Without such a reading the file gives the confirmed listing, and with
