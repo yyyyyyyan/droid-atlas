@@ -196,7 +196,7 @@ function Fill({ apps, columns, row, size, kind }: { apps: readonly Entry[]; colu
   return (
     <ul class={`ph-fill is-${kind}`} ref={ref} aria-label="Apps" style={{ "--cols": String(columns), "--row": `${row}px` }}>
       {apps.slice(0, rows * columns).map((entry) => (
-        <li key={entry.app.id}>
+        <li key={entry.app.id} data-app={entry.app.id}>
           <AppLink appId={entry.app.id} class="ph-app"><Placed entry={entry} size={size} /><span class={entry.app.name.includes(" ") ? "ph-name" : "ph-name is-word"} dir="auto">{entry.app.name}</span></AppLink>
         </li>
       ))}
@@ -208,8 +208,10 @@ type Choose = (id: AbilityId) => void;
 
 function Choice({ choice, choose, kind, children }: { choice: PhoneChoice; choose: Choose; kind: string; children?: ComponentChildren }) {
   const short = SHORT[choice.id];
+  /* Not `disabled`: the choice just taken back can be one that now holds nothing, and it keeps the focus. */
+  const idle = !choice.on && choice.count === 0;
   return (
-    <button type="button" class={`ph-choice is-${kind}`} aria-pressed={choice.on} disabled={!choice.on && choice.count === 0} onClick={() => choose(choice.id)}>
+    <button type="button" class={`ph-choice is-${kind}`} aria-pressed={choice.on} aria-disabled={idle} onClick={() => !idle && choose(choice.id)}>
       {children ?? (
         <>
           <Icon name={choice.on ? "check" : GLYPHS[choice.id]} size={22} />
@@ -255,7 +257,7 @@ const OPEN: Readonly<Record<PlaceId, (props: OpenProps) => ComponentChildren>> =
   "home-screen": (drawn) => (
     <>
       {drawn.head}
-      <Fill apps={drawn.with("widget").slice(0, 1)} columns={1} row={124} size={60} kind="widget" />
+      {drawn.with("widget").length > 0 && <Fill apps={drawn.with("widget").slice(0, 1)} columns={1} row={104} size={56} kind="widget" />}
       <Fill apps={drawn.place.apps.filter((entry) => entry !== drawn.with("widget")[0])} columns={4} row={84} size={46} kind="grid" />
       <div class="ph-menu">
         {drawn.place.choices.map((choice) => <Choice key={choice.id} choice={choice} choose={drawn.choose} kind="row" />)}
@@ -332,17 +334,22 @@ function useClosing(close: () => void): void {
     if (watcher) watcher.onclose = shut;
     const release = router.holdBack(shut);
     const onKey = (event: KeyboardEvent): void => {
-      if (!watcher && event.key === "Escape" && !document.querySelector("dialog[open], .sheet.is-panel")) shut();
+      const over = document.querySelector("dialog[open]") ?? (document.activeElement?.closest(".ph-open") ? null : document.querySelector(".sheet.is-panel"));
+      if (!watcher && event.key === "Escape" && !over) shut();
     };
     const onPress = (event: MouseEvent): void => {
       const target = event.target;
-      if (target instanceof Element && target.isConnected && !target.closest(".ph-open, dialog, .sheet")) shut();
+      if (target instanceof Element && target.isConnected && !target.closest(".ph-open, dialog, .sheet")) {
+        /* Before the press reaches what it is for, so that a dialog it opens finds this entry on its way out. */
+        release();
+        shut();
+      }
     };
     document.addEventListener("keydown", onKey);
-    document.addEventListener("click", onPress);
+    document.addEventListener("click", onPress, true);
     return () => {
       document.removeEventListener("keydown", onKey);
-      document.removeEventListener("click", onPress);
+      document.removeEventListener("click", onPress, true);
       watcher?.destroy();
       release();
     };
@@ -360,7 +367,11 @@ function Open({ drawn, choose, onClose }: { drawn: Drawn; choose: Choose; onClos
     return () => {
       const active = document.activeElement;
       if (active === null || active === document.body || panel?.contains(active)) {
-        requestAnimationFrame(() => stage?.querySelector<HTMLElement>(`[data-place="${place.id}"]`)?.focus({ preventScroll: true }));
+        requestAnimationFrame(() => {
+          const button = stage?.querySelector<HTMLElement>(`[data-place="${place.id}"]`);
+          button?.focus({ preventScroll: true });
+          if (stage && document.activeElement !== button) document.getElementById("main")?.focus({ preventScroll: true });
+        });
       }
     };
   }, []);

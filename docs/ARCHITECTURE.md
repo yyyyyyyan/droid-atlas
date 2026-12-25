@@ -655,7 +655,8 @@ Android's own surfaces, whose places are pressed. Everything under it is that
 list: the tokens in `f`, `runQuery` and `countOptions`, the sentence, the note
 on apps with no answer, the rows, the details. `catalog/phone.ts` only sorts
 the result into places. The two forms replace each other in history, as
-sibling categories do, and keep the choices. Explore has one door to both.
+sibling categories do, and keep the choices. Explore asks the
+question once, and leads to the phone.
 The list's filter panel stays the way to a precise choice.
 
 - **A place** is a button named by place and count, and the drawing in it is
