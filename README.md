@@ -32,7 +32,7 @@
   </picture></a>
   <a href="https://droidatlas.app/"><picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/app-dark.webp">
-    <img src="docs/images/app-light.webp" width="23.5%" alt="An app's details: its description credited to F-Droid, a Save button and a View on F-Droid button.">
+    <img src="docs/images/app-light.webp" width="23.5%" alt="An app's details: labels such as No internet permission, its description, a Save button and a View on F-Droid button.">
   </picture></a>
 </p>
 
