@@ -408,7 +408,7 @@ Saved → Export to Obtainium. A second file, for Obtainium's own import
   goes (docs/ARCHITECTURE.md § External links).
 - The file holds what Saved holds at that moment, whatever the page's search
   and filters show. An app saved under a retired id is in it as the app the
-  redirect leads to.
+  redirect leads to, unless that is a neighbor (docs/ARCHITECTURE.md § State and restoration).
 - The panel names each app left out, with the reason:
   - no source the catalog confirms: no GitHub release with an APK, and no live
     listing of the app itself;

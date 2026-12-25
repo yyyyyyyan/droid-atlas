@@ -899,8 +899,10 @@ export function identify(input: IdentityInput): IdentityResult {
 
   const built = grouping.groups.map((members) => buildApp(members, input, categoryOrder));
   markMultiPackage(built, grouping, input);
+  const inRepo = new Map<string | null, number>();
+  for (const { app, repoKey } of built) if (app.listings.some((l) => l.kind === "app")) inRepo.set(repoKey, (inRepo.get(repoKey) ?? 0) + 1);
   const ids = assignIds(
-    built.map((b) => b.candidate),
+    built.map((b) => ({ ...b.candidate, sharesRepo: b.app.repo?.multiPackage === true || (inRepo.get(b.repoKey) ?? 0) > 1 })),
     input.previous,
   );
   built.forEach((b, i) => {

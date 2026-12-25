@@ -66,6 +66,37 @@ test("a merge retires one id and redirects it to the survivor", () => {
   assert.deepEqual(result.retired, ["github-ex-a"]);
 });
 
+const SUITE = "https://github.com/ex/suite";
+
+test("an app that leaves is not redirected to its neighbor in the repository", () => {
+  const leaves = (packages: string[], neighborPackages: string[], url = SUITE) => {
+    const previous = { apps: [previousApp("mail", packages, SUITE, [url]), previousApp("calendar", neighborPackages, SUITE, [SUITE])] as App[], redirects: { "old-mail": "mail" } };
+    return assignIds([candidate(neighborPackages, SUITE, SUITE)], previous);
+  };
+  for (const result of [leaves(["org.ex.mail"], ["org.ex.calendar"]), leaves([], []), leaves(["org.ex.mail"], []), leaves([], ["org.ex.calendar"], "https://mail.example")]) {
+    assert.deepEqual(result.ids, ["calendar"]);
+    assert.deepEqual(result.redirects, { mail: null, "old-mail": null });
+  }
+});
+
+test("a repository or listing the survivor takes over is a merge, unless the package ids differ or the repository holds several apps", () => {
+  const survivor = previousApp("org.ex.b", ["org.ex.b"], null, ["https://b.example"]);
+  const redirect = (retired: ReturnType<typeof previousApp>, merged: IdCandidate): string | null | undefined =>
+    assignIds([merged], { apps: [retired, survivor] as App[], redirects: {} }).redirects[retired.id];
+  const takesRepo = candidate(["org.ex.b"], SUITE, "https://b.example");
+  assert.equal(redirect(previousApp("a", [], SUITE, [SUITE]), takesRepo), "org.ex.b");
+  assert.equal(redirect(previousApp("a", ["org.ex.a"], SUITE, [SUITE]), takesRepo), null, "another package id");
+  const fork = { ...previousApp("a", ["org.up.a"], SUITE, [SUITE]), github: { stars: 0, pushedAt: "", archived: false, movedTo: null, forkOf: "up/a", release: null } };
+  assert.equal(redirect(fork, takesRepo), null, "another package id, stated by a fork");
+  assert.equal(redirect(previousApp("a", [], SUITE, [SUITE]), { ...takesRepo, sharesRepo: true }), null, "a repository of several");
+  const marked = previousApp("a", [], SUITE, [SUITE]);
+  assert.equal(redirect({ ...marked, repo: marked.repo && { ...marked.repo, multiPackage: true } }, takesRepo), null, "marked in the previous catalog");
+  assert.equal(redirect(marked, { ...candidate(["org.ex.b"], SUITE, SUITE), sharesRepo: true }), null, "a listing that is the repository says no more than it");
+  const both = candidate(["org.ex.b"], SUITE, "https://a.example");
+  assert.equal(redirect(previousApp("a", [], SUITE, ["https://a.example"]), { ...both, sharesRepo: true }), "org.ex.b", "the listing itself moved");
+  assert.equal(redirect(previousApp("z", ["org.ex.a"], SUITE, [SUITE]), { ...takesRepo, keys: { ...takesRepo.keys, packages: ["org.ex.b", "org.ex.a"] }, sharesRepo: true }), "org.ex.b", "a package id in common");
+});
+
 test("a removed app redirects to null, and older redirects are followed to a live id or null", () => {
   const previous = {
     apps: [previousApp("org.ex.gone", ["org.ex.gone"], null, ["https://gone.example"]), previousApp("org.ex.b", ["org.ex.b"], null, ["https://b.example"])] as App[],

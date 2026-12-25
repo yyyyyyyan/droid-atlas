@@ -161,7 +161,11 @@ canonical repository, source + listing URL), and reuses that id. A new app gets
 an id from its package id, else its repository, else a slug of its first
 listing, made unique by a short hash of its key rather than by list position.
 When an id must be retired (a merge, a split, a removal) the old id is written
-to `Catalog.redirects`, pointing at its successor or at null. The app resolves
+to `Catalog.redirects`, pointing at its successor or at null. A successor has
+a package id of the retired app, or took over its repository or listing since
+the previous catalog. An app that had them already is a neighbor, and so is one
+whose known package ids all differ. In a repository of several apps, neither the
+repository nor a listing that only links it counts. The app resolves
 saved apps, deep links and its last place through `redirects`. The share of ids
 that are new or retired in one build is a validation gate.
 
@@ -1103,7 +1107,10 @@ are checked by hand on a phone: no automated test can prove them.
   id change and lets an import merge rather than overwrite. The repository
   finds a saved app only while one entry has it, it is not marked
   `multiPackage`, and no package id known on both sides differs; otherwise
-  another app of the project would take the saved one's place. An app nothing
+  another app of the project would take the saved one's place. A redirect is
+  held to the same: an older catalog may have one that leads to a neighbor. It
+  is not followed where the package ids differ, or where the repository of
+  several apps is all that is known in common. An app nothing
   finds is listed under "No longer in the catalogs" by its own package id.
 - `lastVisit` is the one date Saved keeps: the build time of the catalog on
   screen when Saved was last opened. It is read once, at the first visit to
