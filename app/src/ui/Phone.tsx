@@ -18,7 +18,7 @@
 
 import { Fragment, type ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
-import { PLACE_LABELS, type AbilityId } from "../catalog/abilities.ts";
+import { choiceLabel, PLACE_LABELS, type AbilityId } from "../catalog/abilities.ts";
 import { toggleFilter, type Query } from "../catalog/filters.ts";
 import type { Entry } from "../catalog/model.ts";
 import { having, phonePlaces, shownOnce, type PhoneChoice, type PhonePlace, type Shelf } from "../catalog/phone.ts";
@@ -54,9 +54,9 @@ const NAMES: Readonly<Record<Exclude<PlaceId, "tv-and-car" | "permissions">, str
 
 const NO_APPS = "No apps";
 
-/** A closed place's name, with the sign that it opens, unless it holds nothing. */
-function Label({ text, opens }: { text: string; opens: boolean }) {
-  return <span class="ph-label"><span>{text}</span>{opens && <Icon name="next" size={14} />}</span>;
+/** A closed place's name, with how many apps it holds and the sign that it opens, unless it holds nothing. */
+function Label({ text, opens, count = 0 }: { text: string; opens: boolean; count?: number }) {
+  return <span class="ph-label"><span>{text}</span>{count > 0 && <span class="ph-count">{count.toLocaleString("en")}</span>}{opens && <Icon name="next" size={14} />}</span>;
 }
 
 const opens = (place: PhonePlace): boolean => place.count > 0 || place.on.length > 0;
@@ -98,13 +98,11 @@ function Icons({ apps, count = apps.length, size = 40 }: { apps: readonly Entry[
   ))}</>;
 }
 
-/** What the closed permission dialog asks for, where it is not a permission with a button of its own. */
-const ALSO_ASKED: Partial<Record<AbilityId, string>> = { "no-internet": "Internet", "no-permissions": "Any permission" };
-
-/** What the permission dialog is about: "Location, camera", or "Location and 3 more". */
-function askedFor(ids: readonly AbilityId[]): string {
-  const [first = "Contacts", ...rest] = ids.map((id) => SHORT[id] ?? ALSO_ASKED[id] ?? "");
-  return rest.length > 1 ? `${first} and ${rest.length} more` : [first, ...rest.map((name) => name.toLowerCase())].join(", ");
+/** What the closed permission dialog shows as its two answers: what was chosen, more than two of them as a number, else two examples. */
+function answers(ids: readonly AbilityId[]): { text: string; on: boolean }[] {
+  const chosen = ids.map((id) => ({ text: choiceLabel(id), on: true }));
+  if (chosen.length > 2) return [...chosen.slice(0, 1), { text: `${chosen.length - 1} more`, on: true }];
+  return [...chosen, ...(["no-internet", "no-camera"] as const).filter((id) => !ids.includes(id)).map((id) => ({ text: choiceLabel(id), on: false }))].slice(0, 2);
 }
 
 function Keys() {
@@ -141,7 +139,7 @@ const CLOSED: Readonly<Record<PlaceId, (drawn: Drawn) => ComponentChildren>> = {
   "quick-settings": ({ place, shown }) => (
     <>
       <StatusBar />
-      <Label text={NAMES["quick-settings"]} opens={opens(place)} />
+      <Label text={NAMES["quick-settings"]} count={place.count} opens={opens(place)} />
       <Slider />
       <span class="ph-tiles">
         {place.on.length > 0 && <span class="ph-tile is-on"><Chosen ids={place.on} /></span>}
@@ -152,7 +150,7 @@ const CLOSED: Readonly<Record<PlaceId, (drawn: Drawn) => ComponentChildren>> = {
   automation: ({ place, shown }) => (
     <span class={`ph-rule${place.on.length > 0 ? " is-on" : ""}`}>
       <span class="ph-when">
-        <Label text={NAMES.automation} opens={opens(place)} />
+        <Label text={NAMES.automation} count={place.count} opens={opens(place)} />
         {place.on.length > 0 ? <Chosen ids={place.on} /> : <span class="ph-hour"><Icon name="alarm" size={20} />7:00</span>}
       </span>
       <Icon name="next" size={18} />
@@ -161,7 +159,7 @@ const CLOSED: Readonly<Record<PlaceId, (drawn: Drawn) => ComponentChildren>> = {
   ),
   "home-screen": ({ place, shown }) => (
     <>
-      <Label text={NAMES["home-screen"]} opens={opens(place)} />
+      <Label text={NAMES["home-screen"]} count={place.count} opens={opens(place)} />
       <span class={`ph-widget${place.on.length > 0 ? " is-on" : ""}`}>
         {place.on.length > 0
           ? <Chosen ids={place.on} />
@@ -172,16 +170,15 @@ const CLOSED: Readonly<Record<PlaceId, (drawn: Drawn) => ComponentChildren>> = {
   ),
   permissions: ({ place }) => (
     <span class="ph-dialog">
-      <span class="ph-asked">{place.on.length > 0 ? <Pictures ids={place.on} /> : <Icon name="person" size={24} />}</span>
-      <span class="ph-about"><Label text={`${askedFor(place.on)}${place.count === 0 ? ` · ${NO_APPS}` : ""}`} opens={opens(place)} /></span>
-      <span class="ph-answer">Allow</span>
-      <span class={`ph-answer${place.on.length > 0 ? " is-on" : ""}`}>{place.on.length > 0 && <Icon name="check" size={18} />}Don’t allow</span>
+      <span class="ph-asked"><Icon name="shield" size={24} /></span>
+      <span class="ph-about"><Label text={place.count === 0 ? `Permissions · ${NO_APPS}` : "Permissions"} count={place.count} opens={opens(place)} /></span>
+      {answers(place.on).map(({ text, on }) => <span key={text} class={`ph-answer${on ? " is-on" : ""}`}>{on && <Icon name="check" size={18} />}{text}</span>)}
     </span>
   ),
   "share-sheet": ({ place, shown }) => (
     <>
       <i class="ph-handle" />
-      <span class="ph-share-title"><Icon name="share" size={18} /><Label text={NAMES["share-sheet"]} opens={opens(place)} />{place.on.length > 0 && <Chosen ids={place.on} />}</span>
+      <span class="ph-share-title"><Icon name="share" size={18} /><Label text={NAMES["share-sheet"]} count={place.count} opens={opens(place)} />{place.on.length > 0 && <Chosen ids={place.on} />}</span>
       <span class="ph-row"><Icons apps={shown(place.id)} /></span>
     </>
   ),
@@ -189,20 +186,20 @@ const CLOSED: Readonly<Record<PlaceId, (drawn: Drawn) => ComponentChildren>> = {
     <>
       <Keys />
       <LastKeys>
-        <span class={`ph-space${place.on.length > 0 ? " is-on" : ""}`}>{place.on.length > 0 ? <>{place.on.length < 3 && NAMES.typing}<Chosen ids={place.on} /></> : place.count === 0 ? `${NAMES.typing} · ${NO_APPS}` : <Label text={NAMES.typing} opens />}</span>
+        <span class={`ph-space${place.on.length > 0 ? " is-on" : ""}`}>{place.on.length > 0 ? <>{place.on.length < 3 && NAMES.typing}<Chosen ids={place.on} /></> : place.count === 0 ? `${NAMES.typing} · ${NO_APPS}` : <Label text={NAMES.typing} count={place.count} opens />}</span>
       </LastKeys>
     </>
   ),
-  "tv-and-car": ({ place, shown }) => {
+  "tv-and-car": ({ place, shown, with: holding }) => {
     const glass = (id: "tv" | "car"): ComponentChildren => <span class="ph-glass">{place.on.includes(id) ? <Chosen ids={[id]} /> : <Icons apps={shown(id)} size={40} />}</span>;
     const quiet = (id: "tv" | "car"): string => (shown(id).length === 0 && !place.on.includes(id) ? " is-none" : "");
     return (
       <>
-        <span class={`ph-tv${quiet("tv")}`}>{glass("tv")}<Label text="TV" opens={opens(place)} /></span>
+        <span class={`ph-tv${quiet("tv")}`}>{glass("tv")}<Label text="TV" count={holding("tv").length} opens={opens(place)} /></span>
         <span class={`ph-car${quiet("car")}`}>
           {glass("car")}
           <svg viewBox="0 0 200 106"><path d="M0 32h200" /><path d="M6 53a50 50 0 1 0 100 0a50 50 0 1 0 -100 0zM41 53a15 15 0 1 0 30 0a15 15 0 1 0 -30 0zM7 50h34M71 50h34M56 68v35" /></svg>
-          <Label text="Car" opens={opens(place)} />
+          <Label text="Car" count={holding("car").length} opens={opens(place)} />
         </span>
       </>
     );
