@@ -215,16 +215,18 @@ export function AppList({
     if (top < 0) window.scrollBy(0, top);
   }, [queryKey]);
 
+  /* Pressed on the drawn phone or in the panel, a choice is answered by the counts there. */
+  const answersFirst = panelOpen || askedBeside;
   const listed = useRef<ComponentChildren>(null);
   const listedFor = useRef(queryKey);
   const [, catchUp] = useReducer((count: number) => count + 1, 0);
   useEffect(() => {
-    if (!panelOpen || listedFor.current === queryKey) return undefined;
+    if (!answersFirst || listedFor.current === queryKey) return undefined;
     return afterFrame(() => {
       listedFor.current = queryKey;
       catchUp(0);
     });
-  }, [panelOpen, queryKey]);
+  }, [answersFirst, queryKey]);
 
   const offered = vocabulary.defs.filter((def) => !implied.includes(def.key) && !hiddenGroups.includes(def.group));
   const quickKeys = offered.filter((def) => (FACT_GROUPS.includes(def.group) || def.key === "clean" || def.key === "no-internet") && !def.antiFeature);
@@ -412,8 +414,8 @@ export function AppList({
     </div>
   );
 
-  /* Behind the open panel the rows follow a frame after its counts: a press is answered by the numbers, and the rows are the larger part of the work. */
-  const late = panelOpen && listedFor.current !== queryKey;
+  /* The rows then follow a frame after the counts, because they are the larger part of the work. */
+  const late = answersFirst && listedFor.current !== queryKey;
   const rows = results.length > 0 ? (
     <div class="rows-keys" onKeyDown={onRowKey}>
       <VirtualList
