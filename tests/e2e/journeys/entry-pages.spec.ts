@@ -435,6 +435,25 @@ test("the page's text stays until the app draws, is never followed by an empty s
   expect(here).toBe(await focused());
 });
 
+test("the details that took the text's place stay where they stand", async ({ page }) => {
+  await page.addInitScript(() => {
+    const tops: number[] = [];
+    Object.assign(window, { tops });
+    const look = (): void => {
+      const details = document.querySelector("dialog[open].sheet, .sheet.is-panel")?.getBoundingClientRect();
+      if (details) tops.push(Math.round(details.top + details.left));
+      requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  });
+  await page.goto(PAGE);
+  await ready(page);
+  await expect(sheet(page, APP.name)).toBeVisible();
+  await page.waitForTimeout(1500);
+  const places = await page.evaluate(() => [...new Set((window as unknown as { tops: number[] }).tops)]);
+  expect(places, "one place, from the first frame to well after the last timer").toHaveLength(1);
+});
+
 test("trying again after a failed load says that it is loading, where the page's text no longer stands", async ({ page }) => {
   let failing = true;
   await page.route("**/data/version.json", (route) => (failing ? route.abort() : undefined));

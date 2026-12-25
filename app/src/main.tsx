@@ -202,7 +202,7 @@ function Boot() {
     /* The sheet takes the text's place where it stands, instead of rising into it. */
     const { classList } = document.documentElement;
     classList.add("from-entry");
-    setTimeout(() => classList.remove("from-entry"), 400);
+    setTimeout(() => classList.remove("from-entry"), 1000);
   }
   if (state.phase === "ready") {
     return <ServicesContext.Provider value={state.services}><App /></ServicesContext.Provider>;
