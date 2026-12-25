@@ -587,7 +587,7 @@ try {
     unreachable = true;
     await second.evaluate("location.hash = '#/region/media'");
     await second.until(`${ROWS} > 0`, "a list in the other window, with the site unreachable");
-    check(await second.evaluate("fetch(document.querySelector('script[type=\"module\"]').src).then((r) => r.ok, () => false)"), "the other window can still load its own shell's script, from the device");
+    check(await second.evaluate("fetch(new URL(document.querySelector('script[type=\"module\"]').getAttribute('src'), location.origin)).then((r) => r.ok, () => false)"), "the other window can still load its own shell's script, from the device");
     unreachable = false;
 
     await second.reload();
@@ -606,7 +606,7 @@ try {
 
     /* A file the worker fetches from the network before it answers, held back by the server for longer than any launch should take. */
     delays.set("/third-party-licenses.txt", 120_000);
-    await window.evaluate("void fetch('./third-party-licenses.txt').catch(() => undefined)");
+    await window.evaluate("void fetch('/third-party-licenses.txt').catch(() => undefined)");
     await pause(400);
     await window.evaluate("sessionStorage.setItem('e2e-loads', '0')");
     const started = Date.now();
