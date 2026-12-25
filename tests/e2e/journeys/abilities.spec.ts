@@ -337,6 +337,7 @@ test("an app's details say what the version read can do, with its source and day
   const can = PACKAGES?.[app.id]?.yes.filter((token) => !token.startsWith("no-")) ?? [];
   const offline = PACKAGES?.[app.id]?.yes.includes("no-internet") && read.permissions !== undefined;
   await expect(block.getByRole("link")).toHaveCount(can.length + (offline ? 1 : 0));
+  expect(await block.getByRole("link").evaluateAll((links) => links.map((link) => link.firstChild?.textContent).filter((words) => /\s$/.test(words ?? ""))), "links whose underline runs on under a space").toEqual([]);
   await expect(block.getByRole("link", { name: /^Never asks for the internet, / })).toHaveCount(offline ? 1 : 0);
   const [quiet] = holding("no-internet");
   if (quiet) {
