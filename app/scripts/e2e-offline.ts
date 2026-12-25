@@ -516,7 +516,7 @@ try {
     overlay.set("/index.html", Buffer.from(html.replace("<head>", '<head>\n  <meta name="e2e-shell" content="second">')));
   };
   const SHELL = "document.querySelector('meta[name=\"e2e-shell\"]')?.getAttribute('content') ?? 'first'";
-  const RENDERED = "document.querySelector('.nav') !== null && sessionStorage.getItem('e2e-loads') !== '0'";
+  const RENDERED = "document.querySelector('.nav') !== null && document.querySelector('div.main[aria-busy]') === null && sessionStorage.getItem('e2e-loads') !== '0'";
 
   await scenario("5. A newer worker waits through the session and takes over at the next launch when alone", async (window) => {
     await settled(window);
