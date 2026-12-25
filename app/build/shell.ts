@@ -73,10 +73,10 @@ export function siteFiles(): Plugin {
 }
 
 /**
- * Serves entry addresses while developing and previewing as the host does
- * (`static-host.ts`). Development writes each page when it is asked for, from
- * the catalog in `public/data`; a preview serves the pages `pnpm run site`
- * has written into the build.
+ * Serves entry addresses while developing and previewing. Development writes
+ * each page when it is asked for, from the catalog in `public/data`, at its
+ * own address only; a preview serves the pages `pnpm run site` has written
+ * into the build and redirects as the host does (`static-host.ts`).
  */
 export function entryAddresses(): Plugin {
   let config: ResolvedConfig;

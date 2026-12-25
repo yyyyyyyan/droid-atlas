@@ -499,6 +499,10 @@ sees a hash, so the path in front of it says the one thing they need to know:
   out as `#/app/<id>`; an id, category or region the catalog does not have
   shows the root. `servable` in `router/address.ts` decides about ids for the
   page writer and the app alike.
+- An address with both a path and a hash is only as lasting as its path. When
+  a later catalog retires the app without a successor, or empties the
+  category, the host answers 404 and the hash is never read. A visitor with
+  the service worker still gets the app.
 - The last place is resumed only at the site's root.
 
 This is done at the router's environment (`router/browser.ts`, with the
@@ -853,7 +857,9 @@ by a direct tap. Actions are not rendered when the app is framed
    to the stored `index.html`, ignoring the query, online and offline. Its
    links are written for the root, so the worker rewrites them for an address
    that is deeper. Entry pages and preview cards are never stored: the shell
-   and the stored catalog draw the same place. `/app/<id>.html`, which the host
+   draws the place from the stored catalog. An app added since that catalog is
+   therefore "Not found" to a returning visitor until the next launch, by
+   either form of its address (rule 3). `/app/<id>.html`, which the host
    redirects to `/app/<id>`, opens the app too. The worker cannot tell an
    address nothing stands at without asking the site, so to a returning
    visitor it answers one with the app and status 200, and the app says "Not
