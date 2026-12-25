@@ -95,12 +95,11 @@ export function entryAddresses(): Plugin {
             next();
             return;
           }
-          const template = fillTemplate(readFileSync(join(config.root, "index.html"), "utf8"));
           const page = isEntryPath(path) ? entryPages(readSource(data)).find((candidate) => candidate.path === path) : undefined;
-          const html = page ? renderPage(template, page, null, null) : notFoundPage(template, null);
-          server.transformIndexHtml(url, html).then((sent) => {
-            response.writeHead(page ? 200 : 404, { "Content-Type": "text/html; charset=utf-8" }).end(sent);
-          }, next);
+          /* The entry's text goes in last: Vite fills `%NAME%` wherever it stands, in an app's name too. */
+          server.transformIndexHtml("/index.html", readFileSync(join(config.root, "index.html"), "utf8")).then((template) => {
+            response.writeHead(page ? 200 : 404, { "Content-Type": "text/html; charset=utf-8" }).end(page ? renderPage(template, page, null, null) : notFoundPage(template, null));
+          }).catch(next);
         });
       };
     },
