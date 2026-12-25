@@ -780,8 +780,14 @@ The list's filter panel stays the way to a precise choice.
   `Router.holdBack`), its close control, or a press outside it. In a browser
   without `CloseWatcher` it also closes when an app's details open.
 - **Not on the screen.** A television and a car's screen stand beside the
-  phone, whole at every width, with one app each on a phone. In a wide layout
-  taller than broad they stand under it.
+  phone, whole at every size, with one app each on a phone. The room's width or
+  its height sets their size, whichever holds them whole. Where that room is
+  broader than high, as in a low window, the two stand side by side. In a wide
+  layout taller than broad they stand under the phone.
+- **Words and icons** of the closed phone grow with the drawing, from 15 px on a
+  phone to 22 px on a tablet.
+- **What is chosen** has a check mark beside its color at every width. Under
+  360 px the open permission dialog leaves out the signs of the others.
 - **Room.** In the wide layout the drawing is as large as leaves the list
   beside it 400 px. Where the phone is small, on a phone and in a low window, a
   place opens over all the room the drawing has. It shows whole rows of apps,

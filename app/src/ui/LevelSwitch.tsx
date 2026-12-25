@@ -4,18 +4,24 @@
  * Back leads to where the reader came from.
  */
 
-import { ALL_APPS, PHONE, withoutSheet } from "../router/route.ts";
+import { ALL_APPS, PHONE, withoutSheet, type Route } from "../router/route.ts";
 import { useServices } from "../services.ts";
 import { Icon } from "./Icon.tsx";
 import { RouteLink } from "./Link.tsx";
 import { Tip } from "./Tip.tsx";
 
-export function LevelSwitch({ to }: { to: "list" | "phone" }) {
+/** The other form's address with the choices of this one. */
+export function useOther(to: "list" | "phone"): Route {
   const { params } = withoutSheet(useServices().navigation.value.route);
+  return { path: (to === "list" ? ALL_APPS : PHONE).path, params };
+}
+
+export function LevelSwitch({ to }: { to: "list" | "phone" }) {
+  const route = useOther(to);
   const label = to === "list" ? "Show as a list" : "Show on a phone";
   return (
     <span class="head-switch">
-      <RouteLink route={{ path: (to === "list" ? ALL_APPS : PHONE).path, params }} mode="replace" class="icon-btn" aria-label={label}>
+      <RouteLink route={route} mode="replace" class="icon-btn" aria-label={label}>
         <Icon name={to === "list" ? "rows" : "phone"} /><Tip text={label} at="end" />
       </RouteLink>
     </span>

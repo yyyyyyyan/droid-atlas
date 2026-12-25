@@ -481,8 +481,8 @@ test("an app whose id can have no page is opened, shared, gone back to and loade
   await closeSheetButton(page).click();
   await expect.poll(() => shown(page)).toBe(list);
   await rowOf(page, id).click();
+  await expect.poll(() => shown(page)).toBe(open);
   await expect(sheet(page, APP.name)).toBeVisible();
-  expect(shown(page)).toBe(open);
   await page.reload();
   await ready(page);
   await expect(sheet(page, APP.name)).toBeVisible();
