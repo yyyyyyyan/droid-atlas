@@ -608,7 +608,8 @@ sees a hash, so the path in front of it says the one thing they need to know:
   `#/can/<id>` becomes `#/all?f=<id>` on arrival, as `#/app/<id>` becomes a
   list with the app open; an ability this catalog has no app for is "Not
   found". With a hash, the hash decides.
-- Share, Copy link and the QR code hand out `/app/<id>`. Links with a hash
+- Share, at the top of an app's details and at their end, Copy link and the QR
+  code hand out `/app/<id>`. Links with a hash
   keep working.
 - A path is shown or handed out only where a page stands. An app whose id can
   have no page (§ Entry pages, Ids) keeps the root in the bar and is handed
@@ -683,8 +684,8 @@ everything else in force kept, a replace with a new entry id (§ History rules,
 and so do more than three places. While a query is typed on a phone the
 sentence gives way to chips, so that the results stay under the field.
 
-Explore asks the same question in the same words, as a link that leads to the
-choices.
+Explore asks the same question in the same words above its map, with an example
+of an answer, as a link that leads to the choices.
 
 The choices are the first groups of the filter panel, by place on the phone,
 with the panel's own counts. The sentence stands over them, and its phrases can
@@ -698,9 +699,9 @@ itself stands for (a category, a filter), and opens in Search, where pins are
 kept, with the same apps. Saved has no toggle: no query names its apps.
 
 One line above the rows says whose word the answers are and how many apps have
-none (`abilityNote`; `COPY.md`). A row says what is so of its app for each
-ability in force, in place of the category: "9 switches · No camera
-permission" (`rowWords`). What the row has no room for is said shorter, then
+none (`abilityNote`; `COPY.md`). The list starts with the most starred apps. A
+row says what is particular to its app about each ability in force, in place of
+the category: "9 switches · Accepts any file" (`rowWords`). What the row has no room for is said shorter, then
 left out whole (`fitWords`). An app's details
 list what the version read can do, with the version, the source and the day
 once, and each line leads to its list. Where the package's count of permissions
@@ -721,8 +722,9 @@ The list's filter panel stays the way to a precise choice.
 
 - **A place** is a button named by place and count, and the drawing in it is
   hidden from assistive technology. The drawing says the place's name once, in
-  small type, with a small arrow that says it opens; the permission dialog says
-  what it asks for. It shows apps of the current list that
+  small type, with how many apps it holds and a small arrow that says it opens.
+  The permission dialog has choices as its answers, two of them, or what was
+  chosen, so that it is not taken for a real one. It shows apps of the current list that
   declare something there: those with an icon first, then by stars, then by
   name. An app stands in one closed place while the others have more to show,
   and the place with the fewest chooses first (`shownOnce`); an open place
@@ -774,7 +776,7 @@ was copied.
 | Permission groups and their names | `permgrouplab_*` in `core/res/res/values/strings.xml` |
 | Permission dialog: picture above, buttons stacked, "Allow" first | `res/layout/grant_permissions.xml` in the mirror `platform_packages_apps_packageinstaller` |
 
-"Don’t allow" is the wording of current phones. The mirrored sources still
+"Don’t allow", in the open place, is the wording of current phones. The mirrored sources still
 say "Deny". The dialog drawn is the one for contacts, which has two buttons.
 
 #### Facts that lead to lists

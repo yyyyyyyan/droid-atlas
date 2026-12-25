@@ -15,7 +15,7 @@
 
 .stage {
   /* As tall as the screen leaves above the bottom bar and the way to the list over it, and as wide as leaves a strip for what stands beside it. */
-  --ph-h: min(calc(100svh - var(--nav-h) - var(--safe-b) - 140px), calc((100vw - min(116px, 27vw)) * 2.12));
+  --ph-h: min(calc(100svh - var(--nav-h) - var(--safe-b) - 160px), calc((100vw - min(116px, 27vw)) * 2.12));
   position: relative;
   display: flex;
   gap: 14px;
@@ -56,6 +56,7 @@
 .ph-at .ico { --ico: calc(var(--ph-ico, 52) * var(--dp)) !important; }
 .ph-at .place { display: block; }
 .ph-label { display: flex; align-items: center; gap: 1px; white-space: nowrap; }
+.ph-count { margin-left: 0.4em; color: var(--p-on-2); font-variant-numeric: tabular-nums; }
 .ph-at .ph-label .icon { flex: none; width: 1em; height: 1em; stroke-width: 2.6; opacity: 0.8; }
 /* The sign hangs beside a centered name, which stays in the middle. */
 .ph-about .icon, .ph-space .ph-label .icon, .is-tv-and-car .ph-label .icon { margin-right: -1em; }
@@ -172,9 +173,9 @@
   .ph-car .ph-none { width: min-content; }
 }
 
-/* On a phone the sentence starts below the button that leads to it, so it is never seen in part. 126px: the header, the stage's margin and the button. */
+/* On a phone the sentence starts below the button that leads to it, so it is never seen in part. 146px: the header, the stage's margin and the button. */
 @media (max-width: 1023.98px) {
-  .stage:has(+ .list > p.say) { margin-bottom: max(2px, calc(100svh - var(--nav-h) - var(--safe-b) - 126px - var(--ph-h))); }
+  .stage:has(+ .list > p.say) { margin-bottom: max(2px, calc(100svh - var(--nav-h) - var(--safe-b) - 146px - var(--ph-h))); }
 }
 
 /* The way to the list, over the bottom bar. */
@@ -343,7 +344,7 @@ button.ph-all { cursor: pointer; font-weight: 700; }
   .view-phone { width: min(1320px, 100% - 48px); }
   .ph-split { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 12px; align-items: start; }
   /* The list beside it keeps 400 px: 164px are the rail and the margins, and 0.822 of its height is the phone's width with what stands beside it. */
-  .stage { --ph-h: min(100vh - 128px, 1000px, (100vw - 164px - 400px) / 0.822); position: sticky; top: 16px; margin: 18px 0; }
+  .stage { --ph-h: min(100vh - 150px, 1000px, (100vw - 164px - 400px) / 0.822); position: sticky; top: 16px; margin: 18px 0; }
   .ph-beside { flex: none; width: calc(0.35 * var(--ph-h)); margin: 0 8px; }
   .is-tv-and-car .ph-draw { justify-content: space-evenly; gap: 0; font-size: inherit; }
   .ph-at .ph-glass { --ph-ico: 54; }
@@ -352,7 +353,7 @@ button.ph-all { cursor: pointer; font-weight: 700; }
   .is-tv-and-car .ph-on .icon { width: calc(34 * var(--dp)); height: calc(34 * var(--dp)); }
   /* In a tall window the television and the car stand under the phone, which then has their width. */
   @media (max-aspect-ratio: 1/1) {
-    .stage { --ph-h: min(100vh - 380px, 1000px, (100vw - 164px - 400px) * 2.12); flex-direction: column; height: auto; }
+    .stage { --ph-h: min(100vh - 402px, 1000px, (100vw - 164px - 400px) * 2.12); flex-direction: column; height: auto; }
     .ph { height: var(--ph-h); align-self: start; }
     .ph-beside { width: calc(var(--ph-h) / 2.12); height: 230px; margin: 0; }
     .ph-at.is-tv-and-car { --dp: calc(100cqw / 580); }
@@ -360,7 +361,7 @@ button.ph-all { cursor: pointer; font-weight: 700; }
   }
   /* An app's details take the room of what stands beside the phone; where that is not enough, of the phone. */
   .main.has-panel .ph-beside { display: none; }
-  .main.has-panel .stage { --ph-h: min(100vh - 128px, 1000px, (100vw - var(--rail-w) - var(--panel-w) - 410px) * 2.12); }
+  .main.has-panel .stage { --ph-h: min(100vh - 150px, 1000px, (100vw - var(--rail-w) - var(--panel-w) - 410px) * 2.12); }
   @media (max-width: 1199.98px) {
     .main.has-panel .stage { display: none; }
     .main.has-panel .ph-split { display: block; }

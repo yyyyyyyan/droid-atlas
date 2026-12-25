@@ -767,11 +767,12 @@ export interface AbilityFact {
   detail: string | null;
 }
 
-/** What the sheet says the package read can do, in the order of the places. What it never asks for is in the details, beside its permissions. */
+/** What the sheet says the package read can do, in the order of the places, and that it never asks for the internet. What else it never asks for is in the details, beside its permissions. */
 export function abilitiesFor(model: Model, entry: Entry): AbilityFact[] {
   const { can } = entry;
   if (!can?.read) return [];
-  return ABILITIES.filter(({ id, place }) => place !== "permissions" && can.yes.includes(id)).map(({ id, place }) => ({
+  const { permissions } = can.read;
+  return ABILITIES.filter(({ id, place }) => (place !== "permissions" || (id === "no-internet" && permissions !== undefined)) && can.yes.includes(id)).map(({ id, place }) => ({
     link: abilityLink(model, id, abilityLabel(id)),
     detail: place === "share-sheet" || id === "tasker" || (can.read?.[id === "tile" ? "tiles" : "widgets"] ?? 0) > 1 && (id === "tile" || id === "widget") ? declaredWords(entry, id) : null,
   }));
@@ -779,9 +780,8 @@ export function abilitiesFor(model: Model, entry: Entry): AbilityFact[] {
 
 /** "Never asks for" and each permission by name, with the source quoted for them. */
 function neverAsked(model: Model, entry: Entry, facts: Fact[]): void {
-  const none = answerOf(entry, "no-permissions") === "yes";
-  const links = ABILITIES.filter(({ id, place }) => place === "permissions" && answerOf(entry, id) === "yes" && (!none || id === "no-permissions")).map(({ id }) => {
-    const name = choiceLabel(id).replace(/^No (.)/, (_, first: string) => first.toUpperCase());
+  const links = ABILITIES.filter(({ id, place }) => place === "permissions" && answerOf(entry, id) === "yes").map(({ id }) => {
+    const name = id === "no-permissions" ? "Anything else" : choiceLabel(id).replace(/^No (.)/, (_, first: string) => first.toUpperCase());
     const until = untilWords(entry, id);
     return abilityLink(model, id, until ? `${name} (declared ${until})` : name);
   });

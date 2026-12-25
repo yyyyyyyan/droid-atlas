@@ -268,7 +268,7 @@ export function descriptionsOf(build: Build, appId: string): string[] {
 export interface PackageAnswers {
   yes: string[];
   unknown: string[];
-  read?: { version: string | null; from: "fdroid" | "github"; on: string; tiles?: number; widgets?: number; permissions?: number; types?: Record<string, string> };
+  read?: { version: string | null; from: "fdroid" | "github"; on: string; tiles?: number; widgets?: number; permissions?: number; types?: Record<string, string>; tasker?: string[] };
 }
 
 const packagesByBuild = new WeakMap<Build, Record<string, PackageAnswers> | null>();
@@ -302,6 +302,13 @@ const collator = new Intl.Collator("en", { sensitivity: "base", numeric: true })
 /** Entry ids in the order of a list sorted by name. */
 export function idsByName(apps: readonly App[]): string[] {
   return [...apps].sort((a, b) => collator.compare(fold(a.name), fold(b.name)) || collator.compare(a.id, b.id)).map((app) => app.id);
+}
+
+/** Entry ids in the order of a list asked what an app should do: the most GitHub stars first, those without a count last, equal ones by name. */
+export function idsByStars(apps: readonly App[]): string[] {
+  const named = idsByName(apps);
+  const stars = new Map(apps.map((app) => [app.id, app.github?.stars ?? -1]));
+  return named.sort((a, b) => (stars.get(b) ?? -1) - (stars.get(a) ?? -1));
 }
 
 /** The facts the filter tokens stand for, as `docs/ARCHITECTURE.md` and the app's filter blurbs define them. */

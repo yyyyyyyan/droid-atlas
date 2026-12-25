@@ -38,6 +38,7 @@ import { NoteEditor } from "./NoteEditor.tsx";
 import { PermissionDetails } from "./Permissions.tsx";
 import { NotLoaded, useOnDemand, type Loadable } from "./on-demand.tsx";
 import { qrDrawing } from "./qr.ts";
+import { Tip } from "./Tip.tsx";
 import { Breakable, Names } from "./Whole.tsx";
 
 const GROUPS: { id: string; kinds: readonly ActionKind[]; title: string }[] = [
@@ -392,6 +393,27 @@ function IconCredit({ entry }: { entry: Entry }) {
   const { rule, license, author } = record.value;
   return (
     <p class="credit">Icon: {iconOwner(author)} · {iconSourceWords(rule)} · {license === "not stated" ? "no license stated" : licenseName(license)}</p>
+  );
+}
+
+/** Hands the app's address on from the sheet's top strip: to the device's own share sheet, else to the clipboard. */
+export function HandOn({ entry }: { entry: Entry }) {
+  const url = shareUrl(entry.app.id, SITE_ROOT);
+  const [copied, setCopied] = useState(false);
+  const sends = typeof navigator.share === "function";
+  const label = sends ? "Share this app" : "Copy link to this app";
+  const press = async (): Promise<void> => {
+    if (sends) return navigator.share({ title: `${entry.app.name} · ${PRODUCT_NAME}`, url }).catch(() => undefined);
+    const ok = await copyText(url);
+    announce(ok ? "Link copied" : "Copying failed");
+    setCopied(ok);
+    setTimeout(() => setCopied(false), 1800);
+    return undefined;
+  };
+  return (
+    <button type="button" class="icon-btn sheet-hand-on" aria-label={label} onClick={() => void press()}>
+      <Icon name={copied ? "check" : "share"} size={20} /><Tip text={sends ? "Share" : "Copy link"} at="end" />
+    </button>
   );
 }
 

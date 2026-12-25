@@ -130,51 +130,51 @@ describe("the line above the rows", () => {
 
   test("counts the apps nobody could answer for, not the noes, and no guide", () => {
     expect(note("")).toBeNull();
-    expect(note("photo")).toBe("The apps’ packages state this, so 2 apps with no answer are left out.");
-    expect(note("no-internet")).toBe("F-Droid, IzzyOnDroid and the apps’ packages state this, so 1 app with no answer is left out.");
+    expect(note("photo")).toBe("The apps’ packages state this. For 2 other apps it is unknown.");
+    expect(note("no-internet")).toBe("F-Droid, IzzyOnDroid and the apps’ packages state this. For 1 other app it is unknown.");
   });
 
   test("follows the other filters and the search, and a no to one choice settles an app", () => {
     expect(note("photo,r:system")).toBe("The apps’ packages state this.");
-    expect(note("photo", "epsilon")).toBe("The apps’ packages state this, so 1 app with no answer is left out.");
-    expect(note("tile,photo")).toBe("The apps’ packages state this, so 2 apps with no answer are left out.");
-    expect(note("tile,no-camera")).toBe("F-Droid, IzzyOnDroid and the apps’ packages state this, so 1 app with no answer is left out.");
+    expect(note("photo", "epsilon")).toBe("The apps’ packages state this. For 1 other app it is unknown.");
+    expect(note("tile,photo")).toBe("The apps’ packages state this. For 2 other apps it is unknown.");
+    expect(note("tile,no-camera")).toBe("F-Droid, IzzyOnDroid and the apps’ packages state this. For 1 other app it is unknown.");
   });
 
   test("a page that stands for an ability says it too", () => {
-    expect(note("", "", ["no-internet"])).toBe("F-Droid, IzzyOnDroid and the apps’ packages state this, so 1 app with no answer is left out.");
+    expect(note("", "", ["no-internet"])).toBe("F-Droid, IzzyOnDroid and the apps’ packages state this. For 1 other app it is unknown.");
   });
 });
 
 const onRow = (from: Entry, asked: AbilityId[]): string => rowWords(from, asked).map(({ text }) => text).join(" · ");
 
 describe("what a row and the details say", () => {
-  test("a row says what is so of the app, in a person's words, without a version, a source or a type", () => {
+  test("a row does not repeat what the sentence says of every app", () => {
+    expect(onRow(entry("c"), ["tile"])).toBe("");
+    expect(onRow(entry("b"), ["photo", "no-internet"])).toBe("");
+  });
+
+  test("a row says what is particular to the app, in a person's words, without a version, a source or a type", () => {
     expect(onRow(entry("a"), ["tile"])).toBe("9 switches");
-    expect(onRow(entry("c"), ["tile"])).toBe("1 switch");
-    expect(onRow(entry("b"), ["photo", "no-internet"])).toBe("Accepts photos · No internet permission");
-    expect(onRow(entry("a"), ["tile", "no-camera"])).toBe("9 switches · No camera permission");
+    expect(onRow(entry("a"), ["tile", "no-camera"])).toBe("9 switches");
     expect(onRow(entry("d"), ["photo"])).toBe("");
   });
 
-  test("every ability has words for a row, and shorter ones that two of fit a phone's row", () => {
-    for (const { id } of ABILITIES) {
-      const [words] = rowWords({ ...entry("b"), can: can([id]) }, [id]);
-      expect(words?.text, id).toMatch(/^[A-Z1]/);
-      expect(words?.text, id).not.toMatch(/declares|\(|tile/);
-    }
-    const kept = (one: AbilityId, two: AbilityId, room: number) => fitWords(rowWords({ ...entry("b"), can: can([one, two], [], { tasker: ["action-fire", "condition-query"] }) }, [one, two]), room);
-    for (const { id: one } of ABILITIES) {
-      for (const { id: two } of ABILITIES) {
-        if (one !== two) expect(kept(one, two, 390 - 126), `${one}, ${two}`).toContain(" · ");
+  test("what a row says of a permission asked for on earlier versions has shorter words that two of fit a phone's row", () => {
+    const asked = ["no-camera", "no-location", "no-microphone", "no-contacts"] as const;
+    for (const one of asked) {
+      for (const two of asked) {
+        if (one === two) continue;
+        const words = rowWords({ ...entry("b"), can: { ...can([one, two]), until: { [one]: 29, [two]: 29 } } }, [one, two]);
+        expect(fitWords(words, 390 - 126), `${one}, ${two}`).toMatch(/^[A-Z]\w+ up to Android \d+/);
       }
     }
   });
 
   test("what does not fit a row is said shorter, then left out whole", () => {
-    const words = rowWords({ ...entry("b"), can: can(["tasker", "no-microphone"], [], { tasker: ["action-edit", "condition-query"] }) }, ["tasker", "no-microphone"]);
-    expect(fitWords(words, 600)).toBe("Works with Tasker: actions and conditions · No microphone permission");
-    expect(fitWords(words, 264)).toBe("Works with Tasker · No microphone");
+    const words = rowWords({ ...entry("b"), can: can(["tasker", "tile"], [], { tasker: ["action-edit", "condition-query"], tiles: 3 }) }, ["tasker", "tile"]);
+    expect(fitWords(words, 600)).toBe("Works with Tasker: actions and conditions · 3 switches");
+    expect(fitWords(words, 264)).toBe("Works with Tasker · 3 switches");
     expect(fitWords(words, 150)).toBe("Works with Tasker");
     expect(fitWords(words, 40)).toBe("");
     expect(fitWords(words.slice(0, 1), 320)).toBe("Works with Tasker: actions and conditions");
@@ -195,9 +195,12 @@ describe("what a row and the details say", () => {
     expect(details(own(1))).toEqual([["1", "The app’s own"]]);
     expect(details(own(2))).toEqual([["2", "All the app’s own"]]);
     expect(details(own(0))).toEqual([["0", null]]);
+    const all: AbilityId[] = ["no-internet", "no-location", "no-camera", "no-microphone", "no-contacts", "no-permissions"];
+    expect(factsFor(model, own(0, all)).find((fact) => fact.key === "never")?.lines[0]?.links?.map((link) => link.label)).toEqual(["Internet", "Location", "Camera", "Microphone", "Contacts", "Anything else"]);
+    expect(abilitiesFor(model, own(0, all)).map(({ link }) => link.label)).toEqual(["Never asks for the internet"]);
     expect(details(own(1, []))).toEqual([["1", null]]);
     expect(onRow(own(1), ["no-permissions"])).toBe("No permissions but its own");
-    expect(onRow(own(0), ["no-permissions"])).toBe("No permissions");
+    expect(onRow(own(0), ["no-permissions"])).toBe("");
     const listed = { ...entry("a"), app: app({ id: "a", index: [facts({ permissionCount: 1 })] }), can: can(["no-permissions"], [], null) };
     expect(factsFor(model, listed).find((fact) => fact.key === "permissions")?.lines).toMatchObject([{ value: "1", detail: "The app’s own", sources: ["F-Droid"] }]);
     expect(onRow(listed, ["no-permissions"])).toBe("No permissions but its own");
@@ -215,7 +218,7 @@ describe("what a row and the details say", () => {
     expect(declaredWords(of({ tasker: ["action-edit", "action-fire", "event-edit"] }), "tasker")).toBe("Tasker actions and events");
     expect(onRow(of({ types: { photo: "*/*", text: "*/*" } }), ["photo", "text"])).toBe("Accepts any file");
     expect(onRow(of({ tasker: ["action-edit", "condition-query"] }), ["tasker"])).toBe("Works with Tasker: actions and conditions");
-    expect(onRow(of({}), ["tasker"])).toBe("Works with Tasker");
+    expect(onRow(of({}), ["tasker"])).toBe("");
   });
 
   test("the details list each ability with the size of its list, and what is never asked for beside the permissions", () => {
