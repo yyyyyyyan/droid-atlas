@@ -106,7 +106,7 @@ test.describe("without script", () => {
   }
 });
 
-test("every app, category and region has a page of its own that answers 200", async ({ request }) => {
+test("every category, region and app whose id can have one has a page of its own that answers 200", async ({ request }) => {
   const held = CATEGORIES.filter((category) => appsInCategory(category.id).length > 0);
   const addresses = [...build.apps.filter((app) => servable(app.id)).map((app) => `/app/${app.id}`), ...held.map((category) => `/cat/${category.id}`), ...new Set(held.map((category) => `/region/${category.region}`))];
   await inTurns(addresses, async (address) => {
@@ -340,6 +340,17 @@ test("the page's text stays until the app draws, is never followed by an empty s
   await launch(page, sheetHash(APP));
   await expect(sheet(page, APP.name)).toBeVisible();
   expect(here).toBe(await focused());
+});
+
+test("trying again after a failed load says that it is loading, where the page's text no longer stands", async ({ page }) => {
+  let failing = true;
+  await page.route("**/data/version.json", (route) => (failing ? route.abort() : undefined));
+  await page.goto(PAGE);
+  const again = page.getByRole("button", { name: "Try again" });
+  await expect(again).toBeVisible();
+  failing = false;
+  await again.click();
+  await expect(page.getByText("Loading…")).toBeVisible();
 });
 
 test("a page whose '#' asks for another place shows none of its text on the way there, an app whose id only begins alike included", async ({ page }) => {

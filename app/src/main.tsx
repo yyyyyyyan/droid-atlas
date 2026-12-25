@@ -213,7 +213,7 @@ function Boot() {
      */
     const route = parseHash(currentHash());
     const column = frameColumn(placeOf(route));
-    if (entry) {
+    if (entry?.isConnected) {
       return (
         <>
           <NavBar current={destinationOf(route)} />
