@@ -240,7 +240,7 @@ function PanelSheet({ appId }: { appId: string }) {
   useEffect(() => {
     previous.current = appId;
     const panel = frameRef.current;
-    if (panel && !panel.contains(document.activeElement)) panel.focus({ preventScroll: true });
+    if (panel && !panel.contains(document.activeElement)) panel.focus(quietFocus());
   }, [appId]);
 
   return (
