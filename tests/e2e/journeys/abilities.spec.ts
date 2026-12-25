@@ -6,9 +6,10 @@
 
 import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "../lib/fixtures.ts";
-import { ABILITY_TOKENS, androidPartOf, detailsOf, hasAbility, idsByFit, isLink, matchingApps, packagesOf, type App } from "../lib/catalog.ts";
+import { ABILITY_TOKENS, detailsOf, hasAbility, idsByFit, isLink, matchingApps, packagesOf, type App } from "../lib/catalog.ts";
 import { appRows, back, countStatus, entryOf, filtersSheet, hashOf, isWide, launch, openFilters, ready, renderedRowIds, resultList, rowOf, setRows, sheet, snapshot } from "../lib/app.ts";
-import { build, SYNTHETIC } from "../lib/pick.ts";
+import { serveChanged } from "../lib/inject.ts";
+import { build, categoriesIn, regionsBySize, SYNTHETIC } from "../lib/pick.ts";
 
 const PACKAGES = packagesOf(build);
 
@@ -47,7 +48,7 @@ const WORDS: Record<(typeof ABILITY_TOKENS)[number], [group: string, choice: str
   "no-camera": ["Permissions", "No camera", "never ask for the camera", "never asks for the camera"],
   "no-microphone": ["Permissions", "No microphone", "never ask for the microphone", "never asks for the microphone"],
   "no-contacts": ["Permissions", "No contacts", "never ask for your contacts", "never asks for your contacts"],
-  "no-permissions": ["Permissions", "No permissions", "ask for no permission at all", "asks for no permission at all"],
+  "no-permissions": ["Permissions", "No permissions but its own", "ask for no permissions but their own", "asks for no permissions but its own"],
 };
 type Token = keyof typeof WORDS;
 
@@ -257,7 +258,14 @@ test("one line says whose word it is and how many apps have no answer", async ({
   if (holding("no-internet").length === 0) return;
   const silent = APPS.filter((app) => PACKAGES?.[app.id]?.unknown.includes("no-internet") ?? app.atlas.facets.noInternet === null).length;
   await launch(page, "#/lens/no-internet");
-  await expect(page.getByText(new RegExp(`^F-Droid, IzzyOnDroid and the apps’ packages state this\\.${silent > 0 ? ` For ${silent.toLocaleString("en")} other apps? it is unknown\\.` : ""}$`))).toBeVisible();
+  const answered = APPS.filter((app) => !(PACKAGES?.[app.id]?.unknown.includes("no-internet") ?? app.atlas.facets.noInternet === null));
+  const names = [
+    answered.some((app) => app.fdroid && !app.fdroid.facts.noManifest) ? "F-Droid" : "",
+    answered.some((app) => app.izzy && !app.izzy.facts.noManifest) ? "IzzyOnDroid" : "",
+    answered.some((app) => PACKAGES?.[app.id]?.read?.permissions !== undefined) ? "the apps’ packages" : "",
+  ].filter(Boolean);
+  const who = `${names.join(", ").replace(/, ([^,]+)$/, " and $1").replace(/^t/, "T")} ${names.length === 1 && !names[0]?.startsWith("the") ? "states" : "state"} this`;
+  await expect(page.getByText(`${who}.${silent > 0 ? ` For ${silent.toLocaleString("en")} other ${silent === 1 ? "app" : "apps"} it is unknown.` : ""}`, { exact: true })).toBeVisible();
 });
 
 test("a row says how many switches the app has, whole, in either density, at the height it had", async ({ page }) => {
@@ -435,6 +443,51 @@ test("a pinned question stands in Saved too, where kept things are looked for, a
   expect(hashOf(page)).toBe("#/saved");
 });
 
+test("a region narrowed to one of its categories: the line counts that category's apps alone, and the pin keeps them alone", async ({ page }) => {
+  const silent = (app: App, token: Token): boolean => PACKAGES?.[app.id]?.unknown.includes(token) ?? true;
+  const cases = regionsBySize().flatMap((region) => categoriesIn(region.id).flatMap((category) => ABILITY_TOKENS.slice(0, 16).map((token) => {
+    const inside = APPS.filter((app) => app.categories.has(category.id));
+    const around = APPS.filter((app) => app.regions.has(region.id));
+    return { region, category, token, held: inside.filter((app) => hasAbility(app, token)), left: inside.filter((app) => silent(app, token)).length, all: around.filter((app) => silent(app, token)).length, wide: around.filter((app) => hasAbility(app, token)).length };
+  })));
+  const found = cases.find(({ held, left, all, wide }) => held.length > 0 && left < all && held.length < wide) ?? cases.find(({ held, left, all }) => held.length > 0 && left < all);
+  needs(found !== undefined, "category with an ability in a region where more apps have no answer");
+  if (!found) return;
+  const { region, category, token, held, left } = found;
+  await launch(page, `#/region/${region.id}?f=${token},c:${category.id}`);
+  const text = `${held.length.toLocaleString("en")} ${held.length === 1 ? "app" : "apps"}`;
+  await expect(countStatus(page)).toHaveText(text);
+  await expect(page.locator(".list-note")).toHaveText(`The apps’ packages state this.${left > 0 ? ` For ${left.toLocaleString("en")} other ${left === 1 ? "app" : "apps"} it is unknown.` : ""}`);
+  await page.getByRole("main").getByRole("button", { name: "Pin", exact: true }).click();
+  await launch(page, "#/search");
+  await page.getByRole("region", { name: "Pins" }).getByRole("button", { name: new RegExp(`${held.length}$`) }).filter({ hasText: category.name }).first().click();
+  await expect.poll(() => hashOf(page)).toBe(`#/search?f=${token},c:${category.id}`);
+  await expect(countStatus(page)).toHaveText(text);
+});
+
+test("a version name as long as one can be wraps in an app's details and widens nothing", async ({ page }) => {
+  const app = holding("tile").find((candidate) => PACKAGES?.[candidate.id]?.read?.permissions !== undefined);
+  needs(app !== undefined, "app read with a switch and its permissions");
+  if (!app) return;
+  const version = "9".repeat(256);
+  await serveChanged(page, build, [{
+    role: "packages",
+    change(part) {
+      const read = (part.apps as Record<string, { read?: { version: string; permissions: number } }>)[app.id]?.read;
+      if (read) Object.assign(read, { version, permissions: 987 });
+    },
+  }]);
+  if (!isWide(page)) await page.setViewportSize({ width: 320, height: 640 });
+  await launch(page, `#/all?app=${app.id}`);
+  await expect(sheet(page).getByRole("region", { name: /^Details/ })).toContainText(version);
+  const wide = await sheet(page).evaluate((panel) => {
+    const edge = panel.getBoundingClientRect().right;
+    return [...panel.querySelectorAll(".sheet-section, .sheet-section *")].filter((element) => element.getBoundingClientRect().right > edge + 1 && !element.closest(".fade-x")).map((element) => element.className);
+  });
+  expect(wide, "what reaches past the edge of the details").toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+});
+
 test("a build without the part offers no ability, and its lists work as before", async ({ page }) => {
   const manifest = JSON.parse(JSON.stringify(build.manifest)) as typeof build.manifest;
   manifest.files = manifest.files.filter((file) => file.role !== "packages");
@@ -466,15 +519,14 @@ test("on a wide screen the choices stand beside the list, which changes as they 
 
 test("one source that asks is enough for a no, and without a package's own list the indexes' lists decide", async ({ page: _page }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop", "reads files only; run once");
-  const level = androidPartOf(build)?.android.apiLevel ?? Infinity;
   const ASKED = { "no-internet": "INTERNET", "no-camera": "CAMERA", "no-microphone": "RECORD_AUDIO" } as const;
   const wrong = APPS.flatMap((app) => {
-    const lists = (["fdroid", "izzy"] as const).filter((origin) => app[origin]).map((origin) => ({ ...detailsOf(build, app.id, origin), count: app[origin]?.facts.permissionCount ?? 0 }));
+    const lists = (["fdroid", "izzy"] as const).filter((origin) => app[origin]).map((origin) => ({ ...detailsOf(build, app.id, origin), count: app[origin]?.facts.noManifest ? Infinity : app[origin]?.facts.permissionCount ?? 0 }));
     if (lists.length === 0) return [];
     const whole = lists.every(({ permissions = [], count }) => permissions.length >= count);
     const packageRead = PACKAGES?.[app.id]?.read?.permissions !== undefined;
     return (Object.entries(ASKED) as [keyof typeof ASKED, string][]).flatMap(([token, name]) => {
-      const asks = lists.some(({ permissions = [], permissionCaps = {} }) => permissions.includes(`android.permission.${name}`) && (permissionCaps[`android.permission.${name}`] ?? Infinity) >= level);
+      const asks = lists.some(({ permissions = [] }) => permissions.includes(`android.permission.${name}`));
       const never = hasAbility(app, token);
       return (asks && never) || (!asks && !never && whole && !packageRead) ? [`${app.id}: ${token}`] : [];
     });
@@ -495,7 +547,9 @@ test("a package that asks for the camera is not among the apps that never do, th
   await expect(rowOf(page, app.id)).toHaveCount(0);
   await launch(page, `#/all?app=${app.id}`);
   const details = sheet(page).getByRole("region", { name: /^Details/ });
-  await expect(details).toContainText(`Its package (${PACKAGES?.[app.id]?.read?.version})`);
+  const version = PACKAGES?.[app.id]?.read?.version;
+  await expect(details).toContainText(version ? `Its package (${version})` : "Its package");
+  await expect(details).not.toContainText("(null)");
   await expect(details.getByRole("link", { name: /^Camera/ })).toHaveCount(0);
 });
 

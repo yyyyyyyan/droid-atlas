@@ -212,7 +212,7 @@ describe("the line above the rows", () => {
       })));
       const listed = (from: Model): number => runQuery(words, from.entries.filter(page), parseQuery(words, { f, q }, implied)).length;
       const said = abilityNote(words, across ? made.entries : made.entries.filter(page), parseQuery(words, { f, q }, implied), implied);
-      return [/For (\d+) other apps?/.exec(said ?? "")?.[1], String(listed(willing) - listed(made))];
+      return [/For (\d+) (?:other )?apps?/.exec(said ?? "")?.[1], String(listed(willing) - listed(made))];
     };
 
     test("on a region's page narrowed to one of its two categories, with and without a search", () => {
