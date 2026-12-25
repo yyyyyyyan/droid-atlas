@@ -697,15 +697,15 @@ and has no toggle: no query names its apps.
 One line above the rows says whose word the answers are and how many apps have
 none (`abilityNote`; `COPY.md`). The list starts with the apps made for what is
 asked, by the words of their name, summary and category (`aboutCount`), and
-among those with the most starred. A row says what is particular to its app
-about each ability in force, in place of the category: "9 switches · Accepts
-any file" (`rowWords`). What the row has no room for is said shorter, then left
-out whole (`fitWords`). An app's details list what the version read can do,
-with the version, the source and the day once, and each line leads to its list.
-Where the package's count of permissions differs from an index's, the
-Permissions row has a line for each. Permissions an app names under its own
-package id count in the figure, which is the source's, and not against
-`no-permissions`; the row then says they are the app's own.
+among those with the most starred. One line says so. A row says what is
+particular to its app about each ability in force, in place of the category: "9
+switches · Accepts any file" (`rowWords`). What the row has no room for is said
+shorter, then left out whole (`fitWords`). An app's details list what the
+version read can do, with the version, the source and the day once, and each
+line leads to its list. Where the package's count of permissions differs from
+an index's, the Permissions row has a line for each. Permissions an app names
+under its own package id count in the figure, which is the source's, and not
+against `no-permissions`; the row then says they are the app's own.
 
 #### The drawn phone
 
