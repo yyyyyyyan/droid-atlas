@@ -408,7 +408,9 @@ The build publishes the answers as `sources/packages.json` when it is given
 the job's store (`--readings`). Each app has its yes and unknown answers (the
 rest are no), the version read, F-Droid or GitHub as where the file came from,
 the day, and the few facts a sentence about it needs: how many tiles and
-widgets, the Tasker roles, the narrowest content type that matched. A missing
+widgets, the Tasker roles, the narrowest content type that matched. The answers
+stand in the order of the atlas's apps and name none of them: the part is loaded
+before the first view, and the ids were half of its size. A missing
 or unreadable store leaves the part out, an invalid entry leaves itself out,
 and the build report says which. The catalog's shape does not change, so an
 installed app from before the part does not ask for it, and an app that meets

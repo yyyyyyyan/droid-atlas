@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { PLACES, type AbilityId } from "../../../schema/abilities.ts";
-import type { AppAbilities, PackagesPart } from "../../../schema/parts.ts";
+import type { AppAbilities, PackageAnswers } from "../../../schema/parts.ts";
 import { buildVocabulary, parseQuery, runQuery } from "./filters.ts";
 import { catalogPlaces } from "../router/browser.ts";
 import { PHONE } from "../router/route.ts";
@@ -23,7 +23,7 @@ const APPS = [
   starred("unstarred", "Unstarred", null),
   { ...starred("unread", "Unread", 9999), category: "system-tools", region: "system" },
 ];
-const PACKAGES: PackagesPart["apps"] = {
+const PACKAGES: PackageAnswers = {
   bare: can(["tile", "no-camera"]),
   few: can(["tile", "photo", "no-camera"]),
   many: can(["tile", "photo", "text"]),
