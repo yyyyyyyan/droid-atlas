@@ -211,6 +211,8 @@ describe("what a row and the details say", () => {
     expect(labels(["no-internet"])).toEqual(["No internet permission"]);
     expect(labels([])).toEqual([]);
     expect(labels([], ["no-internet"])).toEqual([]);
+    expect(sheetChips({ ...entry("b"), releasedAt: Date.UTC(2026, 10, 13) }).at(-1)).toMatchObject({ text: "Updated Nov 13, 2026", tone: "neutral" });
+    expect(sheetChips({ ...entry("b"), releasedAt: null }).some(({ key }) => key === "released")).toBe(false);
   });
 
   test("a permission still declared for earlier versions is said to be, on the row and in the details", () => {
