@@ -126,3 +126,22 @@ test("a description that arrives late moves nothing under it", async ({ page }) 
   await expect(sheet(page).getByText("Loading…", { exact: true })).toHaveCount(0);
   expect(Math.abs(await below() - before)).toBeLessThanOrEqual(1);
 });
+
+test("an app's page says that more is on its way until its details stand there", async ({ page }) => {
+  const app = build.apps.find((candidate) => servable(candidate.id));
+  if (!app) throw new Error("the build has an app with a page");
+  let release = (): void => undefined;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/atlas.json", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto(`/app/${app.id}`, { waitUntil: "commit" });
+  const wait = page.getByRole("status").filter({ hasText: "Loading…" });
+  await expect(wait).toBeInViewport({ ratio: 1 });
+  release();
+  await expect(sheet(page, app.name)).toBeVisible();
+  await expect(wait).toHaveCount(0);
+});

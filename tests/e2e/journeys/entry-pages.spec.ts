@@ -519,7 +519,8 @@ test("the page's text stays until the app draws, is never followed by an empty s
   await page.goto(PAGE, { waitUntil: "commit" });
   await expect(page.getByRole("navigation", { name: "Primary" })).toBeVisible();
   await expect(page.locator("#entry").getByRole("heading", { level: 1, name: APP.name })).toBeVisible();
-  await expect(page.getByText("Loading…")).toHaveCount(0);
+  await expect(page.getByText("Loading…"), "said once, where the details' buttons will stand").toHaveCount(1);
+  await expect(page.locator(".entry-wait")).toBeInViewport({ ratio: 1 });
   const stood = await page.locator("#entry article").boundingBox();
   release();
   await ready(page);
