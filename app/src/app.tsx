@@ -136,7 +136,7 @@ function Nav() {
 
 export function App() {
   const services = useServices();
-  const { router, navigation, model } = services;
+  const { router, navigation, model, places } = services;
   const nav = navigation.value;
   const mainRef = useRef<HTMLElement>(null);
   const seen = useRef({ seq: 0, level: "" });
@@ -161,7 +161,7 @@ export function App() {
     document.title = [appName, resolved.title, PRODUCT_NAME].filter(Boolean).join(" · ");
     /* A browser's own Share hands out the canonical address, so it follows the place on screen. */
     const canonical = document.querySelector<HTMLLinkElement>("link[data-site]");
-    if (canonical) canonical.href = canonical.dataset.site + canonicalPath(nav.route);
+    if (canonical) canonical.href = canonical.dataset.site + canonicalPath(nav.route, places.exists);
   }, [nav.seq]);
 
   /* "/" goes to the search field from anywhere and "?" shows the keyboard shortcuts, unless something is being typed or a dialog is open. */

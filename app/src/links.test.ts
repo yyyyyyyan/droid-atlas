@@ -301,7 +301,8 @@ describe("what the schema adds", () => {
 
   test("the share link is the app's own page under the site's origin and path, with nothing behind a #", () => {
     expect(shareUrl("org.fossify.gallery", "https://atlas.example/sub/")).toBe("https://atlas.example/sub/app/org.fossify.gallery");
-    expect(shareUrl("a b/c", "http://127.0.0.1:4320/")).toBe("http://127.0.0.1:4320/app/a%20b%2Fc");
+    expect(shareUrl("a b/c", "http://127.0.0.1:4320/")).toBe("http://127.0.0.1:4320/#/app/a%20b%2Fc");
+    expect(shareUrl("org.example.html", "https://atlas.example/")).toBe("https://atlas.example/#/app/org.example.html");
   });
 });
 

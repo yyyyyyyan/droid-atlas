@@ -486,14 +486,20 @@ The route is the hash, on every page. A server, a crawler or a chat app never
 sees a hash, so the path in front of it says the one thing they need to know:
 
 - While an app's details are open, the address bar shows `/app/<id>` followed
-  by the hash, otherwise the site's root followed by the hash. A query string
-  stays as it arrived.
+  by the hash. While a category or region is on screen it shows `/cat/<id>` or
+  `/region/<id>`, otherwise the site's root. A query string stays as it
+  arrived.
 - An address of the form `/app/<id>`, `/cat/<id>` or `/region/<id>` with no
   hash opens what `#/app/<id>`, `#/cat/<id>` or `#/region/<id>` opens. With a
   hash, the hash decides.
 - Share, Copy link and the QR code hand out `/app/<id>`. Links with a hash
   keep working.
 - The last place is resumed only at the site's root.
+- A path is shown or handed out only where a page stands. An app whose id can
+  have no page (§ Entry pages, Ids) keeps the root in the bar and is handed
+  out as `#/app/<id>`; an id, category or region the catalog does not have
+  shows the root. `servable` in `router/address.ts` decides about ids for the
+  page writer and the app alike.
 
 This is done at the router's environment (`router/browser.ts`, with the
 mapping in `router/address.ts`). The router writes and reads hashes and knows
@@ -505,9 +511,10 @@ resolved against that root. The page's links to the manifest and the icons
 are made absolute by `theme.js` before the path can change, because a browser
 reads a relative link against the path of the moment.
 
-A link copied by hand from inside an app's open details (a browser's "Copy
-link address" on a category there) carries that app's path in front of its
-own hash. It opens the right place; its preview is the app's.
+A link copied by hand from inside a page (a browser's "Copy link address" on
+an app in a category's list) carries the path of the page it was copied from
+in front of its own hash. It opens the right place; its preview is that
+page's.
 
 Explore, Search, Saved and About are the bottom-bar destinations. Settings is
 reached from About and belongs to it.
@@ -626,8 +633,8 @@ with `sitemap.xml`, `robots.txt` and `404.html`, and
 - **Ids.** Each page is one file named by the id, so ids that differ only in
   case are two pages on a file system that tells case apart, as the build's
   and the host's do. `index`, a name of dots and one ending in `.html` mean
-  something else to the host and get no page; the build names each it leaves
-  out.
+  something else to the host, and one longer than 250 characters is no file
+  name. They get no page; the build names each it leaves out.
 - **The site's address** is an argument (`--site-url`, from `SITE_URL`).
   Without it the pages have relative links and no canonical address, no
   preview picture and no sitemap, and the site check says so.

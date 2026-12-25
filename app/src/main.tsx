@@ -79,7 +79,8 @@ async function start(): Promise<Services> {
   const model = buildModel(build.catalog, Date.now());
   const vocabulary = buildVocabulary(model);
   performance.measure("atlas:model-build", "atlas:catalog-loaded");
-  const router = new Router(browserEnv(catalogPlaces(model, vocabulary), captureScroll, settings.value.peek().resume));
+  const places = catalogPlaces(model, vocabulary);
+  const router = new Router(browserEnv(places, captureScroll, settings.value.peek().resume));
   const noteVisit = (next: Navigation): void => {
     if (placeOf(next.route).kind === "saved") visit.open(model.catalog);
   };
@@ -98,6 +99,7 @@ async function start(): Promise<Services> {
     build,
     onDemand: createOnDemand(build, quietLimited((url, init) => fetch(url, init), QUIET_MS)),
     router,
+    places,
     navigation,
     saved: createSaved(model, savedStore),
     visit,

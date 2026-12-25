@@ -281,11 +281,11 @@ const CONTROLLED = "navigator.serviceWorker.controller !== null";
 const LOADED_THROUGH_WORKER = "performance.getEntriesByType('navigation')[0].workerStart > 0";
 const WORKER_ACTIVE = "navigator.serviceWorker.getRegistration().then((r) => Boolean(r && r.active && !r.installing))";
 const WORKER_WAITING = "navigator.serviceWorker.getRegistration().then((r) => Boolean(r && r.waiting))";
-const POINTER = (key: string): string => `caches.open('droid-atlas:pointer').then((c) => c.match(new URL('./data/pointer/${key}.json', document.baseURI).href)).then((r) => (r ? r.json() : null)).then((v) => (v ? v.hash : null))`;
+const POINTER = (key: string): string => `caches.open('droid-atlas:pointer').then((c) => c.match(location.origin + '/data/pointer/${key}.json')).then((r) => (r ? r.json() : null)).then((v) => (v ? v.hash : null))`;
 const CACHE_NAMES = "caches.keys().then((names) => names.sort().join(' '))";
 /** The stored builds and shells, by cache name. */
 const STORED = (kind: "build" | "shell"): string => `caches.keys().then((names) => names.filter((name) => name.startsWith('droid-atlas:${kind}:')).sort().join(' '))`;
-const ICON_URL = (name: string): string => `new URL('./data/icons/${name}.webp', document.baseURI).href`;
+const ICON_URL = (name: string): string => `location.origin + '/data/icons/${name}.webp'`;
 const STORED_ICONS = "caches.open('droid-atlas:icons').then((cache) => cache.keys()).then((requests) => requests.map((request) => request.url))";
 const ROWS = "document.querySelectorAll('.rows > .row').length";
 const SHEET_ICON = "(() => { const img = document.querySelector('.sheet-head .ico img'); return Boolean(img && img.complete && img.naturalWidth > 0); })()";
@@ -859,7 +859,7 @@ try {
     await open(`app/${never}/`, opened(never));
     check(true, "and with a slash behind its address");
     const category = names.apps.find((app) => app.id === never)?.category ?? "";
-    await open(`cat/${category}`, `location.pathname === '/' && location.hash === '#/cat/${category}' && ${ROWS} > 0`);
+    await open(`cat/${category}`, `location.pathname === '/cat/${category}' && location.hash === '#/cat/${category}' && ${ROWS} > 0`);
     check(true, "offline, a category's address opens its list");
     const stored = await window.evaluate("caches.keys().then((names) => Promise.all(names.map((name) => caches.open(name).then((cache) => cache.keys())))).then((all) => all.flat().map((request) => new URL(request.url).pathname).filter((path) => /^\\/(app|cat|region|cards)\\//.test(path)))");
     check((stored as string[]).length === 0, "no entry page and no card is stored", stored);

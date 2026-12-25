@@ -372,7 +372,7 @@ export function primaryAction(app: App, platform: Platform = platformOf(), frame
     ?? null;
 }
 
-/** Stable link to an app: the address of its own page, on whatever origin and path the site runs from. */
+/** Stable link to an app: the address `appPath` gives it, on whatever origin and path the site runs from. */
 export function shareUrl(appId: string, siteRoot: string): string {
   return siteRoot + appPath(appId);
 }

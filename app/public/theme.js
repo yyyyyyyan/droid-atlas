@@ -25,8 +25,8 @@
     link.href = link.href;
   });
   /* An entry page's own text waits for the app only when the hash is about the same entry. Deferred scripts run after this event, so the app finds it gone. */
-  var own = location.pathname.replace(/\/$/, "").split("/").pop();
-  if (location.hash.length > 1 && location.hash.split(/[/?&=#]/).indexOf(own) === -1) {
+  var own = location.pathname.replace(/\/$/, "").split("/").slice(-2).join("/") + "/";
+  if (location.hash.length > 1 && (location.hash.replace(/[?&=]/g, "/") + "/").indexOf("/" + own) === -1) {
     root.dataset.elsewhere = "";
     document.addEventListener("readystatechange", function () {
       var entry = document.getElementById("entry");

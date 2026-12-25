@@ -149,14 +149,39 @@ test("a cold visit to an app's address opens what the '#' form opens, as one ent
   expect(path(page)).toBe(PAGE);
 });
 
-test("a cold visit to a category's or region's address opens it at the site's root", async ({ page }) => {
+test("a category's or region's address opens it and stays while it is on screen, narrowed, loaded again and left", async ({ page }) => {
   const region = CATEGORIES.find((category) => category.id === APP.atlas.category)?.region;
   for (const place of [`cat/${APP.atlas.category}`, `region/${region}`]) {
     await page.goto(`/${place}`);
     await ready(page);
     await expect(resultList(page)).toBeVisible();
-    expect(shown(page)).toBe(`/#/${place}`);
+    expect(shown(page)).toBe(`/${place}#/${place}`);
+    await launch(page, `#/${place}?sort=stars`);
+    expect(shown(page), "an old link comes to the same address").toBe(`/${place}#/${place}?sort=stars`);
+    if (SITE !== null) await expect(page.locator("link[rel=canonical]")).toHaveAttribute("href", SITE + place);
+    await page.reload();
+    await ready(page);
+    expect(shown(page)).toBe(`/${place}#/${place}?sort=stars`);
+    await page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name: "Search" }).click();
+    await expect.poll(() => shown(page)).toBe("/#/search");
+    await back(page);
+    await expect.poll(() => shown(page)).toBe(`/${place}#/${place}?sort=stars`);
   }
+});
+
+test("the last place, a category, is resumed at the site's root and comes back to its own address", async ({ page }) => {
+  const place = `cat/${APP.atlas.category}`;
+  await launch(page, `#/${place}`);
+  await page.goto("about:blank");
+  await launch(page);
+  expect(shown(page)).toBe(`/${place}#/${place}`);
+});
+
+test("an address that ends in .html, which the host turns into the one without, opens the app", async ({ page }) => {
+  await page.goto(`${PAGE}.html`);
+  await ready(page);
+  await expect(sheet(page, APP.name)).toBeVisible();
+  expect(shown(page)).toBe(PAGE + sheetHash(APP));
 });
 
 test("the last place is resumed at the site's root only", async ({ page }) => {
@@ -173,7 +198,7 @@ test("the address is the app's while its details are open, through stepping, Bac
   const category = CATEGORIES.find((entry) => appsInCategory(entry.id).filter((app) => app.listings.some((listing) => listing.kind === "app")).length > 1);
   test.skip(!category, "no category with two apps");
   await launch(page, `#/cat/${category?.id}`);
-  expect(path(page)).toBe("/");
+  expect(path(page)).toBe(`/cat/${category?.id}`);
   const rows = await resultList(page).locator("[data-row]").evaluateAll((all) => all.map((row) => row.getAttribute("data-row") ?? ""));
   const [first = "", second = ""] = rows;
   await rowOf(page, first).click();
@@ -192,12 +217,12 @@ test("the address is the app's while its details are open, through stepping, Bac
 
   await back(page);
   await expect(sheet(page)).toBeHidden();
-  expect(shown(page)).toBe(`/#/cat/${category?.id}`);
+  expect(shown(page)).toBe(`/cat/${category?.id}#/cat/${category?.id}`);
 
   await rowOf(page, first).click();
   await closeSheetButton(page).click();
   await expect(sheet(page)).toBeHidden();
-  expect(shown(page)).toBe(`/#/cat/${category?.id}`);
+  expect(shown(page)).toBe(`/cat/${category?.id}#/cat/${category?.id}`);
 });
 
 test("Copy, Share and the title's canonical address follow the app on screen, with nothing behind a '#'", async ({ page, context, baseURL }) => {
@@ -226,13 +251,36 @@ test("the manifest and the icons are found from every address the app shows", as
   await launch(page, sheetHash(APP));
   const open = await links();
   await closeSheetButton(page).click();
-  await expect.poll(() => path(page)).toBe("/");
+  await expect.poll(() => path(page)).toBe(`/cat/${APP.atlas.category}`);
   expect(await links(), "the same addresses once the path has changed").toEqual(open);
   await page.goto(PAGE);
   await ready(page);
   expect(await links(), "and on a page one level down").toEqual(open);
   expect(open).toHaveLength(3);
   for (const address of open) expect((await request.get(address)).status(), address).toBe(200);
+});
+
+test("an app whose id can have no page is opened, copied and named as canonical by the form behind the '#'", async ({ page, context, baseURL }) => {
+  const id = `${APP.id}.html`;
+  await page.route("**/data/c/*/**", async (route) => {
+    const response = await route.fetch();
+    const body = (await response.text()).replaceAll(`"${APP.id}"`, `"${id}"`);
+    await route.fulfill({ response, body });
+  });
+  /* The parts no longer match the manifest, which only a page without `crypto.subtle` accepts. */
+  await page.addInitScript(() => Object.defineProperty(crypto, "subtle", { value: undefined }));
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await launch(page, `#/app/${id}`);
+  await expect(sheet(page, APP.name)).toBeVisible();
+  expect(shown(page)).toBe(`/#/cat/${APP.atlas.category}?app=${id}`);
+  await sheet(page).getByRole("button", { name: "Copy link to this page" }).click();
+  const address = `#/app/${id}`;
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(baseURL + address);
+  if (SITE !== null) await expect(page.locator("link[rel=canonical]")).toHaveAttribute("href", SITE + address);
+  await page.goto("about:blank");
+  await page.goto(`/${address}`);
+  await ready(page);
+  await expect(sheet(page, APP.name)).toBeVisible();
 });
 
 test("a '#' typed on an app's page goes where it says", async ({ page }) => {
@@ -293,7 +341,7 @@ test("the page's text stays until the app draws, is never followed by an empty s
 
 test("a page whose '#' asks for another place shows none of its text on the way there, an app whose id only begins alike included", async ({ page }) => {
   await page.route("**/data/version.json", () => undefined);
-  for (const hash of ["#/about", `#/cat/${APP.atlas.category}?app=${APP.id}.other`]) {
+  for (const hash of ["#/about", `#/search?q=${APP.id}`, `#/cat/${APP.atlas.category}?app=${APP.id}.other`]) {
     await page.goto("about:blank");
     await page.goto(PAGE + hash, { waitUntil: "commit" });
     await expect(page.getByText("Loading…")).toBeVisible();

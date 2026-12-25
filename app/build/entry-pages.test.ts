@@ -2,9 +2,9 @@ import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import type { App, Catalog, IndexFacts, SourceInfo } from "../../schema/catalog.ts";
 import { app, catalog, listing } from "../src/catalog/fixtures.ts";
-import { ENTRY_PATHS } from "../src/router/address.ts";
+import { ENTRY_PATHS, servable } from "../src/router/address.ts";
 import { NEUTRAL_TONE, REGION_TONES } from "../src/ui/place.ts";
-import { clip, ENTRY_PAGES, entryPages, escape, notFoundPage, renderPage, robots, servable, siteAddress, sitemap, statementOf, type EntryPage, type EntrySource } from "./entry-pages.ts";
+import { clip, ENTRY_PAGES, entryPages, escape, notFoundPage, renderPage, robots, siteAddress, sitemap, statementOf, type EntryPage, type EntrySource } from "./entry-pages.ts";
 import { fillTemplate } from "./site-files.ts";
 
 const TEMPLATE = fillTemplate(readFileSync(new URL("../index.html", import.meta.url), "utf8"));

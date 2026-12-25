@@ -281,7 +281,8 @@ UI helpers worth knowing before changing a screen:
 | `#/app/<id>` | Share form, normalized on arrival |
 
 In front of the hash, the address bar shows `/app/<id>` while that app's
-details are open and the site's root otherwise. `/app/<id>`, `/cat/<id>` and
+details are open, `/cat/<id>` or `/region/<id>` while that list is on screen,
+and the site's root otherwise. `/app/<id>`, `/cat/<id>` and
 `/region/<id>` without a hash open the route of the same name
 (`docs/ARCHITECTURE.md` § The path in front of the hash).
 

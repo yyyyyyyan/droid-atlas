@@ -27,8 +27,8 @@ import { iconOwner, iconSourceWords } from "../src/catalog/credits.ts";
 import { compareText, fold, licenseName, monogram, plural } from "../src/lib/format.ts";
 import { actionsFor, isResource, LINK_FORMS, safeWebUrl } from "../src/links.ts";
 import { PRODUCT_DESCRIPTION, PRODUCT_NAME } from "../src/product.ts";
-import { appPath, climb, type EntryPath } from "../src/router/address.ts";
-import { CARD, drawCard, drawHomeCard, type CardText } from "./cards.ts";
+import { appPath, climb, servable, type EntryPath } from "../src/router/address.ts";
+import { CARD, cardStore, drawCard, drawHomeCard, type CardText } from "./cards.ts";
 
 /** What the pages are written from: the joined catalog, and what stands beside it in the build. */
 export interface EntrySource {
@@ -55,8 +55,6 @@ export interface EntryPage {
 }
 
 const DESCRIPTION_LENGTH = 200;
-/** The longest file name every file system takes, less ".html". */
-const LONGEST_ID = 250;
 const HEAD = /<!--head-->[\s\S]*?<!--\/head-->/;
 const NO_SCRIPT = /<!--regions-->[\s\S]*?<!--\/regions-->/;
 const TITLE = /<title>[\s\S]*?<\/title>/;
@@ -85,11 +83,6 @@ export function clip(text: string, length: number = DESCRIPTION_LENGTH): string 
   if (letters.length <= length) return line;
   const kept = letters.slice(0, length - 1).join("");
   return `${kept.replace(/\s+\S{0,30}$/, "")}…`;
-}
-
-/** An id the host can serve a file for: `index` and a name ending in `.html` are addresses it gives another meaning. */
-export function servable(id: string): boolean {
-  return /^[A-Za-z0-9._-]+$/.test(id) && !/^\.+$/.test(id) && !/^index$|\.html$/i.test(id) && id.length <= LONGEST_ID;
 }
 
 const link = (href: string, text: string): string => `<a href="${escape(href)}">${escape(text)}</a>`;
@@ -422,7 +415,7 @@ export async function writeEntryPages(root: string, address: string | null): Pro
   for (const directory of [...directories, CARDS]) rmSync(join(root, directory), { recursive: true, force: true });
   rmSync(join(root, "sitemap.xml"), { force: true });
 
-  const report: EntryReport = { pages: 0, pageBytes: 0, cards: 0, cardBytes: 0, skipped: source.catalog.apps.map((app) => app.id).filter((id) => !servable(id)), milliseconds: 0 };
+  const report: EntryReport = { pages: 0, pageBytes: 0, cards: 0, cardBytes: 0, reused: 0, skipped: source.catalog.apps.map((app) => app.id).filter((id) => !servable(id)), milliseconds: 0 };
   const write = (path: string, content: string | Buffer): void => {
     mkdirSync(dirname(join(root, path)), { recursive: true });
     writeFileSync(join(root, path), content);

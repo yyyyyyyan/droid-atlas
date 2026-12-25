@@ -23,28 +23,35 @@ export function isEntryPath(path: string): boolean {
   return ENTRY_PATHS.some((entry) => new RegExp(`^${entry.replace("*", "[^/]+")}/?$`).test(path));
 }
 
-/** The hash a page load asks for: its own, or for an entry address without one, the route of the same name. */
+/** The hash a page load asks for: its own, or for an entry address without one, the route of the same name. No page has an id ending in `.html`, so there it is the file's own name. */
 export function hashAt(path: string, hash: string): string {
-  return hash.length < 2 && isEntryPath(path) ? `#/${path.replace(/\/$/, "")}` : hash;
+  return hash.length < 2 && isEntryPath(path) ? `#/${path.replace(/(\.html)?\/?$/, "")}` : hash;
 }
 
-/** The address handed out for an app. */
+/** The longest file name every file system takes, less ".html". */
+const LONGEST_ID = 250;
+
+/** Whether an id can have a page. To the host, `index`, a name of dots and one ending in `.html` are other addresses. The page writer and the app both go by this. */
+export function servable(id: string): boolean {
+  return /^[\w.-]+$/.test(id) && !/^(\.+|index|.*\.html)$/i.test(id) && id.length <= LONGEST_ID;
+}
+
+/** The address handed out for an app: its page, or the route where its id can have none. */
 export function appPath(id: string): string {
-  return `app/${encodeURIComponent(id)}`;
+  return servable(id) ? `app/${id}` : `#/app/${encodeURIComponent(id)}`;
 }
 
-/** The path shown in front of a hash: the app's own while its details are open, the site's root otherwise. */
-export function pathFor(hash: string, exists: (route: Route) => boolean): string {
-  const route = parseHash(hash);
-  const app = sheetOf(route);
-  return app !== null && exists(route) ? appPath(app) : "";
-}
-
-/** The page that stands for a route when the address is given to someone else: the app's, else the category's or region's, else the map. */
-export function canonicalPath(route: Route): string {
+/** The address that stands for a route when it is given to someone else: the app's, else the category's or region's, else the map. */
+export function canonicalPath(route: Route, exists: (route: Route) => boolean): string {
+  if (!exists(route)) return "";
   const app = sheetOf(route);
   if (app !== null) return appPath(app);
   return /^(category|region)$/.test(placeOf(route).kind) ? levelKey(route) : "";
+}
+
+/** The path shown in front of a hash: that of the page which stands for the route, or the site's root where none does. */
+export function pathFor(hash: string, exists: (route: Route) => boolean): string {
+  return canonicalPath(parseHash(hash), exists).replace(/#.*/, "");
 }
 
 /** The built page's links lead from the site's root; a page `path` deep needs them to climb first. */
