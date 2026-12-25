@@ -12,6 +12,7 @@ import { existsSync, statSync } from "node:fs";
 import {
   ABILITIES,
   isDisabled,
+  permissionAnswers,
   permissionListOf,
   permissionsFrom,
   proofOf,
@@ -99,6 +100,16 @@ function indexLists(app: App, details: Record<"fdroid" | "izzy", Record<string, 
   });
 }
 
+/** The noes of each index whose list is not whole; null when there are none. */
+function namedNoes(app: App, details: Record<"fdroid" | "izzy", Record<string, DetailsEntry>>): AppAbilities["named"] | null {
+  const noes = indexLists(app, details).flatMap((list, at) => {
+    const facts = app.index[at];
+    const ids = facts?.noManifest ? Object.entries(permissionAnswers(list)).filter(([, answer]) => answer === "no").map(([id]) => id as AbilityId) : [];
+    return facts && ids.length > 0 ? [[facts.origin, ids] as const] : [];
+  });
+  return noes.length > 0 ? Object.fromEntries(noes) : null;
+}
+
 function readOf(reading: PackageReading): PackageRead {
   const names = isCurrent(reading) && !isDisabled(reading) ? new Set(reading.permissions.map(({ name }) => JSON.stringify(name))).size : null;
   return {
@@ -115,7 +126,8 @@ function answersFor(app: App, reading: PackageReading | null, details: Record<"f
   const lists = [reading && permissionListOf(reading), ...indexLists(app, details)].filter((list) => list !== null);
   const answers: Record<AbilityId, Answer> = { ...surfaceAnswers(reading), ...permissionsFrom(lists) };
   const having = (answer: Answer): AbilityId[] => ABILITIES.filter(({ id }) => answers[id] === answer).map(({ id }) => id);
-  return { yes: having("yes"), unknown: having("unknown"), ...(reading ? { read: readOf(reading) } : {}) };
+  const named = namedNoes(app, details);
+  return { yes: having("yes"), unknown: having("unknown"), ...(reading ? { read: readOf(reading) } : {}), ...(named ? { named } : {}) };
 }
 
 const isApp = (app: App): boolean => app.listings.some((listing) => listing.kind === "app");

@@ -54,7 +54,7 @@
 .ph-draw { display: block; height: 100%; color: var(--p-on); font: 600 var(--ph-fs)/1.2 var(--font-ui); }
 .ph-screen .ph-draw { border-radius: calc(var(--ph-h) * 0.026); background: var(--p-container-hi); }
 .ph-screen > :last-child .ph-draw { border-radius: calc(var(--ph-h) * 0.026) calc(var(--ph-h) * 0.026) calc(var(--ph-h) * 0.04) calc(var(--ph-h) * 0.04); }
-.ph-screen .is-none .ph-draw { background: none; color: var(--p-on-2); }
+.ph-screen .is-none .ph-draw { background: none; color: var(--p-on-2); box-shadow: inset 0 0 0 1.5px color-mix(in oklch, var(--p-on-2) 30%, transparent); }
 .ph-line { display: flex; align-items: center; gap: 7px; height: 100%; padding: 0 10px 0 13px; }
 .ph-line > .icon { flex: none; width: 1.33em; height: 1.33em; }
 .ph-line > .icon:last-child { width: 1.2em; height: 1.2em; margin-left: -3px; stroke-width: 2.4; }

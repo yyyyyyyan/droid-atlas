@@ -36,7 +36,10 @@ const isCaution = ({ tone }: { tone: Tone }): boolean => tone === "caution" || t
 export function cautionsFor(model: Model, entry: Entry): Cautions {
   /* A link's details show neither labels nor facts, only what its lists say. */
   const chips = entry.resource ? [] : sheetChips(entry).filter(isCaution);
-  const stated = entry.resource ? [] : factsFor(model, entry).flatMap((fact) => fact.lines.filter(isCaution).map((line) => ({ label: fact.label, value: line.value, sources: line.sources })));
+  const warning = entry.resource ? null : privilegeWarning(entry);
+  /* Whether a list placed the app at Shizuku or its package asks for it is not a caution alone, but what the warning rests on. */
+  const behind = (key: string): boolean => key === "shizuku" && warning !== null && warning.includes("Shizuku");
+  const stated = entry.resource ? [] : factsFor(model, entry).flatMap((fact) => fact.lines.filter((line) => isCaution(line) || behind(fact.key)).map((line) => ({ label: fact.label, value: line.value, sources: line.sources })));
   const tags = [...new Set(entry.app.listings.flatMap((listing) => listing.tags))].filter((tag) => tag !== "recommended").map((tag) => ({
     label: ownValue(TAG_FACTS, tag) ?? tag,
     value: ownValue(TAG_LABELS, tag) ?? tag,
@@ -47,7 +50,7 @@ export function cautionsFor(model: Model, entry: Entry): Cautions {
   const values = stated.map((line) => line.value);
   return {
     badges: [...chips, ...missing([...chips.map((chip) => chip.text), ...values]).map(({ value }) => ({ text: value, tone: "caution" as const }))],
-    warning: entry.resource ? null : privilegeWarning(entry),
+    warning,
     lines: [...stated, ...missing(values)],
   };
 }

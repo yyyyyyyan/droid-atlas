@@ -56,9 +56,11 @@ const NAMES: Readonly<Record<Exclude<PlaceId, "tv-and-car">, readonly [string, I
   permissions: ["Permissions", "shield"], "share-sheet": ["Share", "share"], typing: ["Keyboard", "keyboard"],
 };
 
+const NOT_KNOWN = "Not known";
+
 /** A closed place's name and, under it, how many of the list's apps show there. */
-function Label({ text, count }: { text: string; count: number }) {
-  return <span class="ph-label"><span>{text}</span><small>{count === 0 ? "No apps" : plural(count, "app")}</small></span>;
+function Label({ text, count, unknown }: { text: string; count: number; unknown: boolean }) {
+  return <span class="ph-label"><span>{text}</span><small>{unknown ? NOT_KNOWN : count === 0 ? "No apps" : plural(count, "app")}</small></span>;
 }
 
 /** The most apps a closed place shows, on the phone and beside it. */
@@ -125,7 +127,7 @@ function Surface({ drawn: { place, shown } }: { drawn: Drawn }) {
   return (
     <span class="ph-line">
       <Icon name={sign} size={20} />
-      <Label text={name} count={place.count} />
+      <Label text={name} count={place.count} unknown={place.unknown} />
       <Within apps={shown(place.id)} on={place.on.filter((id) => id !== DIRECT)} />
       {opens(place) && <Icon name="next" size={18} />}
     </span>
@@ -139,7 +141,7 @@ function Beside({ drawn: { place, shown, with: holding } }: { drawn: Drawn }) {
       <span key={id} class={`ph-${id}${holding(id).length === 0 && on.length === 0 ? " is-none" : ""}`}>
         <span class="ph-glass"><Within apps={shown(id)} on={on} /></span>
         {id === "car" && <svg viewBox="0 0 200 106"><path d="M0 32h200" /><path d="M6 53a50 50 0 1 0 100 0a50 50 0 1 0 -100 0zM41 53a15 15 0 1 0 30 0a15 15 0 1 0 -30 0zM7 50h34M71 50h34M56 68v35" /></svg>}
-        <span class="ph-line"><Label text={id === "tv" ? "TV" : "Car"} count={holding(id).length} />{opens(place) && <Icon name="next" size={16} />}</span>
+        <span class="ph-line"><Label text={id === "tv" ? "TV" : "Car"} count={holding(id).length} unknown={choiceOf(place, id).unknown} />{opens(place) && <Icon name="next" size={16} />}</span>
       </span>
     );
   })}</>;
@@ -151,7 +153,7 @@ function Closed({ drawn, onOpen, choose }: { drawn: Drawn; onOpen(id: PlaceId): 
   const Picture = place.id === "tv-and-car" ? Beside : Surface;
   return (
     <li class={`ph-at is-${place.id}${opens(place) ? "" : " is-none"}`}>
-      <button type="button" data-place={place.id} aria-label={`${PLACE_LABELS[place.id]}, ${plural(place.count, "app")}`} disabled={!opens(place)} onClick={() => onOpen(place.id)} />
+      <button type="button" data-place={place.id} aria-label={`${PLACE_LABELS[place.id]}, ${place.unknown ? NOT_KNOWN.toLowerCase() : plural(place.count, "app")}`} disabled={!opens(place)} onClick={() => onOpen(place.id)} />
       <span class="ph-draw" aria-hidden="true"><Picture drawn={drawn} /></span>
       {direct && <Choice choice={direct} choose={choose} kind="direct"><span class="ph-tick">{direct.on && <Icon name="check" size={16} />}</span><span>{direct.label}</span></Choice>}
     </li>
@@ -223,7 +225,7 @@ function Choice({ choice, choose, kind, children }: { choice: PhoneChoice; choos
           {short ? <span><span aria-hidden="true">{short}</span><span class="sr">{choice.label}</span></span> : <span>{choice.label}</span>}
         </>
       )}{" "}
-      <span class="ph-n">{choice.count.toLocaleString("en")}</span>
+      <span class="ph-n">{choice.unknown ? NOT_KNOWN : choice.count.toLocaleString("en")}</span>
     </button>
   );
 }

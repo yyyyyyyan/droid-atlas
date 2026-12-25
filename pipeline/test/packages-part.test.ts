@@ -115,7 +115,7 @@ test("a permission entry an index holds and nobody can read leaves open every an
     const record = packages.get("org.example.app") ?? assert.fail("no record");
     const input = { listings: [], index: [record.facts], channels: [], github: null, licenses: [] } satisfies FacetInput;
     const answers = packageStatements([app("a", { index: [record.facts] })], [], { fdroid: { a: { permissions: record.permissions } }, izzy: {} }).apps["a"] ?? assert.fail("no answers");
-    return { noInternet: computeFacets(input, computeEvidence(input)).noInternet, yes: answers.yes, unknown: answers.unknown.filter((id) => id.startsWith("no-")) };
+    return { noInternet: computeFacets(input, computeEvidence(input)).noInternet, yes: answers.yes, unknown: answers.unknown.filter((id) => id.startsWith("no-")), ...(answers.named ? { named: answers.named } : {}) };
   };
   const never = ["no-internet", "no-location", "no-camera", "no-microphone", "no-contacts", "no-permissions"];
   for (const damaged of [[{ name: null }], [{ name: " " }], [{}], [null], ["android.permission.INTERNET"], "android.permission.INTERNET", null]) {
@@ -124,7 +124,7 @@ test("a permission entry an index holds and nobody can read leaves open every an
     }
   }
   const beside = read({ usesPermission: [{ name: null }, { name: "android.permission.INTERNET" }, { name: "android.permission.CAMERA" }] });
-  assert.deepEqual(beside, { noInternet: false, yes: [], unknown: ["no-location", "no-microphone", "no-contacts"] }, "what is named beside it is asked for all the same");
+  assert.deepEqual(beside, { noInternet: false, yes: [], unknown: ["no-location", "no-microphone", "no-contacts"], named: { fdroid: ["no-internet", "no-camera", "no-permissions"] } }, "what is named beside it is asked for all the same");
   assert.deepEqual(read({ usesPermission: [] }), { noInternet: true, yes: never, unknown: [] });
 });
 

@@ -6,7 +6,7 @@
  */
 
 import type { PlaceId } from "../../../schema/abilities.ts";
-import { ABILITIES, choiceLabel, type AbilityId } from "./abilities.ts";
+import { ABILITIES, answerOf, choiceLabel, type AbilityId } from "./abilities.ts";
 import { countOptions, runQuery, type Query, type Vocabulary } from "./filters.ts";
 import type { Entry } from "./model.ts";
 
@@ -18,6 +18,8 @@ export interface PhoneChoice {
   label: string;
   /** Apps the list would hold with this choice added; for a choice in force, the apps it holds. */
   count: number;
+  /** None is known to have it, and of some app of the list nobody can say: 0 would be a no nobody gave. */
+  unknown: boolean;
   on: boolean;
 }
 
@@ -28,6 +30,8 @@ export interface PhonePlace {
   on: readonly AbilityId[];
   /** Apps of the list with at least one ability of this place. */
   count: number;
+  /** As for a choice: none is known to show here, and of some app of the list nobody can say. */
+  unknown: boolean;
   /** Those apps: with an icon before without, then the most starred, then by name. */
   apps: readonly Entry[];
 }
@@ -57,10 +61,14 @@ export function phonePlaces(vocabulary: Vocabulary, scope: readonly Entry[], que
   const listed = runQuery(vocabulary, scope, query).sort(firstToShow);
   return ON_THE_PHONE.map((id) => {
     const choices = ABILITIES.filter((ability) => ability.place === id)
-      .map((ability) => ({ id: ability.id, label: choiceLabel(ability.id), count: counts.get(ability.id) ?? 0, on: query.filters.includes(ability.id) }));
+      .map((ability) => {
+        const count = counts.get(ability.id) ?? 0;
+        const unknown = count === 0 && listed.some((entry) => answerOf(entry, ability.id) === "unknown");
+        return { id: ability.id, label: choiceLabel(ability.id), count, unknown, on: query.filters.includes(ability.id) };
+      });
     const defs = choices.flatMap((choice) => vocabulary.def(choice.id) ?? []);
     const apps = listed.filter((entry) => defs.some((def) => def.test(entry)));
-    return { id, choices, on: choices.filter((choice) => choice.on).map((choice) => choice.id), count: apps.length, apps };
+    return { id, choices, on: choices.filter((choice) => choice.on).map((choice) => choice.id), count: apps.length, unknown: apps.length === 0 && choices.some((choice) => choice.unknown), apps };
   });
 }
 
