@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import type { AbilityId } from "../../../schema/abilities.ts";
 import type { AppAbilities, PackagesPart } from "../../../schema/parts.ts";
 import { ABILITIES, abilityLabel, declaredWords, readPackages, rowWords, sentenceFor } from "./abilities.ts";
-import { abilitiesFor, factsFor, fitWords, rowChips } from "./facts.ts";
+import { abilitiesFor, factsFor, fitWords, rowChips, sheetChips } from "./facts.ts";
 import { abilityNote, buildVocabulary, countOptions, describeQuery, parseQuery, queryParams, runQuery, toggleFilter } from "./filters.ts";
 import { app, catalog, listing } from "./fixtures.ts";
 import { buildModel, type Entry, type Model } from "./model.ts";
@@ -204,6 +204,13 @@ describe("what a row and the details say", () => {
     const listed = { ...entry("a"), app: app({ id: "a", index: [facts({ permissionCount: 1 })] }), can: can(["no-permissions"], [], null) };
     expect(factsFor(model, listed).find((fact) => fact.key === "permissions")?.lines).toMatchObject([{ value: "1", detail: "The app’s own", sources: ["F-Droid"] }]);
     expect(onRow(listed, ["no-permissions"])).toBe("No permissions but its own");
+  });
+
+  test("an app's details say under its name that it never asks for the internet, and nothing where it does or nobody knows", () => {
+    const labels = (yes: AbilityId[], unknown: AbilityId[] = []) => sheetChips({ ...entry("b"), can: can(yes, unknown) }).map(({ text }) => text).filter((text) => /internet/.test(text));
+    expect(labels(["no-internet"])).toEqual(["No internet permission"]);
+    expect(labels([])).toEqual([]);
+    expect(labels([], ["no-internet"])).toEqual([]);
   });
 
   test("a permission still declared for earlier versions is said to be, on the row and in the details", () => {

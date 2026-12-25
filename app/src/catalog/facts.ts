@@ -176,6 +176,12 @@ export function allChips(model: Model, entry: Entry): Chip[] {
   return chips.sort((a, b) => weight(a) - weight(b));
 }
 
+/** The labels under the name in an app's details, before its description: its terms, and that it never asks for the internet. */
+export function sheetChips(entry: Entry): Chip[] {
+  const offline: Chip = { key: "no-internet", text: "No internet permission", tone: "good" };
+  return [...termChips(entry), ...(answerOf(entry, "no-internet") === "yes" ? [offline] : [])];
+}
+
 /**
  * The chips whose fact every entry of a list shares, when the fact is plain
  * information rather than a caution: on such a list the chip would repeat on
