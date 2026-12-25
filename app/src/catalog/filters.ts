@@ -19,7 +19,7 @@
 import { PLACES, type PlaceId } from "../../../schema/abilities.ts";
 import { americanSpelling } from "../../../schema/join.ts";
 import { fold } from "../lib/format.ts";
-import { aboutCount, ABILITIES, PLACE_LABELS, abilityLabel, answerOf, choiceLabel, type AbilityId } from "./abilities.ts";
+import { aboutCount, ABILITIES, ANSWERERS, PLACE_LABELS, abilityLabel, answerOf, answerersOf, choiceLabel, type AbilityId, type Answerer } from "./abilities.ts";
 import { LICENSE_PREFIX, OWNER_PREFIX } from "./fact-tokens.ts";
 import { formerCategory } from "./former.ts";
 import { originName, type CategoryView, type Entry, type Model } from "./model.ts";
@@ -702,6 +702,18 @@ export function runQuery(vocabulary: Vocabulary, scope: readonly Entry[], query:
 }
 
 /**
+ * Whether a list would hold an entry but for the filters `about` picks out.
+ * The page's own filters and the query's are asked apart: a region's page
+ * narrowed to one of its categories holds what is in both, though the two are
+ * alternatives within one query.
+ */
+function heldBut(vocabulary: Vocabulary, query: Query, implied: readonly string[], about: (key: string) => boolean): (entry: Entry) => boolean {
+  const words = searchWords(query.text);
+  const passes = [implied, query.filters].map((keys) => predicate(vocabulary, keys.filter((key) => !about(key))));
+  return (entry) => !entry.resource && passes.every((test) => test(entry)) && (words.length === 0 || matchesText(entry, words));
+}
+
+/**
  * What a list narrowed by an anti-feature filter says above its rows: whose
  * statement the filter rests on, and how many apps are left out of the list
  * because no index lists them, so nobody has stated anything about them.
@@ -718,13 +730,23 @@ export function antiFeatureNote(model: Model, vocabulary: Vocabulary, base: read
   const stated = new Set(model.entries.flatMap((entry) => entry.app.index.map((index) => index.origin)));
   const names = (["fdroid", "izzy"] as const).filter((origin) => stated.has(origin)).map((origin) => originName(model, origin));
   if (names.length === 0) return null;
-  const words = searchWords(query.text);
-  const passes = predicate(vocabulary, keys.filter((key) => !about(key)));
-  const unknown = base.filter((entry) => !entry.resource && entry.app.index.length === 0 && passes(entry) && (words.length === 0 || matchesText(entry, words))).length;
+  const held = heldBut(vocabulary, query, implied, about);
+  const unknown = base.filter((entry) => entry.app.index.length === 0 && held(entry)).length;
   const who = `${names.join(" and ")} ${names.length === 1 ? "flags" : "flag"} anti-features`;
   if (unknown === 0) return `${who}.`;
   const apps = `${unknown.toLocaleString("en")} ${unknown === 1 ? "app" : "apps"} ${names.length === 1 ? "it does not list" : "listed by neither"}`;
   return `${who}, so ${apps} ${unknown === 1 ? "is" : "are"} left out.`;
+}
+
+/** How the line over a list names each of those who state an answer, inside a sentence. */
+const ANSWERER_NAMES: Readonly<Record<Answerer, string>> = { fdroid: "F-Droid", izzy: "IzzyOnDroid", packages: "the apps’ packages" };
+
+/** "F-Droid and the apps’ packages state this"; null when nobody does. */
+function whoState(named: ReadonlySet<Answerer>): string | null {
+  const names = ANSWERERS.filter((who) => named.has(who)).map((who) => ANSWERER_NAMES[who]);
+  if (names.length === 0) return null;
+  const all = names.join(", ").replace(/, ([^,]+)$/, " and $1");
+  return `${all.charAt(0).toUpperCase()}${all.slice(1)} ${names.length === 1 && !named.has("packages") ? "states" : "state"} this`;
 }
 
 /**
@@ -732,7 +754,9 @@ export function antiFeatureNote(model: Model, vocabulary: Vocabulary, base: read
  * answers are, and how many apps are left out because nobody could answer
  * for them. Those are the apps of `base` that pass the search text and every
  * other filter, have a "no" to none of the abilities, and an unknown to at
- * least one. Null when no ability is in force.
+ * least one. Named is who states something of an app the list holds, or of
+ * one left out on a "no": for the choice it is the answer to. Null when no
+ * ability is in force, or when nobody states anything and no app is left out.
  *
  * @param base the list before the page's own filter (`implied`) cut it down
  */
@@ -740,16 +764,19 @@ export function abilityNote(vocabulary: Vocabulary, base: readonly Entry[], quer
   const keys = [...implied, ...query.filters];
   const asked = keys.flatMap((key) => vocabulary.def(key)?.ability ?? []);
   if (asked.length === 0) return null;
-  const words = searchWords(query.text);
-  const passes = predicate(vocabulary, keys.filter((key) => !vocabulary.def(key)?.ability));
-  const unknown = base.filter((entry) => {
-    if (entry.resource || !passes(entry) || (words.length > 0 && !matchesText(entry, words))) return false;
-    const answers = asked.map((id) => answerOf(entry, id));
-    return answers.includes("unknown") && !answers.includes("no");
-  }).length;
-  const who = `${asked.some((id) => id.startsWith("no-")) ? "F-Droid, IzzyOnDroid and the" : "The"} apps’ packages state this`;
-  if (unknown === 0) return `${who}.`;
-  return `${who}. For ${unknown.toLocaleString("en")} other ${unknown === 1 ? "app" : "apps"} it is unknown.`;
+  const held = heldBut(vocabulary, query, implied, (key) => vocabulary.def(key)?.ability !== undefined);
+  const named = new Set<Answerer>();
+  let unknown = 0;
+  for (const entry of base) {
+    if (!held(entry)) continue;
+    const answers = asked.map((id) => ({ id, answer: answerOf(entry, id) }));
+    const noes = answers.filter(({ answer }) => answer === "no");
+    if (noes.length === 0 && answers.some(({ answer }) => answer === "unknown")) unknown += 1;
+    else for (const { id } of noes.length > 0 ? noes : answers) for (const who of answerersOf(entry, id)) named.add(who);
+  }
+  const who = whoState(named);
+  if (unknown === 0) return who && `${who}.`;
+  return `${who ? `${who}. ` : ""}For ${unknown.toLocaleString("en")} ${who ? "other " : ""}${unknown === 1 ? "app" : "apps"} it is unknown.`;
 }
 
 /**

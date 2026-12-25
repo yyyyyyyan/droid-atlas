@@ -505,6 +505,7 @@ function writeDownloads(dir) {
 /** A component of an invented manifest; `more` overrides what it declares. */
 const component = (type, name, more = {}) => ({ type, name, exported: true, enabled: null, permission: null, ...more });
 const service = (name, more) => component("service", name, more);
+const bound = (name, permission, more) => service(name, { permission: `android.permission.BIND_${permission}`, ...more });
 const activity = (name, more) => component("activity", name, more);
 const receiver = (name, more) => component("receiver", name, more);
 const share = (mimeTypes, more) => ({ component: activity("org.fixture.Share", more), single: true, multiple: false, mimeTypes, schemes: [], byDefault: true });
@@ -544,21 +545,21 @@ const READINGS = [
   packageReading({
     pkg: "org.fixture.store",
     version: "1.0.0",
-    interfaces: { tiles: [service("org.fixture.store.UpdateTile")], shareTargets: [share(["text/plain"])] },
+    interfaces: { tiles: [bound("org.fixture.store.UpdateTile", "QUICK_SETTINGS_TILE")], shareTargets: [share(["text/plain"])] },
     surfaces: { shortcuts: [activity("org.fixture.store.Main")], widgets: [receiver("org.fixture.store.Widget")] },
     permissions: asks("INTERNET"),
   }),
   packageReading({
     pkg: "org.fixture.keys",
     version: "1.1.0",
-    surfaces: { keyboards: [service("org.fixture.keys.Ime")], textActions: [textAction("org.fixture.keys.Translate")] },
+    surfaces: { keyboards: [bound("org.fixture.keys.Ime", "INPUT_METHOD")], textActions: [textAction("org.fixture.keys.Translate")] },
     permissions: asks("CAMERA"),
   }),
   packageReading({
     pkg: "org.fixture.browser",
     version: "1.0.0",
     interfaces: {
-      tiles: [service("org.fixture.browser.Tile", { enabled: false })],
+      tiles: [bound("org.fixture.browser.Tile", "QUICK_SETTINGS_TILE", { enabled: false })],
       shareTargets: [share(["text/plain", "image/*"])],
       taskerPlugin: [{ role: "action-edit", component: activity("org.fixture.browser.Edit") }, { role: "action-fire", component: receiver("org.fixture.browser.Fire") }],
     },
@@ -568,13 +569,13 @@ const READINGS = [
   packageReading({
     pkg: "org.fixture.lite",
     version: "1.0.0",
-    interfaces: { tiles: Array.from({ length: 9 }, (_, n) => service(`org.fixture.lite.Tile${n}`)), shareTargets: [share(["image/png", "image/*"])] },
+    interfaces: { tiles: Array.from({ length: 9 }, (_, n) => bound(`org.fixture.lite.Tile${n}`, "QUICK_SETTINGS_TILE")), shareTargets: [share(["image/png", "image/*"])] },
   }),
   packageReading({
     pkg: "org.fixture.glide",
     slug: "fixture-org/fixture-glide-keys",
     version: "2.4",
-    surfaces: { keyboards: [service("org.fixture.glide.Ime")], widgets: [receiver("org.fixture.glide.Widget")] },
+    surfaces: { keyboards: [bound("org.fixture.glide.Ime", "INPUT_METHOD")], widgets: [receiver("org.fixture.glide.Widget")] },
     permissions: asks("RECORD_AUDIO"),
   }),
   packageReading({
@@ -582,17 +583,17 @@ const READINGS = [
     slug: "fixture-org/fixture-thumb-keys",
     version: "0.9 beta",
     interfaces: { shareTargets: [share(["*/*"])] },
-    surfaces: { keyboards: [service("org.fixture.thumb.Ime")], widgets: [receiver("org.fixture.thumb.Widget", { enabled: false })] },
+    surfaces: { keyboards: [bound("org.fixture.thumb.Ime", "INPUT_METHOD")], widgets: [receiver("org.fixture.thumb.Widget", { enabled: false })] },
     permissions: [{ name: "org.fixture.thumb.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION", maxSdkVersion: null }],
   }),
   packageReading({
     pkg: "org.fixture.weather",
     slug: "fixture-org/fixture-weather",
     version: "3.1.4",
-    interfaces: { tiles: [service("org.fixture.weather.Tile")] },
+    interfaces: { tiles: [bound("org.fixture.weather.Tile", "QUICK_SETTINGS_TILE")] },
     surfaces: {
       widgets: Array.from({ length: 3 }, (_, n) => receiver(`org.fixture.weather.Widget${n}`)),
-      wallpapers: [service("org.fixture.weather.Sky")],
+      wallpapers: [bound("org.fixture.weather.Sky", "WALLPAPER")],
       television: [activity("org.fixture.weather.Tv")],
       car: true,
     },
@@ -603,9 +604,9 @@ const READINGS = [
     slug: "fixture-org/fixture-eq",
     version: "1.8",
     interfaces: {
-      tiles: [service("org.fixture.eq.Tile"), service("org.fixture.eq.Bass")],
+      tiles: [bound("org.fixture.eq.Tile", "QUICK_SETTINGS_TILE"), bound("org.fixture.eq.Bass", "QUICK_SETTINGS_TILE")],
       shareTargets: [share(["audio/*", "video/mp4"])],
-      taskerPlugin: [{ role: "condition-query", component: receiver("org.fixture.eq.Query") }],
+      taskerPlugin: [{ role: "condition-edit", component: activity("org.fixture.eq.Edit") }, { role: "condition-query", component: receiver("org.fixture.eq.Query") }],
     },
     surfaces: { shortcuts: [activity("org.fixture.eq.Main")] },
     permissions: asks("RECORD_AUDIO"),
@@ -615,7 +616,7 @@ const READINGS = [
     slug: "fixture-org/fixture-patcher",
     version: "5.0",
     interfaces: { shareTargets: [share(["application/pdf"]), share(["image/*"], { exported: false })] },
-    surfaces: { autofill: [service("org.fixture.patcher.Fill")], home: [activity("org.fixture.patcher.Home")] },
+    surfaces: { autofill: [bound("org.fixture.patcher.Fill", "AUTOFILL_SERVICE")], home: [activity("org.fixture.patcher.Home")] },
     permissions: asks("INTERNET", "READ_CONTACTS", "CAMERA"),
   }),
 ];

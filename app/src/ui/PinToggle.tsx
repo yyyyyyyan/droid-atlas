@@ -2,7 +2,9 @@
  * Keeps the question a list answers among the pins of Search, or takes it
  * away again. A list that stands for something itself (a category, a filter's
  * page) hands that over in `implied`, so the pin holds the whole question and
- * opens in Search with the same apps.
+ * opens in Search with the same apps. A place chosen on a region's page is
+ * inside that region and stands for both, because two places in one query are
+ * alternatives.
  */
 
 import { useMemo } from "preact/hooks";
@@ -14,10 +16,11 @@ import { Icon } from "./Icon.tsx";
 export function PinToggle({ query, implied = [] }: { query: Query; implied?: readonly string[] }) {
   const { vocabulary, pins } = useServices();
   const stored = pins.value.value.items;
-  const whole = useMemo(
-    () => parseQuery(vocabulary, { q: query.text, f: [...implied, ...query.filters].join(","), sort: query.sort ?? "" }),
-    [vocabulary, query, implied.join(",")],
-  );
+  const whole = useMemo(() => {
+    const isPlace = (key: string): boolean => vocabulary.def(key)?.choice === "place";
+    const page = query.filters.some(isPlace) ? implied.filter((key) => !isPlace(key)) : implied;
+    return parseQuery(vocabulary, { q: query.text, f: [...page, ...query.filters].join(","), sort: query.sort ?? "" });
+  }, [vocabulary, query, implied.join(",")]);
   const pinned = useMemo(() => {
     const id = queryId(whole);
     return stored.find((pin) => queryId(parseQuery(vocabulary, { q: pin.q, f: pin.f, sort: pin.sort })) === id) ?? null;

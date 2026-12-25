@@ -89,7 +89,7 @@ export function computeEvidence(input: FacetInput): Omit<Evidence, "repository">
     ]),
     root: origins(listed((l) => l.tags.includes("root"))),
     archived: origins([...listed((l) => l.tags.includes("archived")), ...(input.github?.archived ? (["github"] as const) : [])]),
-    noInternet: origins(input.index.filter((i) => !i.declaresInternet).map((i) => i.origin)),
+    noInternet: origins(input.index.filter((i) => !i.declaresInternet && !i.noManifest).map((i) => i.origin)),
     openness: opennessEvidence(input),
     pricing: pricingEvidence(input),
   };
@@ -111,7 +111,7 @@ export function computeFacets(input: FacetInput, evidence: Omit<Evidence, "repos
     onFdroid: input.channels.some((c) => c.type === "fdroid" && c.listed === true),
     onIzzy: input.channels.some((c) => c.type === "izzy" && c.listed === true),
     openness,
-    noInternet: hasIndex ? input.index.every((i) => !i.declaresInternet) : null,
+    noInternet: input.index.some((i) => i.declaresInternet) ? false : hasIndex && !input.index.some((i) => i.noManifest) ? true : null,
     apkOnGithub: input.github ? (input.github.release?.hasApk ?? false) : null,
     noAntiFeatures: hasIndex ? input.index.every((i) => i.antiFeatures.length === 0) : null,
     archived: evidence.archived.length > 0 ? true : input.github ? false : null,

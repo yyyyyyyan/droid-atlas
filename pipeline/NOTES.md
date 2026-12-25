@@ -327,7 +327,9 @@ files 87, apps 78, comms 76, device 56, guides 13.
   an Android FOSS app listing (the list's scope is FOSS; resources excluded).
   The facet is the most restrictive statement.
 - `noInternet` and `noAntiFeatures` are true only when every index carrying the
-  app agrees; null without an index. Internet access, like Shizuku's
+  app agrees; null without an index. `noInternet` is null too when an index
+  read no manifest of the app and no other index's list asks for the internet
+  (`IndexFacts.noManifest`). Internet access, like Shizuku's
   permission and the permission count, is read from both `uses-permission`
   and `uses-permission-sdk-23`.
 - `archived` is true when GitHub says archived or the awesome-shizuku archive
