@@ -617,9 +617,13 @@ An app list opens with the question that leads to the choices, "What should
 the app do?", or, once one is chosen, with the sentence they make
 (`sentenceFor` in `catalog/abilities.ts`): the count, a region or category and
 a search text where they are in force, and a phrase for each ability. Each
-phrase is the control that takes its choice away. Beside a
-choice, a lens page's own ability is a phrase too: taking it away leads to `#/all` with everything else in force kept,
-a replace with a new entry id (§ History rules, 3). Other filters stay chips,
+phrase is the control that takes its choice away, and is laid out inline so
+that the sentence wraps like text. It has `role="button"`, because a `button`
+is a box that cannot break across lines. It can be pressed up to 10 px above
+and below its words, except on the words of another phrase. Beside a choice, a
+lens page's own ability is a phrase too: taking it away leads to `#/all` with
+everything else in force kept, a replace with a new entry id (§ History rules,
+3). Other filters stay chips,
 and so do more than three places. While a query is typed on a phone the
 sentence gives way to chips, so that the results stay under the field.
 
@@ -633,9 +637,10 @@ the panel stands at the side of the window over a page left bright, so the
 list is seen to change beside it.
 
 One line above the rows says whose word the answers are and how many apps have
-none (`abilityNote`; `COPY.md`). A row says on its last line what is declared
-behind each ability in force, after the source it quotes: "1.0 declares 9
-switches (tiles)", "F-Droid lists no camera permission". An app's details
+none (`abilityNote`; `COPY.md`). A row says what is so of its app for each
+ability in force, in place of the category: "9 switches · No camera
+permission" (`rowWords`). What the row has no room for is said shorter, then
+left out whole (`fitWords`). An app's details
 list what the version read can do, with the version, the source and the day
 once, and each line leads to its list. Where the package's count of permissions
 differs from an index's, the Permissions row has a line for each. Permissions an
