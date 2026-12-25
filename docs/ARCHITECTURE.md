@@ -1130,7 +1130,8 @@ The id is in doubt when several apps of the catalog share the repository or it
 is marked `multiPackage` (§ Identity, rule 2; Obtainium takes the latest
 release whichever app it is of), when the repository is a fork, when the id
 names one build (`.fdroid`, `.beta`), and when none or several are verified.
-With no listing the link still gives the repository.
+With no listing the link still gives the repository. A guide or link is no app,
+so the rule gives nothing for it, whatever its repository releases.
 
 The exported file follows the same rule and asks for more in one place. An
 import replaces what Obtainium holds under the same id, settings included, so a

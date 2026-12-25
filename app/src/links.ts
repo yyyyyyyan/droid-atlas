@@ -277,12 +277,14 @@ export function listingSource(app: App): ImportSource | null {
  * The source Obtainium should track: GitHub releases when the latest release
  * is known to carry an APK, otherwise a confirmed store listing
  * (`listingSource`). A listing comes first when the catalog leaves the APK's
- * package id in doubt. Returns null when none of those is verified.
+ * package id in doubt. Returns null when none of those is verified, and for a
+ * resource, which is a link and no app.
  *
  * @param shared the repository ships other apps too. Obtainium takes the
  * latest release whichever app it is of, so the id is in doubt.
  */
 export function importSource(app: App, shared: boolean): ImportSource | null {
+  if (isResource(app)) return null;
   const slug = repoSlug(app);
   if (app.repo?.host !== "github" || !slug || !app.github?.release?.hasApk) return listingSource(app);
   return (shared || !idIsPlain(app) ? listingSource(app) : null) ?? { url: LINK_FORMS.github.href(slug), via: "GitHub releases", author: slug.replace(/\/.*/, ""), pkg: null };

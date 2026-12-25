@@ -124,13 +124,13 @@ describe("the file for Obtainium, read by the rules of Obtainium v1.7.6 (9f0bb2c
 });
 
 describe("what stays behind, and why", () => {
-  test("no release on GitHub with an APK and no listing: nothing to track, a guide and another forge included", () => {
+  test("no release on GitHub with an APK and no listing: nothing to track, another forge included; a guide is left out as one", () => {
     const guide = app({ id: "guide", name: "Guide", packages: ["org.example.guide"], listings: [listing({ kind: "resource" })] });
     const forge = app({ id: "forge", name: "Forge", packages: ["org.example.forge"], github: null, repo: { host: "codeberg", url: "https://codeberg.org/a/b", slug: "a/b" } });
     const play = app({ id: "play", name: "Play", packages: ["org.example.play"], github: null, repo: null, channels: [channel("play", "org.example.play", { listed: null })] });
     const delisted = inStore("fdroid", "org.example.old", { channels: [channel("fdroid", "org.example.old", { listed: false })] });
     const { count, left } = exported([guide, forge, play, delisted]);
-    expect([count, left]).toEqual([0, [["source", "Guide"], ["source", "Forge"], ["source", "Play"], ["source", "org.example.old"]]]);
+    expect([count, left]).toEqual([0, [["guide", "Guide"], ["source", "Forge"], ["source", "Play"], ["source", "org.example.old"]]]);
   });
 
   test("the releases are not written without a reading of one, whatever id the catalog has, nor for a shared repository with one", () => {

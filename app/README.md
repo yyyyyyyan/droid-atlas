@@ -414,7 +414,9 @@ Saved → Export to Obtainium. A second file, for Obtainium's own import
     listing of the app itself;
   - a released APK whose package id no reading states, or a repository that
     ships several apps, and no confirmed listing to take instead;
-  - an id another saved app has.
+  - an id another saved app has;
+  - a guide or link, which is no app. Its details have no "Add to Obtainium"
+    either.
 - Those gone from the catalogs are counted, and named in the page's own
   section. Obtainium refuses to install an APK whose id is not the one it
   holds, so a doubtful id is not written.

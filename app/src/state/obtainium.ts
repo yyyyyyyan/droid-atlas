@@ -14,7 +14,7 @@ import { importSource, isValidPackage, listingSource, type ImportSource } from "
 import type { SavedView } from "./saved.ts";
 
 /** Why an app is not in the file. */
-export type LeftOut = "source" | "id" | "twin" | "gone";
+export type LeftOut = "guide" | "source" | "id" | "twin" | "gone";
 
 export interface ObtainiumExport {
   /** How many apps the file holds. */
@@ -41,10 +41,10 @@ export function obtainiumExport({ entries, missing }: Pick<SavedView, "entries" 
   const left: ObtainiumExport["left"] = [];
   for (const entry of entries) {
     const { app } = entry;
-    const source = entry.resource ? null : certainSource(entry);
+    const source = certainSource(entry);
     const id = source?.pkg;
     /* Obtainium keeps one app per package id: a second entry would replace the first. */
-    const why = !source ? "source" : !id ? "id" : apps.has(id) ? "twin" : null;
+    const why = entry.resource ? "guide" : !source ? "source" : !id ? "id" : apps.has(id) ? "twin" : null;
     if (why) left.push({ why, name: app.name, entry });
     else if (source && id) apps.set(id, { id, url: source.url, author: source.author, name: app.name, additionalSettings: "{}", overrideSource: null });
   }

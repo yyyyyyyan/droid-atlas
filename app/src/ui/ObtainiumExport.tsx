@@ -20,6 +20,7 @@ const WHY: readonly (readonly [LeftOut, string])[] = [
   ["source", "No confirmed source"],
   ["id", "Package id uncertain"],
   ["twin", "Duplicate package id"],
+  ["guide", "Guide or link"],
   ["gone", "Left the catalogs"],
 ];
 

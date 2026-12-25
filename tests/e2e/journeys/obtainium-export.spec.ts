@@ -90,7 +90,7 @@ test("every app of the catalog saved at once: each goes or is named with its rea
   await launch(page, "#/saved");
   await page.getByRole("button", { name: "Export to Obtainium" }).click();
   const panel = page.getByRole("region", { name: "Export to Obtainium" });
-  for (const [why, title] of [["id", "Package id uncertain"], ["source", "No confirmed source"]] as const) {
+  for (const [why, title] of [["id", "Package id uncertain"], ["source", "No confirmed source"], ["guide", "Guide or link"]] as const) {
     const left = build.apps.filter((app) => obtainiumFile(app) === why);
     if (left.length === 0) continue;
     const names = await panel.getByRole("list", { name: `${title} · ${left.length.toLocaleString("en")}` }).getByRole("link").allTextContents();

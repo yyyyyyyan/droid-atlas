@@ -124,22 +124,24 @@ function listingOf(app: App): string | null {
   return null;
 }
 
-/** What "Add to Obtainium" gives: GitHub releases with an APK, else a live F-Droid listing, else a live IzzyOnDroid one; a listing first where the APK's id is in doubt. */
+/** What "Add to Obtainium" gives: GitHub releases with an APK, else a live F-Droid listing, else a live IzzyOnDroid one; a listing first where the APK's id is in doubt. Nothing for a guide or a site. */
 export function obtainiumSource(app: App): string | null {
+  if (isResource(app)) return null;
   const slug = githubSlug(app);
   const releases = slug && app.github?.release?.hasApk ? `https://github.com/${slug}` : null;
   return releases && plainId(app) ? releases : listingOf(app) ?? releases;
 }
 
 /**
- * What the exported file says of an app, or why it is left out: "source" with
- * nothing to track, "id" where no reading of a release and no listing states
+ * What the exported file says of an app, or why it is left out: "guide" for
+ * what is no app, "source" with nothing to track, "id" where no reading of a release and no listing states
  * the APK's own.
  *
  * @param read the id a reading of a release states
  */
-export function obtainiumFile(app: App, read: string | undefined = packagesOf(loadBuild())?.[app.id]?.read?.package): { url: string; id: string } | "source" | "id" {
-  const source = isResource(app) ? null : obtainiumSource(app);
+export function obtainiumFile(app: App, read: string | undefined = packagesOf(loadBuild())?.[app.id]?.read?.package): { url: string; id: string } | "guide" | "source" | "id" {
+  if (isResource(app)) return "guide";
+  const source = obtainiumSource(app);
   if (!source) return "source";
   if (source.startsWith("https://github.com/") && read && PACKAGE.test(read) && !sharesRepository(app)) return { url: source, id: read };
   const url = listingOf(app);

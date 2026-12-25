@@ -5,6 +5,7 @@ import {
   LINK_FORMS,
   actionsFor,
   hostOf,
+  importSource,
   isResource,
   isValidPackage,
   isValidSlug,
@@ -226,6 +227,13 @@ describe("resources", () => {
       ["extra-0", "web", "example.org/perms", "https://example.org/perms/", "_blank"],
     ]);
     expect(primaryAction(guide, "android", false)?.id).toBe("link");
+  });
+
+  test("a guide kept in a repository with an APK in its releases is still no app to track", () => {
+    const kept = app({ listings: [listing({ kind: "resource", url: "https://example.org/guide" })], packages: ["org.example.guide"], channels: [{ type: "fdroid", pkg: "org.example.guide", variant: null, listed: true }] });
+    expect(kept.github?.release?.hasApk).toBe(true);
+    expect(importSource(kept, false)).toBeNull();
+    for (const platform of ["android", "desktop"] as const) expect(actions(kept, platform).map((action) => action.id)).toEqual(["link", "fdroid:org.example.guide", "source"]);
   });
 
   test("an app is never treated as a link, even when one of its listings is a resource", () => {
