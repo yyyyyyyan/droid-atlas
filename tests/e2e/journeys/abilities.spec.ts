@@ -344,6 +344,12 @@ test("an app's details say what the version read can do, with its source and day
   const offline = PACKAGES?.[app.id]?.yes.includes("no-internet") && read.permissions !== undefined;
   await expect(block.getByRole("link")).toHaveCount(can.length + (offline ? 1 : 0));
   await expect(block.getByRole("link", { name: /^Never asks for the internet, / })).toHaveCount(offline ? 1 : 0);
+  const [quiet] = holding("no-internet");
+  if (quiet) {
+    await launch(page, `#/all?app=${quiet.id}`);
+    await expect(sheet(page).getByText("No internet permission", { exact: true }), "said in sight as the details open").toBeInViewport({ ratio: 1 });
+    await launch(page, `#/all?app=${app.id}`);
+  }
   const count = holding("tile").length;
   await block.getByRole("link", { name: `Puts a switch in the quick settings, ${count.toLocaleString("en")} ${count === 1 ? "app" : "apps"}`, exact: true }).click();
   await expect.poll(() => sentenceText(page)).toBe(said("tile"));
