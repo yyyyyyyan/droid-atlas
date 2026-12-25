@@ -242,14 +242,14 @@ function Fill({ apps, columns, row, size, kind, total = apps.length, onAll }: { 
     const list = ref.current;
     if (!list) return undefined;
     const read = (): void => {
-      const next = { rows: Math.floor((list.clientHeight + 6) / (row + 6)), cols: columns > 2 && list.clientWidth / columns < NARROWEST ? columns - 1 : columns };
+      const next = { rows: kind === "widget" ? 1 : Math.floor((list.clientHeight + 6) / (row + 6)), cols: columns > 2 && list.clientWidth / columns < NARROWEST ? columns - 1 : columns };
       setCells((now) => (now.rows === next.rows && now.cols === next.cols ? now : next));
     };
     read();
     const observer = new ResizeObserver(read);
     observer.observe(list);
     return () => observer.disconnect();
-  }, [row, columns]);
+  }, [row, columns, kind]);
   const cells = rows * cols;
   const shown = apps.length > cells && kind !== "widget" ? apps.slice(0, Math.max(0, cells - 1)) : apps.slice(0, cells);
   return (

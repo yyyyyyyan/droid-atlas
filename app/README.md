@@ -175,12 +175,15 @@ UI helpers worth knowing before changing a screen:
 - `ui/Lead.tsx` — what an app list opens with in a build that says what the
   packages declare: the question that leads to the choices, or the sentence
   they make. It scrolls away; the sticky bar does not. While it is a sentence
-  it holds the count and the choices, so the bar has neither.
+  it holds the count and the choices, so the bar has neither, and the bar has
+  the pin toggle (`ui/PinToggle.tsx`), beside Sort where no other filter is on.
 - `ui/Phone.tsx`, `styles/phone.css` — the drawn phone of `#/phone`. `CLOSED`
   holds the picture of each place and `OPEN` what it becomes when pressed;
   `catalog/phone.ts` says which apps and counts go in. Closed places are laid
   out in Android's dp (`--dp`), open ones in px with 44 px targets. An open
-  place shows as many rows of apps as fit (`Fill`), so it does not scroll.
+  place shows as many rows of apps as fit (`Fill`), and at least one. It scrolls
+  only in a window smaller than 320 × 640. Under 560 px of height (`isShort`)
+  `views/Phone.tsx` shows the list with its own question instead.
 - `ui/ShowList.tsx` — the way from the drawn phone to its list, above the bottom
   bar of a phone while a choice is in force and the list is out of view.
 - `ui/AppList.tsx` — the list every list screen is. Its sticky bar is one row

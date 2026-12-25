@@ -69,4 +69,6 @@ export const listWidth = signal(globalThis.innerWidth ?? 384);
 
 /** The wide layout: navigation rail, and the app detail as a panel beside the list. */
 export const isWide = mediaSignal("(min-width: 1024px)");
+/** Too low for a drawn phone: its places would be under 44 px high. The same height is in `styles/phone.css`. */
+export const isShort = mediaSignal("(max-height: 559.98px)");
 export const prefersReducedMotion = mediaSignal("(prefers-reduced-motion: reduce)");

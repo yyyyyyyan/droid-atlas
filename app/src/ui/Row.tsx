@@ -196,7 +196,8 @@ function AppRow({ entry, index, total, density, mixed, hidden, selected, sort, m
   const words = useMemo(() => (asked ? rowWords(entry, asked) : []), [entry, asked]);
   const line = rowLine(listWidth.value, isWide.value) + (compact ? COMPACT_EXTRA : 0);
   const category = meta ?? (mixed && entry.category ? entry.category.name : null);
-  const beside = words.length > 0 ? wordsRoom(words) : { full: category ? metaWidth(category) : 0, least: category ? META_FLOOR : 0 };
+  const room = wordsRoom(words);
+  const beside = words.length > 0 ? { full: room.full + WORDS_LEAD, least: room.least + WORDS_LEAD } : { full: category ? metaWidth(category) : 0, least: category ? META_FLOOR : 0 };
   const chips = compact
     ? compactTags(model, entry, hidden, 3, line - (words.length > 0 ? beside.least : 0), marks)
     : rowChips(model, entry, hidden, line - beside.full, line - beside.least, marks);
