@@ -50,7 +50,7 @@ export interface EntrySource {
 export interface EntryPage {
   /** The address, relative to the site's root. */
   path: string;
-  /** The page this one stands in for, when it is not its own: the successor of a retired app id or a renamed category. */
+  /** The address this page stands in for, when it is not its own: that of the successor of a retired app id or a renamed category. An app whose id can have no page has one behind the '#'. */
   canonical?: string;
   title: string;
   description: string;
@@ -241,12 +241,13 @@ ${record ? `<p class="credit">Icon: ${escape(iconOwner(record.author))} · ${esc
 }
 
 function appPages(source: EntrySource, places: Places): EntryPage[] {
-  const byId = new Map(source.catalog.apps.map((app) => [app.id, app]));
   const pages = source.catalog.apps.filter((app) => servable(app.id)).map((app) => appPage(app, source, places));
   const written = new Map(pages.map((page) => [page.path, page]));
-  for (const [retired, successor] of Object.entries(source.catalog.redirects)) {
-    const page = successor === null || byId.has(retired) || !servable(retired) ? undefined : written.get(appPath(successor));
-    if (page) pages.push({ ...page, path: appPath(retired), canonical: page.path });
+  for (const retired of Object.keys(source.catalog.redirects)) {
+    const successor = places.model.byId.has(retired) || !servable(retired) ? null : places.model.resolve(retired);
+    if (!successor) continue;
+    const address = appPath(successor.app.id);
+    pages.push({ ...(written.get(address) ?? appPage(successor.app, source, places)), path: appPath(retired), canonical: address });
   }
   return pages;
 }

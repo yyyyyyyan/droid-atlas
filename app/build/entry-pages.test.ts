@@ -61,12 +61,15 @@ describe("the table of entry pages", () => {
     expect(sitemap(entryPages(from), SITE)).not.toContain("org.old");
   });
 
-  test("a retired id whose successor can have no page has none either, and nothing links to one", () => {
-    const from = source([make({ id: "org.new.html", name: "New" })], { redirects: { "org.old": "org.new.html" } });
+  test.each(["org.new.html", "a".repeat(251)])("a retired id whose successor can have no page keeps one of its own, which leads to the successor's address behind the '#' (%s)", (successor) => {
+    const from = source([make({ id: successor, name: "New" })], { redirects: { "org.old": successor, "org.older": "org.old" } });
     const pages = entryPages(from);
-    expect(pages.filter((page) => page.path.startsWith("app/"))).toEqual([]);
-    for (const page of pages) expect(render(from, page.path)).not.toMatch(/href="[^"]*app\/org/);
-    expect(sitemap(pages, SITE)).not.toContain("org.new");
+    expect(pages.filter((page) => page.path.startsWith("app/")).map((page) => [page.path, page.canonical])).toEqual([["app/org.old", `#/app/${successor}`], ["app/org.older", `#/app/${successor}`]]);
+    const html = render(from, "app/org.old");
+    expect(html).toContain(`<link rel="canonical" href="https://atlas.example/#/app/${successor}"`);
+    expect(html).toContain('<h1 dir="auto">New</h1>');
+    for (const page of pages) expect(render(from, page.path)).not.toMatch(/href="\.[^"#]*app\//);
+    expect(sitemap(pages, SITE)).not.toMatch(/app\//);
   });
 
   test("a renamed category's address has the page of the one that replaced it, or of its region while that holds nothing", () => {

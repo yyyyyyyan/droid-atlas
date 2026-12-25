@@ -914,7 +914,10 @@ with `sitemap.xml`, `robots.txt` and `404.html`, and
 - **Retired ids.** An app id with a successor (`Catalog.redirects`) has its
   successor's page, and a renamed category (`RENAMED_CATEGORIES`) that of the
   category that replaced it or of its region. Such a page names the
-  successor's canonical address and is not in the sitemap. An app id without
+  successor's canonical address and is not in the sitemap. Where
+  the successor's own id can have no page (Ids, below), the retired id keeps
+  one all the same: it has the successor's text, names its `#/app/<id>`
+  address as canonical, and the app opens that. An app id without
   a successor has no page, and answers 404.
 - **Links.** A link to another site follows § External links: a new tab, with
   `rel="noopener"`. The page offers no hand-off, because those depend on the
@@ -930,9 +933,8 @@ with `sitemap.xml`, `robots.txt` and `404.html`, and
   and the host's do. `index`, a name of dots and one ending in `.html` mean
   something else to the host, and one longer than 250 characters is no file
   name. They get no page and no place in the sitemap, and are opened, shared
-  and loaded again by their `#/app/<id>` address alone; a retired id whose
-  successor is one of them has no page either. The build names each it leaves
-  out.
+  and loaded again by their `#/app/<id>` address alone. The build names
+  each it leaves out.
 - **The site's address** is an argument (`--site-url`, from `SITE_URL`).
   Without it the pages have relative links and no canonical address, no
   preview picture and no sitemap, and the site check says so.
