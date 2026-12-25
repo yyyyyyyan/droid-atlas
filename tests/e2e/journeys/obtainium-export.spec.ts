@@ -108,6 +108,29 @@ test("every app of the catalog saved at once: each goes or is named with its rea
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), "nothing runs past the edge").toBe(true);
 });
 
+test("details opened from the line of an app left out give focus back to that line, and those opened from its row to the row", async ({ page }) => {
+  requireShape(Boolean(noId && noSource), "app with no id, app with no source");
+  if (!noId || !noSource) return;
+  await seedStorage(page, saved([noId, noSource]));
+  await launch(page, "#/saved");
+  await page.getByRole("button", { name: "Export to Obtainium" }).click();
+  const line = page.getByRole("region", { name: "Export to Obtainium" }).getByRole("link", { name: noId.name });
+  const row = resultList(page).getByRole("link", { name: noId.name });
+  for (const from of [line, row, line]) {
+    await from.press("Enter");
+    await expect(sheet(page, noId.name)).toBeVisible();
+    await sheet(page, noId.name).getByRole("button", { name: "Close details" }).press("Enter");
+    await expect(sheet(page)).toHaveCount(0);
+    await expect(from).toBeFocused();
+  }
+  await line.click();
+  await expect(sheet(page, noId.name)).toBeVisible();
+  await page.keyboard.press("ArrowRight");
+  await expect(sheet(page, noSource.name)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(resultList(page).getByRole("link", { name: noSource.name }), "after a step, the row of the app last shown").toBeFocused();
+});
+
 test("the line on what to do in Obtainium goes with the file it was about, and Undo does not bring it back", async ({ page }) => {
   requireShape(Boolean(fromGithub && fromStore && noSource), "app with releases and an id, app from a store, app with no source");
   if (!fromGithub || !fromStore || !noSource) return;

@@ -734,8 +734,8 @@ content, foot; Shift+Tab or Escape leaves it. Stepping leaves focus where it
 is and scrolls the list to the row shown. While focus is in the list, ← → do
 nothing and ↑ ↓ move between rows; choosing another row with the panel open
 moves focus into the panel again. Closing details returns focus to the row
-of the entry last shown, or
-to the page when that row is no longer rendered. Dialogs return focus to the
+of the entry last shown, to the line of the export's list it was opened from, or
+to the page when neither is rendered. Dialogs return focus to the
 control that opened them. Taking a phrase out of the sentence over a list
 moves focus to the phrase that takes its place, else to the control that adds
 one, else to the question; in the filter panel, to its title when no phrase is
