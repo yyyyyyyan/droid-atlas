@@ -72,6 +72,16 @@ export function createSavedStore(backend?: StorageBackend | null): Store<SavedDa
   return backend === undefined ? createStore(options) : createStore(options, backend);
 }
 
+/**
+ * Whether the only entry of a saved item's repository is the app that was
+ * saved. A repository of several apps says nothing of which one, and a
+ * package id that is known on both sides and differs is another app's.
+ */
+function isTheSaved(item: SavedItem, { app, sharesRepo, can }: Entry): boolean {
+  const known = app.packages.length > 0 ? app.packages : [can?.read?.package].filter((pkg) => pkg !== undefined);
+  return !sharesRepo && (item.packages.length === 0 || known.length === 0 || known.some((pkg) => item.packages.includes(pkg)));
+}
+
 /** Finds the catalog entry a saved item refers to today: by id (following redirects), then package id, then repository. */
 export function resolveSaved(model: Model, item: SavedItem): Entry | null {
   const direct = model.resolve(item.id);
@@ -81,8 +91,8 @@ export function resolveSaved(model: Model, item: SavedItem): Entry | null {
     if (byPackage) return byPackage;
   }
   if (item.repo) {
-    const byRepo = model.entries.filter((entry) => entry.app.repo?.url === item.repo);
-    if (byRepo.length === 1) return byRepo[0] ?? null;
+    const [only, ...others] = model.entries.filter((entry) => entry.app.repo?.url === item.repo);
+    if (only && others.length === 0 && isTheSaved(item, only)) return only;
   }
   return null;
 }

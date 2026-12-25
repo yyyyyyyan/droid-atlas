@@ -1080,7 +1080,11 @@ are checked by hand on a phone: no automated test can prove them.
   installed app share it, so every change is a read-modify-write of the stored
   value, and the app re-reads on the `storage` event. Saved apps are stored as
   `{ id, packages, repo, savedAt, removedAt? }`, which lets a save survive an
-  id change and lets an import merge rather than overwrite.
+  id change and lets an import merge rather than overwrite. The repository
+  finds a saved app only while one entry has it, it is not marked
+  `multiPackage`, and no package id known on both sides differs; otherwise
+  another app of the project would take the saved one's place. An app nothing
+  finds is listed under "No longer in the catalogs" by its own package id.
 - `lastVisit` is the one date Saved keeps: the build time of the catalog on
   screen when Saved was last opened. It is read once, at the first visit to
   Saved in a session, and kept for the rest of it, so a mark does not vanish
