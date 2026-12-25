@@ -1,12 +1,13 @@
 /**
  * A drawn phone whose places are pressed: the quick settings, a rule in the
  * notifications, the home screen, the permission dialog, the share sheet and
- * the keyboard, each drawn in Android's own proportions (ARCHITECTURE.md
- * § The drawn phone), and beside it a television and a car's screen. The apps
- * in it are the ones the list holds, so it changes with every choice.
+ * the keyboard (ARCHITECTURE.md § The drawn phone), and beside it a
+ * television and a car's screen. The apps in it are the ones the list holds,
+ * so it changes with every choice.
  *
- * Each closed place says its name, once: `NAMES`. An app stands in one of
- * them while there are others to show (`shownOnce`).
+ * Each closed place is one surface in one tone: its sign, its name (`NAMES`),
+ * how many apps it holds, two of them and an arrow. An app stands in one place
+ * while there are others to show (`shownOnce`).
  *
  * To assistive technology the places are a list of buttons, named by place
  * and count; the drawing inside each is hidden. One choice, no internet, is a
@@ -48,25 +49,25 @@ const SHORT: Partial<Record<AbilityId, string>> = {
   "no-location": "Location", "no-camera": "Camera", "no-microphone": "Microphone", "no-contacts": "Contacts",
 };
 
-/** What a closed place is called in the drawing. The button over it has the longer name a choice is read under. */
-const NAMES: Readonly<Record<Exclude<PlaceId, "tv-and-car" | "permissions">, string>> = {
-  "quick-settings": "Quick settings", automation: "Automation", "home-screen": "Home screen", "share-sheet": "Share", typing: "Keyboard",
+/** What a closed place is called in the drawing, and its sign there. The button over it has the longer name a choice is read under. */
+const NAMES: Readonly<Record<Exclude<PlaceId, "tv-and-car">, readonly [string, IconName]>> = {
+  "quick-settings": ["Quick settings", "switch"], automation: ["Automation", "alarm"], "home-screen": ["Home screen", "home"],
+  permissions: ["Permissions", "shield"], "share-sheet": ["Share", "share"], typing: ["Keyboard", "keyboard"],
 };
 
-const NO_APPS = "No apps";
-
-/** A closed place's name, with how many apps it holds and the sign that it opens, unless it holds nothing. */
-function Label({ text, opens, count = 0 }: { text: string; opens: boolean; count?: number }) {
-  return <span class="ph-label"><span>{text}</span>{count > 0 && <span class="ph-count">{count.toLocaleString("en")}</span>}{opens && <Icon name="next" size={14} />}</span>;
+/** A closed place's name and, under it, how many of the list's apps show there. */
+function Label({ text, count }: { text: string; count: number }) {
+  return <span class="ph-label"><span>{text}</span><small>{count === 0 ? "No apps" : plural(count, "app")}</small></span>;
 }
 
-const opens = (place: PhonePlace): boolean => place.count > 0 || place.on.length > 0;
-
-/** The most apps each closed place has room for. */
-const ROOM: Readonly<Record<string, number>> = { "quick-settings": 4, automation: 3, "home-screen": 4, "share-sheet": 4, tv: 3, car: 3 };
+/** The most apps a closed place shows, on the phone and beside it. */
+const ROOM = 2;
+const ROOM_BESIDE = 3;
 
 const KEYS = ["qwertyuiop", "asdfghjkl", "zxcvbnm"];
 const PHONE_TONE = "system";
+
+const opens = (place: PhonePlace): boolean => place.count > 0 || place.on.length > 0;
 
 interface Drawn {
   place: PhonePlace;
@@ -76,14 +77,9 @@ interface Drawn {
   shown(id: string): readonly Entry[];
 }
 
-/** The pictures of a place's choices that are in force. */
-function Pictures({ ids }: { ids: readonly AbilityId[] }) {
-  return <>{ids.map((id) => <Icon key={id} name={GLYPHS[id]} size={20} />)}</>;
-}
-
-/** Those pictures behind a check mark. */
+/** What was chosen in a place: a check mark and the choices' pictures. */
 function Chosen({ ids }: { ids: readonly AbilityId[] }) {
-  return <span class="ph-on"><Icon name="check" size={18} /><Pictures ids={ids} /></span>;
+  return <span class="ph-on"><Icon name="check" size={18} />{ids.map((id) => <Icon key={id} name={GLYPHS[id]} size={18} />)}</span>;
 }
 
 /** An app's icon with its region's tone, which the placeholder for a missing one takes. */
@@ -91,12 +87,10 @@ function Placed({ entry, size }: { entry: Entry; size: number }) {
   return <span class="place" style={placeStyle(entry.app.region)}><AppIcon entry={entry} size={size} /></span>;
 }
 
-/** Apps in a closed place, or the words that there are none. */
-function Icons({ apps, count = apps.length, size = 40 }: { apps: readonly Entry[]; count?: number; size?: number }) {
-  if (apps.length === 0) return <span class="ph-none">{NO_APPS}</span>;
-  return <>{apps.slice(0, count).map((entry) => (
-    <span key={entry.app.id}><Placed entry={entry} size={size} /></span>
-  ))}</>;
+/** A few apps of a closed place, or what was chosen there. */
+function Within({ apps, on }: { apps: readonly Entry[]; on: readonly AbilityId[] }) {
+  if (on.length > 0) return <Chosen ids={on} />;
+  return <span class="ph-apps">{apps.map((entry) => <Placed key={entry.app.id} entry={entry} size={40} />)}</span>;
 }
 
 /** The one choice that is made on the closed phone itself, as the answer in the permission dialog. */
@@ -118,98 +112,47 @@ function Keys() {
 
 /** A keyboard's last row, around its space bar. */
 function LastKeys({ children }: { children: ComponentChildren }) {
-  return <span class="ph-bottom"><i aria-hidden="true">?123</i><i class="ph-dot" aria-hidden="true">,</i>{children}<i class="ph-dot" aria-hidden="true">.</i><i aria-hidden="true"><Icon name="enter" size={18} /></i></span>;
+  return <span class="ph-bottom"><i aria-hidden="true">?123</i>{children}<i aria-hidden="true"><Icon name="enter" size={18} /></i></span>;
 }
 
-/** The phone's own clock and signs, at its top edge. */
-function StatusBar() {
-  return <span class="ph-status" aria-hidden="true"><b>9:30</b><i class="ph-lens" /><svg viewBox="0 0 48 14" width="48" height="14"><path d="M8 13L.5 4.7a11 11 0 0 1 15 0zM18 13L29 2v11zM33 3.5h10A1.5 1.5 0 0 1 44.5 5v5a1.5 1.5 0 0 1-1.5 1.5H33A1.5 1.5 0 0 1 31.5 10V5A1.5 1.5 0 0 1 33 3.5zM45.5 6H47v3h-1.5z" /></svg></span>;
-}
+/* ---------- The places closed ---------- */
 
-function Slider() {
-  return <span class="ph-slider" aria-hidden="true"><span><Icon name="sun" size={20} /></span></span>;
-}
-
-/* ---------- The places closed: each a picture of itself, with what was chosen in it ---------- */
-
-const CLOSED: Readonly<Record<PlaceId, (drawn: Drawn) => ComponentChildren>> = {
-  "quick-settings": ({ place, shown }) => (
-    <>
-      <StatusBar />
-      <Label text={NAMES["quick-settings"]} count={place.count} opens={opens(place)} />
-      <Slider />
-      <span class="ph-tiles">
-        {place.on.length > 0 && <span class="ph-tile is-on"><Chosen ids={place.on} /></span>}
-        <Icons apps={shown(place.id)} count={place.on.length > 0 ? 2 : 4} />
-      </span>
-    </>
-  ),
-  automation: ({ place, shown }) => (
-    <span class={`ph-rule${place.on.length > 0 ? " is-on" : ""}`}>
-      <span class="ph-when">
-        <Label text={NAMES.automation} count={place.count} opens={opens(place)} />
-        {place.on.length > 0 ? <Chosen ids={place.on} /> : <span class="ph-hour"><Icon name="alarm" size={20} />7:00</span>}
-      </span>
-      <Icon name="next" size={18} />
-      <Icons apps={shown(place.id)} size={32} />
+/** A place on the phone: its sign, its name, its apps. */
+function Surface({ drawn: { place, shown } }: { drawn: Drawn }) {
+  if (place.id === "tv-and-car") return null;
+  const [name, sign] = NAMES[place.id];
+  return (
+    <span class="ph-line">
+      <Icon name={sign} size={20} />
+      <Label text={name} count={place.count} />
+      <Within apps={shown(place.id)} on={place.on.filter((id) => id !== DIRECT)} />
+      {opens(place) && <Icon name="next" size={18} />}
     </span>
-  ),
-  "home-screen": ({ place, shown }) => (
-    <>
-      <Label text={NAMES["home-screen"]} count={place.count} opens={opens(place)} />
-      <span class={`ph-widget${place.on.length > 0 ? " is-on" : ""}`}>
-        {place.on.length > 0
-          ? <Chosen ids={place.on} />
-          : <svg viewBox="0 0 100 100"><path d="M50 14v9M50 77v9M14 50h9M77 50h9" /><path class="ph-hands" d="M50 50L35 46M50 50v21" /></svg>}
-      </span>
-      <span class="ph-four"><Icons apps={shown(place.id)} /></span>
-    </>
-  ),
-  permissions: ({ place }) => (
-    <span class="ph-dialog">
-      <span class="ph-asked"><Icon name="shield" size={24} /></span>
-      <span class="ph-about"><Label text={place.count === 0 ? `Permissions · ${NO_APPS}` : "Permissions"} count={place.count} opens={opens(place)} />{place.on.some((id) => id !== DIRECT) && <Chosen ids={place.on.filter((id) => id !== DIRECT)} />}</span>
-    </span>
-  ),
-  "share-sheet": ({ place, shown }) => (
-    <>
-      <i class="ph-handle" />
-      <span class="ph-share-title"><Icon name="share" size={18} /><Label text={NAMES["share-sheet"]} count={place.count} opens={opens(place)} />{place.on.length > 0 && <Chosen ids={place.on} />}</span>
-      <span class="ph-row"><Icons apps={shown(place.id)} /></span>
-    </>
-  ),
-  typing: ({ place }) => (
-    <>
-      <Keys />
-      <LastKeys>
-        <span class={`ph-space${place.on.length > 0 ? " is-on" : ""}`}>{place.on.length > 0 ? <>{place.on.length < 3 && NAMES.typing}<Chosen ids={place.on} /></> : place.count === 0 ? `${NAMES.typing} · ${NO_APPS}` : <Label text={NAMES.typing} count={place.count} opens />}</span>
-      </LastKeys>
-    </>
-  ),
-  "tv-and-car": ({ place, shown, with: holding }) => {
-    const glass = (id: "tv" | "car"): ComponentChildren => <span class="ph-glass">{place.on.includes(id) ? <Chosen ids={[id]} /> : <Icons apps={shown(id)} size={40} />}</span>;
-    const quiet = (id: "tv" | "car"): string => (shown(id).length === 0 && !place.on.includes(id) ? " is-none" : "");
+  );
+}
+
+function Beside({ drawn: { place, shown, with: holding } }: { drawn: Drawn }) {
+  return <>{(["tv", "car"] as const).map((id) => {
+    const on = place.on.filter((one) => one === id);
     return (
-      <>
-        <span class={`ph-tv${quiet("tv")}`}>{glass("tv")}<Label text="TV" count={holding("tv").length} opens={opens(place)} /></span>
-        <span class={`ph-car${quiet("car")}`}>
-          {glass("car")}
-          <svg viewBox="0 0 200 106"><path d="M0 32h200" /><path d="M6 53a50 50 0 1 0 100 0a50 50 0 1 0 -100 0zM41 53a15 15 0 1 0 30 0a15 15 0 1 0 -30 0zM7 50h34M71 50h34M56 68v35" /></svg>
-          <Label text="Car" count={holding("car").length} opens={opens(place)} />
-        </span>
-      </>
+      <span key={id} class={`ph-${id}${holding(id).length === 0 && on.length === 0 ? " is-none" : ""}`}>
+        <span class="ph-glass"><Within apps={shown(id)} on={on} /></span>
+        {id === "car" && <svg viewBox="0 0 200 106"><path d="M0 32h200" /><path d="M6 53a50 50 0 1 0 100 0a50 50 0 1 0 -100 0zM41 53a15 15 0 1 0 30 0a15 15 0 1 0 -30 0zM7 50h34M71 50h34M56 68v35" /></svg>}
+        <span class="ph-line"><Label text={id === "tv" ? "TV" : "Car"} count={holding(id).length} />{opens(place) && <Icon name="next" size={16} />}</span>
+      </span>
     );
-  },
-};
+  })}</>;
+}
 
 function Closed({ drawn, onOpen, choose }: { drawn: Drawn; onOpen(id: PlaceId): void; choose: Choose }) {
   const { place } = drawn;
   const direct = place.choices.find((choice) => choice.id === DIRECT);
+  const Picture = place.id === "tv-and-car" ? Beside : Surface;
   return (
-    <li class={`ph-at is-${place.id}`}>
-      <button type="button" data-place={place.id} aria-label={`${PLACE_LABELS[place.id]}, ${plural(place.count, "app")}`} disabled={place.count === 0 && place.on.length === 0} onClick={() => onOpen(place.id)} />
-      <span class={`ph-draw${place.count === 0 && place.on.length === 0 && place.id !== "tv-and-car" ? " is-none" : ""}`} aria-hidden="true">{CLOSED[place.id](drawn)}</span>
-      {direct && <Choice choice={direct} choose={choose} kind="direct" />}
+    <li class={`ph-at is-${place.id}${opens(place) ? "" : " is-none"}`}>
+      <button type="button" data-place={place.id} aria-label={`${PLACE_LABELS[place.id]}, ${plural(place.count, "app")}`} disabled={!opens(place)} onClick={() => onOpen(place.id)} />
+      <span class="ph-draw" aria-hidden="true"><Picture drawn={drawn} /></span>
+      {direct && <Choice choice={direct} choose={choose} kind="direct"><span class="ph-tick">{direct.on && <Icon name="check" size={16} />}</span><span>{direct.label}</span></Choice>}
     </li>
   );
 }
@@ -303,7 +246,6 @@ const OPEN: Readonly<Record<PlaceId, (props: OpenProps) => ComponentChildren>> =
   "quick-settings": ({ place, choose, head, all }) => (
     <>
       {head}
-      <Slider />
       {place.choices.map((choice) => <Choice key={choice.id} choice={choice} choose={choose} kind="tile" />)}
       <Fill apps={place.apps} columns={2} row={56} size={30} kind="tiles" onAll={all} />
     </>
@@ -453,7 +395,6 @@ function Open({ drawn, choose, onClose }: { drawn: Drawn; choose: Choose; onClos
   );
   return (
     <section class={`ph-open is-${place.id}`} aria-labelledby="ph-title" tabIndex={-1} ref={ref}>
-      {place.id !== "share-sheet" && place.id !== "tv-and-car" && <StatusBar />}
       {OPEN[place.id]({ ...drawn, choose, head, allOf, all: place.on.length > 0 ? allOf() : place.choices.length === 1 ? allOf(place.choices[0]?.id) : undefined })}
     </section>
   );
@@ -466,8 +407,8 @@ export function Phone({ scope, query, apply }: { scope: readonly Entry[]; query:
     () => {
       const found = phonePlaces(vocabulary, scope, query);
       const shelves = found.flatMap(({ id, apps }): Shelf[] => (id === "tv-and-car"
-        ? (["tv", "car"] as const).map((one) => ({ id: one, apps: having(vocabulary, apps, one), room: ROOM[one] ?? 0 }))
-        : [{ id, apps, room: ROOM[id] ?? 0 }]));
+        ? (["tv", "car"] as const).map((one) => ({ id: one, apps: having(vocabulary, apps, one), room: ROOM_BESIDE }))
+        : [{ id, apps, room: id === "permissions" ? 0 : ROOM }]));
       const shown = shownOnce(shelves);
       return found.map((place): Drawn => ({ place, with: (id) => having(vocabulary, place.apps, id), shown: (id) => shown.get(id) ?? [] }));
     },
@@ -483,8 +424,8 @@ export function Phone({ scope, query, apply }: { scope: readonly Entry[]; query:
     <div class="stage place" style={placeStyle(PHONE_TONE)}>
       <div class="ph">
         <ul class="ph-screen" aria-label="Places on a phone" inert={open !== undefined}>{closed(false)}</ul>
+        <i class="ph-lens" />
         {onTheScreen && panel}
-        <i class="ph-pill" aria-hidden="true" />
       </div>
       <ul class="ph-beside" aria-label="Places beside it" inert={openId === "tv-and-car"}>{closed(true)}</ul>
       {!onTheScreen && panel}

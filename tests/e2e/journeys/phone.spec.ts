@@ -13,7 +13,8 @@ import { build, SYNTHETIC } from "../lib/pick.ts";
 
 const APPS = build.apps.filter((app) => !isLink(app));
 const holding = (...tokens: string[]): string[] => APPS.filter((app) => tokens.every((token) => hasAbility(app, token))).map((app) => app.id);
-const inAny = (tokens: readonly string[]): number => APPS.filter((app) => tokens.some((token) => hasAbility(app, token))).length;
+const inAnyOf = (tokens: readonly string[]): Set<string> => new Set(APPS.filter((app) => tokens.some((token) => hasAbility(app, token))).map((app) => app.id));
+const inAny = (tokens: readonly string[]): number => inAnyOf(tokens).size;
 const apps = (count: number): string => `${count.toLocaleString("en")} ${count === 1 ? "app" : "apps"}`;
 
 /** Every place, in reading order, with the choices it holds and their names, written out. */
@@ -60,17 +61,34 @@ test("the places are a list of buttons in reading order, each with the count of 
   expect(names).toEqual(Object.entries(PLACES).map(([name, tokens]) => `${name}, ${apps(inAny(Object.keys(tokens)))}`));
 });
 
-test("the drawing says in words that its places are pressed, and how many apps each holds", async ({ page }) => {
-  await launch(page, "#/phone");
-  await expect(main(page).getByText("Press a place, then choose what it does there", { exact: true })).toBeInViewport({ ratio: 1 });
-  for (const [name, tokens] of Object.entries(PLACES)) {
-    if (name === "On a TV or in a car") {
-      for (const one of ["tv", "car"]) if (holding(one).length > 0) await expect(picture(page, name).locator(`.ph-${one}`).getByText(holding(one).length.toLocaleString("en"), { exact: true })).toBeVisible();
-      continue;
+/** What the drawing shows of a place, with the choices its count is of: the television and the car each say their own. */
+const drawnIn = (page: Page, name: PlaceName, tokens: Record<string, string>): [Locator, string[]][] => (name === "On a TV or in a car"
+  ? [[picture(page, name).locator(".ph-tv"), ["tv"]], [picture(page, name).locator(".ph-car"), ["car"]]]
+  : [[picture(page, name).locator(".ph-draw"), Object.keys(tokens)]]);
+
+test("the drawing says in words that its places are pressed, and how many apps each holds, before and after a choice", async ({ page }) => {
+  for (const chosen of [[], ["photo"]]) {
+    await launch(page, `#/phone${chosen.length > 0 ? `?f=${chosen.join(",")}` : ""}`);
+    await expect(main(page).getByText("Press a place, then choose what it does there", { exact: true })).toBeInViewport({ ratio: 1 });
+    for (const [name, tokens] of Object.entries(PLACES) as [PlaceName, Record<string, string>][]) {
+      for (const [drawn, ones] of drawnIn(page, name, tokens)) {
+        const count = holding(...chosen).filter((id) => inAnyOf(ones).has(id)).length;
+        await expect(drawn.getByText(count === 0 ? "No apps" : apps(count), { exact: true }), `${name}, ${chosen.join(" ") || "nothing"} chosen`).toBeVisible();
+      }
     }
-    const count = inAny(Object.keys(tokens));
-    if (count > 0) await expect(picture(page, name as PlaceName).getByText(count.toLocaleString("en"), { exact: true }), name).toBeVisible();
   }
+});
+
+test("a closed place holds nothing that looks pressed and is not: its name, its count, two of its apps and the sign that it opens", async ({ page }) => {
+  await launch(page, "#/phone");
+  for (const name of Object.keys(PLACES) as PlaceName[]) {
+    const drawn = picture(page, name).locator(".ph-draw");
+    /* An app without an icon stands there as its initials. */
+    const words = await drawn.locator("span, small").filter({ hasNot: page.locator("span, small, svg, img") }).filter({ hasText: /./ }).evaluateAll((all) => all.filter((one) => !one.closest(".ph-apps")).map((one) => one.textContent));
+    expect(words.length, `${name}: ${words.join(", ")}`).toBe(name === "On a TV or in a car" ? 4 : 2);
+    expect(await drawn.locator(".ph-apps > *").count(), name).toBeLessThanOrEqual(name === "On a TV or in a car" ? 6 : 2);
+  }
+  await expect(main(page).getByText(/^\d+:\d\d$/), "no clock, so it is not taken for a real screen").toHaveCount(0);
 });
 
 test("every choice in every place has the count of the catalog's files", async ({ page }) => {
@@ -207,7 +225,7 @@ test("a place nothing matches says so in words; it can be pressed only while it 
   await expect(empty).toHaveAccessibleName("When you share, 0 apps");
   await expect(picture(page, "When you share").getByText("No apps", { exact: true })).toBeVisible();
   await expect(picture(page, "On a TV or in a car").getByText("No apps", { exact: true })).toHaveCount(2);
-  await expect(picture(page, "Permissions").getByText(/^Permissions · No apps$/)).toBeVisible();
+  await expect(picture(page, "Permissions").getByText("No apps", { exact: true })).toBeVisible();
   await expect(empty).toBeDisabled();
   await place(page, "When you type").click();
   await choice(open(page, "When you type"), "Its own keyboard").click();
@@ -381,13 +399,18 @@ test("by keyboard alone: reach a place, open it, choose, close it, and the focus
 });
 
 test("the whole phone and the question fit the first view, every target is 44 px, and nothing scrolls sideways", async ({ page }) => {
-  const sizes = isWide(page) ? [[1280, 800], [1440, 900], [1920, 1080]] as const : [[390, 844], [384, 688], [320, 640]] as const;
+  const sizes = isWide(page) ? [[1280, 800], [1440, 900], [1920, 1080]] as const : [[390, 844], [384, 688], [320, 640], [320, 568], [320, 560]] as const;
   for (const [width, height] of sizes) {
     await page.setViewportSize({ width, height });
     await launch(page, "#/phone");
     const floor = isWide(page) ? height : (await page.getByRole("navigation", { name: "Primary" }).boundingBox())?.y ?? 0;
     for (const name of Object.keys(PLACES) as PlaceName[]) {
       const box = await place(page, name).boundingBox();
+      if (name === "Permissions") {
+        const answer = await choice(main(page).getByRole("list", { name: "Places on a phone" }), "No internet").boundingBox();
+        expect(answer?.height, `No internet at ${width}`).toBeGreaterThanOrEqual(44);
+        expect((answer?.y ?? 0) - (box?.y ?? Infinity), `the strip that opens Permissions at ${width}`).toBeGreaterThanOrEqual(44);
+      }
       expect(Math.min(box?.width ?? 0, box?.height ?? 0), `${name} at ${width}`).toBeGreaterThanOrEqual(44);
       expect((box?.y ?? Infinity) + (box?.height ?? 0), `${name} ends in the first view at ${width}`).toBeLessThanOrEqual(floor);
     }
@@ -398,7 +421,7 @@ test("the whole phone and the question fit the first view, every target is 44 px
         const box = await control.boundingBox();
         expect(Math.round(Math.min(box?.width ?? 0, box?.height ?? 0)), `${await control.getAttribute("aria-label")} at ${width}`).toBeGreaterThanOrEqual(44);
       }
-      expect(await open(page, name).evaluate((panel) => panel.scrollHeight - panel.clientHeight), `${name} needs no scrolling at ${width}`).toBeLessThanOrEqual(0);
+      if (height > 600) expect(await open(page, name).evaluate((panel) => panel.scrollHeight - panel.clientHeight), `${name} needs no scrolling at ${width}`).toBeLessThanOrEqual(0);
       expect(await sideways(page), `${name} open at ${width}`).toBeLessThanOrEqual(0);
       await page.keyboard.press("Escape");
     }
@@ -529,7 +552,7 @@ test("a build without the part has no door, and the address says so and leads on
 });
 
 /** The contrast of each place's name with what is drawn behind it, which axe leaves out where the button over it is disabled. */
-const nameContrast = (page: Page): Promise<{ name: string; contrast: number }[]> => page.locator(".ph-at .ph-label, .ph-at .ph-none, .ph-at .ph-space").evaluateAll((labels) => {
+const nameContrast = (page: Page): Promise<{ name: string; contrast: number }[]> => page.locator(".ph-at .ph-label > *").evaluateAll((labels) => {
   const context = Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d", { willReadFrequently: true });
   const over = (colors: string[]): number => {
     if (!context) return 0;
