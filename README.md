@@ -20,7 +20,7 @@
 <p align="center">
   <a href="https://droidatlas.app/"><picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/explore-dark.webp">
-    <img src="docs/images/explore-light.webp" width="31%" alt="The Explore screen: a map of regions such as Productivity, Media and Games, each tile sized by its number of apps, above a row of quick filters.">
+    <img src="docs/images/explore-light.webp" width="31%" alt="The Explore screen: the question What should the app do? above a map of regions such as Productivity, Media and Games, each tile sized by its number of apps.">
   </picture></a>
   <a href="https://droidatlas.app/"><picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/category-dark.webp">
