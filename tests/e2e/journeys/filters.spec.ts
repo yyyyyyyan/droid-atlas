@@ -167,7 +167,7 @@ test("a list no anti-feature filter narrows says nothing of the kind, and the Fi
   const section = filters.getByRole("region", { name: /^Anti-features$/ });
   requireShape((await section.count()) > 0, "app an index lists");
   await expect(section.getByRole("paragraph").first()).toHaveText("F-Droid and IzzyOnDroid flag these, so apps listed by neither are left out.");
-  await expect(filters.locator("p.panel-hint")).toHaveCount(1);
+  await expect(filters.getByText(/flag these/)).toHaveCount(1);
 });
 
 test.describe("an anti-feature filter given in the address", () => {

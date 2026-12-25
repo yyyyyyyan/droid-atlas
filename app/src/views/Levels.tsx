@@ -7,7 +7,7 @@
 
 import type { ComponentChildren } from "preact";
 import { useMemo } from "preact/hooks";
-import { toggleFilter, type FilterDef } from "../catalog/filters.ts";
+import { countOptions, isEmptyQuery, runQuery, toggleFilter, type FilterDef } from "../catalog/filters.ts";
 import { categoryNotes, type CategoryView, type Entry, type RegionView } from "../catalog/model.ts";
 import type { SourceId } from "../catalog/schema.ts";
 import { plural } from "../lib/format.ts";
@@ -31,14 +31,24 @@ function sourceNames(entries: readonly Entry[], names: (id: SourceId) => string)
   return (["android-foss", "awesome-shizuku", "droid-atlas"] as const).filter((id) => ids.has(id)).map(names);
 }
 
+/**
+ * Whether anything narrows the list under a line of category chips. They lead
+ * to whole categories, so beside a narrowed list their sizes would read as
+ * its answer, and are left out.
+ */
+function useNarrowed(implied: readonly string[]): boolean {
+  return !isEmptyQuery(useListQuery(implied).query);
+}
+
 /** Category chips, largest first and the remainder last: the way down from a region. */
-function CategoryChips({ view }: { view: RegionView }) {
+function CategoryChips({ view, implied }: { view: RegionView; implied: readonly string[] }) {
+  const narrowed = useNarrowed(implied);
   return (
-    <ChipLine label={`Categories in ${view.region.name}`} more={`All ${view.categories.length}`}>
+    <ChipLine label={`Categories in ${view.region.name}`} more={`All ${view.categories.length}`} figures={String(narrowed)}>
       {view.categories.map((category) => (
         <li key={category.category.id}>
           <RouteLink route={categoryRoute(category.category.id)} class="chip">
-            <span class="chip-name">{category.category.name}</span><span class="n">{category.entries.length}</span>
+            <span class="chip-name">{category.category.name}</span>{!narrowed && <span class="n">{category.entries.length}</span>}
           </RouteLink>
         </li>
       ))}
@@ -71,7 +81,7 @@ export function RegionLevel({ view }: { view: RegionView }) {
   return (
     <div class="view view-list place has-region" style={placeStyle(view.region.id)}>
       {head}
-      <CategoryChips view={view} />
+      <CategoryChips view={view} implied={implied} />
       <AppList
         label={`Entries in ${view.region.name}`}
         scope={view.entries}
@@ -89,6 +99,7 @@ export function CategoryLevel({ view }: { view: CategoryView }) {
   const { category } = view;
   const region = model.regionById.get(category.region);
   const implied = useMemo(() => [`c:${category.id}`], [category.id]);
+  const narrowed = useNarrowed(implied);
   const entries = view.entries;
   const nouns = nounsFor(entries);
   const siblings = region?.categories ?? [];
@@ -114,7 +125,7 @@ export function CategoryLevel({ view }: { view: CategoryView }) {
         ))}
       </PlaceHead>
       {siblings.length > 1 && (
-        <ChipLine label={`Other categories in ${region?.region.name ?? "this region"}`} more={`All ${siblings.length}`}>
+        <ChipLine label={`Other categories in ${region?.region.name ?? "this region"}`} more={`All ${siblings.length}`} figures={String(narrowed)}>
           {currentFirst.map((sibling) => (
             <li key={sibling.category.id}>
               <RouteLink
@@ -123,7 +134,7 @@ export function CategoryLevel({ view }: { view: CategoryView }) {
                 class="chip"
                 aria-current={sibling.category.id === category.id ? "page" : undefined}
               >
-                <span class="chip-name">{sibling.category.name}</span><span class="n">{sibling.entries.length}</span>
+                <span class="chip-name">{sibling.category.name}</span>{!narrowed && <span class="n">{sibling.entries.length}</span>}
               </RouteLink>
             </li>
           ))}
@@ -151,31 +162,33 @@ interface AcrossProps {
   implied: readonly string[];
 }
 
-/** Region chips on a page that crosses regions. They are the query's region filters, so they combine with everything else and live in the URL. */
-function RegionNarrowing({ test, implied, total }: AcrossProps & { total: number }) {
+/** Region chips on a page that crosses regions. They are the query's region filters, so they combine with everything else, live in the URL and, as in the filter panel, count what the list would hold under the rest of the query. */
+function RegionNarrowing({ entries, implied }: { entries: readonly Entry[]; implied: readonly string[] }) {
   const { model, vocabulary } = useServices();
   const { query, apply } = useListQuery(implied);
-  const perRegion = useMemo(
-    () => model.regions
-      .map((view) => ({ view, count: view.entries.filter(test).length }))
-      .filter((item) => item.count > 0),
-    [model, test],
+  const regions = useMemo(() => model.regions.filter((view) => entries.some((entry) => entry.app.region === view.region.id)), [model, entries]);
+  const everywhere = useMemo(() => ({ ...query, filters: query.filters.filter((key) => !key.startsWith("r:")) }), [query]);
+  const counts = useMemo(
+    () => countOptions(vocabulary, entries, query, regions.map((view) => `r:${view.region.id}`)),
+    [vocabulary, entries, query, regions],
   );
-  const active = query.filters.filter((key) => key.startsWith("r:"));
-  if (perRegion.length < 2) return null;
-  const chosenFirst = [...perRegion.filter((item) => active.includes(`r:${item.view.region.id}`)), ...perRegion.filter((item) => !active.includes(`r:${item.view.region.id}`))];
+  const total = useMemo(() => runQuery(vocabulary, entries, everywhere).length, [vocabulary, entries, everywhere]);
+  const active = (view: RegionView): boolean => query.filters.includes(`r:${view.region.id}`);
+  if (regions.length < 2) return null;
+  const chosenFirst = [...regions.filter(active), ...regions.filter((view) => !active(view))];
   return (
-    <ChipLine as="group" label="Narrow to regions" more="More regions">
+    <ChipLine as="group" label="Narrow to regions" more="More regions" figures={[total, ...counts.values()].join(" ")}>
       <li>
-        <button type="button" class="chip" aria-pressed={active.length === 0} onClick={() => apply({ ...query, filters: query.filters.filter((key) => !key.startsWith("r:")) })}>
+        <button type="button" class="chip" aria-pressed={everywhere.filters.length === query.filters.length} onClick={() => apply(everywhere)}>
           <span>All regions</span><span class="n">{total.toLocaleString("en")}</span>
         </button>
       </li>
-      {chosenFirst.map(({ view, count }) => {
+      {chosenFirst.map((view) => {
         const key = `r:${view.region.id}`;
+        const count = counts.get(key) ?? 0;
         return (
           <li key={key} class="place" style={placeStyle(view.region.id)}>
-            <button type="button" class="chip" aria-pressed={active.includes(key)} onClick={() => apply(toggleFilter(vocabulary, query, key))}>
+            <button type="button" class="chip" aria-pressed={active(view)} disabled={count === 0 && !active(view)} onClick={() => apply(toggleFilter(vocabulary, query, key))}>
               <span class="dot" /><span class="chip-name">{view.region.name}</span><span class="n">{count}</span>
             </button>
           </li>
@@ -192,7 +205,7 @@ function AcrossLevel({ title, label, test, implied, children }: AcrossProps & { 
   return (
     <div class="view view-list place">
       <PlaceHead title={title}>{children}</PlaceHead>
-      <RegionNarrowing test={test} implied={implied} total={entries.length} />
+      <RegionNarrowing entries={entries} implied={implied} />
       <AppList label={label} scope={entries} within={model.entries} implied={implied} hiddenGroups={["region"]} mixed {...nounsFor(entries)} />
     </div>
   );

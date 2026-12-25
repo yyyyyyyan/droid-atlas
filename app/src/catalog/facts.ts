@@ -16,9 +16,9 @@
 
 import { ownValue } from "../../../schema/join.ts";
 import { androidVersion, compactNumber, fileSize, formatDate, formatDateRange, parseTime, plural, shortDate, timeAgo } from "../lib/format.ts";
-import { ABILITIES, abilityLabel, answerOf, choiceLabel, declaredWords, ownPermissions, quotedIndex, type AbilityId, type RowWords } from "./abilities.ts";
+import { ABILITIES, abilityLabel, aboutCount, answerOf, choiceLabel, declaredWords, ownPermissions, quotedIndex, type AbilityId, type RowWords } from "./abilities.ts";
 import { isBareLicense, licenseTerms, ownerLabel, repositoryOwner } from "./fact-tokens.ts";
-import { antiFeatureMeaning, antiFeatureName, downloadSortOrigin, type SortId } from "./filters.ts";
+import { antiFeatureMeaning, antiFeatureName, downloadSortOrigin, type SortDef, type SortId } from "./filters.ts";
 import { originName, type Entry, type Model } from "./model.ts";
 import { type DownloadOrigin, type DownloadStat, type IndexFacts, type ListingTag, type Openness, type Origin, type Pricing, type Sourced } from "./schema.ts";
 
@@ -541,6 +541,22 @@ export function sortNote(model: Model, scope: readonly Entry[], sort: SortId): s
   const [only] = periods;
   if (periods.size === 1 && only) return only;
   return starts.length > 0 && ends.length > 0 ? formatDateRange(Math.min(...starts), Math.max(...ends)) : null;
+}
+
+/**
+ * What a list that answers what an app should do says above its rows: the
+ * order in force, by the name its choice has. Null for an empty list.
+ */
+export function orderNote(model: Model, results: readonly Entry[], sort: SortDef, text: string, asked: readonly AbilityId[]): string | null {
+  const [first] = results;
+  if (!first) return null;
+  if (sort.id === "match" && !text.trim()) {
+    const rest = results.some((entry) => entry.stars !== null) ? "GitHub stars" : "name";
+    return aboutCount(first, asked) > 0 ? `Apps made for this first, then by ${rest}` : `By ${rest}`;
+  }
+  const order = /^(Best|Recently) /.test(sort.label) ? `${sort.label} first` : `By ${sort.id === "name" ? "name" : sort.label}`;
+  const figures = sortNote(model, results, sort.id);
+  return figures ? `${order} · ${figures}` : order;
 }
 
 export interface ReleaseStat {

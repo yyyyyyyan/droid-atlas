@@ -53,6 +53,9 @@ export interface GroupDef {
   hint: string | null;
 }
 
+/** Said once over the groups of abilities, whose choices all rest on the same statements. */
+export const ABILITY_HINT = "F-Droid, IzzyOnDroid and the apps’ packages state these, so apps without answers are left out.";
+
 /** The groups of filters, in the order an address and a pin name their tokens. The owner and license groups are not among them: their tokens are reached from an app. */
 export const GROUPS: GroupDef[] = [
   ...PLACES.map((id) => ({ id, label: PLACE_LABELS[id], hint: null })),
@@ -404,6 +407,24 @@ export function toggleFilter(vocabulary: Vocabulary, query: Query, key: string):
   const about = vocabulary.def(key)?.antiFeature?.id;
   const kept = query.filters.filter((other) => other !== key && (on || about === undefined || vocabulary.def(other)?.antiFeature?.id !== about));
   return { ...query, filters: inOrder(vocabulary, on ? kept : [...kept, key]) };
+}
+
+/**
+ * The query that holds in Search what a page shows under `query`. Two places
+ * in one query are alternatives, while a page narrowed to a place holds what
+ * is in both: of a category and its region that is the category. Null where
+ * the two share nothing, which no query says.
+ */
+export function pinnedQuery(model: Model, vocabulary: Vocabulary, query: Query, implied: readonly string[]): Query | null {
+  const isPlace = (key: string): boolean => vocabulary.def(key)?.choice === "place";
+  const within = (key: string, other: string): boolean => key === other || (key.startsWith("c:") && other === `r:${model.categoryById.get(key.slice(2))?.category.region}`);
+  const page = implied.filter(isPlace);
+  const chosen = query.filters.filter(isPlace);
+  const both = chosen.flatMap((key) => page.flatMap((own) => (within(key, own) ? key : within(own, key) ? own : [])));
+  if (page.length > 0 && chosen.length > 0 && both.length === 0) return null;
+  const places = both.length > 0 ? both : [...page, ...chosen];
+  const others = [...implied, ...query.filters].filter((key) => !isPlace(key));
+  return { ...query, filters: inOrder(vocabulary, [...places, ...others]) };
 }
 
 /** A stable identity for "the same question", used to match pins. Sort is part of it. */
