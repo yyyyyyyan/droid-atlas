@@ -437,10 +437,10 @@ export function iconsByApp(records: readonly IconRecord[]): EntrySource["icons"]
   return new Map(records.map((record) => [record.app, record]));
 }
 
-/** Reads the current build of a site's `data/` directory, as the app would load it. */
-export function readSource(data: string): EntrySource {
+/** Reads the build a version file of a site's `data/` directory names, as the app would load it. */
+export function readSource(data: string, version = "version.json"): EntrySource {
   const json = (path: string): unknown => JSON.parse(readFileSync(join(data, path), "utf8"));
-  const { manifest: manifestPath } = json("version.json") as { manifest: string };
+  const { manifest: manifestPath } = json(version) as { manifest: string };
   const base = dirname(manifestPath);
   const { files } = json(manifestPath) as Manifest;
   const parts = <T>(role: string): T[] => files.filter((file) => file.role === role).map((file) => json(join(base, file.path)) as T);

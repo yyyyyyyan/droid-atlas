@@ -8,6 +8,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { build, type Plugin, type ResolvedConfig } from "vite";
+import { versionFile } from "../src/catalog/version-file.ts";
 import { isEntryPath } from "../src/router/address.ts";
 import { entryPages, notFoundPage, readSource, renderPage } from "./entry-pages.ts";
 import {
@@ -74,8 +75,8 @@ export function siteFiles(): Plugin {
 
 /**
  * Serves entry addresses while developing and previewing. Development writes
- * each page when it is asked for, from the catalog in `public/data`, at its
- * own address only; a preview serves the pages `pnpm run site` has written
+ * each page when it is asked for, from the catalog in `public/data` that the
+ * address asks for (`?catalog=`), at its own address only; a preview serves the pages `pnpm run site` has written
  * into the build and redirects as the host does (`static-host.ts`).
  */
 export function entryAddresses(): Plugin {
@@ -90,12 +91,14 @@ export function entryAddresses(): Plugin {
       return () => {
         server.middlewares.use((request, response, next) => {
           const url = request.originalUrl ?? "/";
-          const path = (url.split("?")[0] ?? "").slice(1).replace(/\/$/, "");
-          if (path === "" || path === "index.html" || !existsSync(join(data, "version.json"))) {
+          const [asked = "", query = ""] = url.split("?");
+          const path = asked.slice(1).replace(/\/$/, "");
+          const version = versionFile(query);
+          if (path === "" || path === "index.html" || !existsSync(join(data, version))) {
             next();
             return;
           }
-          const page = isEntryPath(path) ? entryPages(readSource(data)).find((candidate) => candidate.path === path) : undefined;
+          const page = isEntryPath(path) ? entryPages(readSource(data, version)).find((candidate) => candidate.path === path) : undefined;
           /* The entry's text goes in last: Vite fills `%NAME%` wherever it stands, in an app's name too. */
           server.transformIndexHtml("/index.html", readFileSync(join(config.root, "index.html"), "utf8")).then((template) => {
             response.writeHead(page ? 200 : 404, { "Content-Type": "text/html; charset=utf-8" }).end(page ? renderPage(template, page, null, null) : notFoundPage(template, null));

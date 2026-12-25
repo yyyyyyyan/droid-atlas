@@ -64,7 +64,7 @@ More scripts, all in `app/`:
 
 | Command | What it does |
 |---|---|
-| `pnpm --filter @droid-atlas/app data:fixture` | Writes a seven-app synthetic build beside the real one. In a dev server only, `/?catalog=fixture#/` loads it. It holds states real data rarely shows together |
+| `pnpm --filter @droid-atlas/app data:fixture` | Writes a seven-app synthetic build beside the real one. In a dev server only, `/?catalog=fixture#/` loads it, and an address such as `/app/<id>?catalog=fixture` has its page. It holds states real data rarely shows together |
 | `pnpm --filter @droid-atlas/app measure` | Times parse, join, model build and queries on the real parts in Node |
 | `pnpm --filter @droid-atlas/app icons` | Regenerates `public/icons/*.png` and `public/favicon.svg` from the drawings in `icons/` (needs `sharp`, a devDependency used by nothing else) |
 | `node scripts/e2e-offline.ts <cdp-url> [--only <n>]` | The offline and update rules, end to end, in Chromium against `dist/` (below) |

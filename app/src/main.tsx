@@ -12,6 +12,7 @@ import { buildVocabulary } from "./catalog/filters.ts";
 import { CatalogError, createOnDemand, sha256 } from "./catalog/load.ts";
 import { buildModel } from "./catalog/model.ts";
 import { loadCatalog } from "./catalog/source.ts";
+import { versionFile } from "./catalog/version-file.ts";
 import { isFramed, platformOf } from "./links.ts";
 import { QUIET_MS, quietLimited } from "./lib/quiet.ts";
 import { afterLaunch, launchedFromNetwork, prepareLaunch, storedFetch, takeOverIfWaiting } from "./offline/client.ts";
@@ -58,20 +59,16 @@ function readTo(): ScrollPlan | null {
   return row ? { kind: "restore", memo: { y: window.scrollY, anchor: { key: row.pathname.split("/").pop() ?? "", offset: row.getBoundingClientRect().top } } } : null;
 }
 
-function versionFile(): string {
-  if (!import.meta.env.DEV) return "version.json";
-  const requested = new URLSearchParams(window.location.search).get("catalog") ?? "";
-  return /^[a-z0-9-]+$/.test(requested) ? `version.${requested}.json` : "version.json";
-}
+const VERSION_FILE = import.meta.env.DEV ? versionFile(window.location.search) : "version.json";
 
 async function start(): Promise<Services> {
   const dataRoot = DATA_ROOT;
   const fetcher = quietLimited((url, init) => fetch(url, init), QUIET_MS);
   const stored = await prepareLaunch(dataRoot);
-  let build = stored ? await loadCatalog(dataRoot, versionFile(), storedFetch(dataRoot, stored) ?? fetcher, sha256, stored).catch(() => null) : null;
+  let build = stored ? await loadCatalog(dataRoot, VERSION_FILE, storedFetch(dataRoot, stored) ?? fetcher, sha256, stored).catch(() => null) : null;
   if (!build) {
     if (stored) launchedFromNetwork();
-    build = await loadCatalog(dataRoot, versionFile(), fetcher, sha256);
+    build = await loadCatalog(dataRoot, VERSION_FILE, fetcher, sha256);
   }
   /* Parsing, joining and indexing are each kept to a task of their own, so none of them blocks input for long. */
   await new Promise((resolve) => setTimeout(resolve, 0));
