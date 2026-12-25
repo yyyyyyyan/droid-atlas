@@ -6,7 +6,10 @@
 
 import type { Fetch } from "./load.ts";
 
-type Early = Record<string, Promise<Response> | undefined>;
+interface Early {
+  answers: Record<string, Promise<Response> | undefined>;
+  stop: AbortController | null;
+}
 
 declare global {
   interface Window {
@@ -14,17 +17,20 @@ declare global {
   }
 }
 
-/** `fetcher`, answering from what was asked for early. An early answer is used once, so trying again asks again, and one that failed is asked for anew. */
-export function withEarly(fetcher: Fetch, early: Early = window.atlasEarly ?? {}): Fetch {
+/** `fetcher`, answering from what was asked for early. An early answer is used once, so trying again asks again, and one that failed is asked for anew. A caller that gives up ends the early requests too: one left open would hold back the next try. */
+export function withEarly(fetcher: Fetch, early: Early = window.atlasEarly ?? { answers: {}, stop: null }): Fetch {
   return (url, init) => {
-    const asked = early[url];
+    const asked = early.answers[url];
     if (!asked) return fetcher(url, init);
-    delete early[url];
+    delete early.answers[url];
     const answer = asked.catch(() => fetcher(url, init));
     const signal = init?.signal;
     if (!signal) return answer;
     return Promise.race([answer, new Promise<never>((_resolve, reject) => {
-      signal.addEventListener("abort", () => reject(signal.reason), { once: true });
+      signal.addEventListener("abort", () => {
+        reject(signal.reason);
+        early.stop?.abort();
+      }, { once: true });
     })]);
   };
 }

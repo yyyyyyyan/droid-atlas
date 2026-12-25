@@ -46,9 +46,10 @@
 
   var data = new URL("data/", document.currentScript.src).href;
   var early = {};
+  var stop = window.AbortController ? new AbortController() : null;
   var nothing = function () {};
-  function ask(path, options) {
-    var answer = fetch(data + path, options);
+  function ask(path, cache) {
+    var answer = fetch(data + path, { cache: cache, signal: stop ? stop.signal : undefined });
     answer.catch(nothing);
     early[data + path] = answer;
     return answer;
@@ -56,11 +57,11 @@
   try {
     /* A page the service worker answered for renders the catalog stored on the device. */
     if (navigator.serviceWorker && navigator.serviceWorker.controller) return;
-    window.atlasEarly = early;
-    ask("version.json", { cache: "no-cache" }).then(function (response) {
+    window.atlasEarly = { answers: early, stop: stop };
+    ask("version.json", "no-cache").then(function (response) {
       return response.clone().json();
     }).then(function (version) {
-      if (/^c\/[0-9a-f]{16}\/manifest\.json$/.test(version.manifest)) ask(version.manifest);
+      if (/^c\/[0-9a-f]{16}\/manifest\.json$/.test(version.manifest)) ask(version.manifest, "default");
     }).catch(nothing);
   } catch (error) {
     /* The app asks by itself. */

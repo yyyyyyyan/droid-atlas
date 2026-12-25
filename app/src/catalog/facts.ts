@@ -190,13 +190,14 @@ export function allChips(model: Model, entry: Entry): Chip[] {
   return chips.sort((a, b) => weight(a) - weight(b));
 }
 
-/** The labels under the name in an app's details, before its description: its terms, that it never asks for the internet, and the day of its latest release. */
+/** The labels under the name in an app's details, before its description: its terms, that it never asks for the internet, the day of its latest release, and the Android it needs, which decides on an old phone or television. */
 export function sheetChips(entry: Entry): Chip[] {
   const offline: Chip = { key: "no-internet", text: "No internet permission", tone: "good" };
   return [
     ...termChips(entry).map((chip) => (chip.key === "paid" ? { ...chip, text: pricingLabel(entry) } : chip)),
     ...(answerOf(entry, "no-internet") === "yes" ? [offline] : []),
     ...(entry.releasedAt !== null ? [{ key: "released", text: `Updated ${formatDate(entry.releasedAt)}`, tone: "neutral" } as const] : []),
+    ...(entry.app.index[0]?.minSdk ? [{ key: "android", text: androidVersion(entry.app.index[0].minSdk), tone: "neutral" } as const] : []),
   ];
 }
 
@@ -807,7 +808,7 @@ export function abilitiesFor(model: Model, entry: Entry): AbilityFact[] {
 /** "Never asks for" and each permission by name, with the source quoted for them. */
 function neverAsked(model: Model, entry: Entry, facts: Fact[]): void {
   const links = ABILITIES.filter(({ id, place }) => place === "permissions" && answerOf(entry, id) === "yes").map(({ id }) =>
-    abilityLink(model, id, id === "no-permissions" ? "Anything else but its own" : choiceLabel(id).replace(/^No (.)/, (_, first: string) => first.toUpperCase())));
+    abilityLink(model, id, id === "no-permissions" ? "Anything else but its own" : id === "no-location" ? "Your location" : choiceLabel(id).replace(/^No (.)/, (_, first: string) => first.toUpperCase())));
   if (links.length === 0) return;
   const index = quotedIndex(entry);
   facts.push({ key: "never", label: "Never asks for", lines: [{ value: "", tone: "neutral", detail: null, quote: null, sources: [index ? originName(model, index.origin) : packageSource(entry)], links }] });
