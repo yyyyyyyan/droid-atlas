@@ -30,10 +30,10 @@
  *   lists exactly the pages that are their own canonical address. A site built
  *   without its address has none of these three: that is said, and is a
  *   problem in a release (`DROID_ATLAS_RELEASE=1`);
- * - the site has no more files than its host takes;
+ * - the site has no more files than its host takes, and none larger;
  * - the app's JavaScript is within its budget (ARCHITECTURE.md § Budgets).
  */
-import { copyFileSync, cpSync, existsSync, readFileSync, rmSync } from "node:fs";
+import { copyFileSync, cpSync, existsSync, readFileSync, rmSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { gzipSync } from "node:zlib";
@@ -56,6 +56,9 @@ export const APP_JAVASCRIPT_BUDGET_KB = 87;
 export const HOST_FILE_LIMIT = 20_000;
 
 /** What a release check says of a site whose pages were written without its address. */
+/** The largest file it takes, 25 MiB (the same section). */
+export const HOST_FILE_BYTES = 25 * 1024 * 1024;
+
 export const NO_ADDRESS = "entry pages: written without the site's address, so they have no canonical address, no preview picture and no sitemap; pass --site-url";
 
 function readJson(path) {
@@ -167,6 +170,7 @@ export function checkSite(site) {
   for (const file of files) {
     if (isSymlink(join(site, file))) problems.push(`${file}: symbolic link`);
     if (matchesAny(file, NEVER)) problems.push(`${file}: must never be published`);
+    else if (statSync(join(site, file)).size > HOST_FILE_BYTES) problems.push(`${file}: over the ${HOST_FILE_BYTES / 1024 / 1024} MiB its host takes`);
     if (/(^|\/)report\.(json|md)$/.test(file) && file !== "data/report.json" && file !== "data/report.md") problems.push(`${file}: a build report outside data/`);
   }
   if (files.length > HOST_FILE_LIMIT) problems.push(`${files.length} files, over the ${HOST_FILE_LIMIT} its host takes`);

@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
-import { existsSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, symlinkSync, truncateSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { APP_JAVASCRIPT_BUDGET_KB, appJavaScriptKb, assembleSite, checkSite, NO_ADDRESS } from "../assemble-site.mjs";
+import { APP_JAVASCRIPT_BUDGET_KB, appJavaScriptKb, assembleSite, checkSite, HOST_FILE_BYTES, NO_ADDRESS } from "../assemble-site.mjs";
 import { writeEntryPages } from "../../app/build/entry-pages.ts";
 import { writeUpstreamCache } from "../fixture/upstream-cache.mjs";
 import { buildNotice, bundledPackages, licenseAllowed, packagesFrom } from "../third-party-licenses.mjs";
@@ -121,6 +121,19 @@ test("a site built without its address is complete but for a release, which says
   process.env.DROID_ATLAS_RELEASE = "1";
   t.after(() => delete process.env.DROID_ATLAS_RELEASE);
   assert.ok(checkSite(out).includes(NO_ADDRESS));
+});
+
+test("a file larger than the host takes is refused by name, and one of exactly that size is not", async (t) => {
+  const { dist, notice } = await builtApp(t);
+  const out = join(tempDir(t), "site");
+  await assembleSite({ appDist: dist, thirdParty: notice, out });
+  const large = join(out, "assets", "large.bin");
+  writeFileSync(large, "");
+  truncateSync(large, HOST_FILE_BYTES);
+  assert.deepEqual(checkSite(out), []);
+  truncateSync(large, HOST_FILE_BYTES + 1);
+  assert.deepEqual(checkSite(out), ["assets/large.bin: over the 25 MiB its host takes"]);
+  assert.match(readFileSync(join(ROOT, "docs", "RELEASE.md"), "utf8"), / 25 MiB per file;/);
 });
 
 test("required files, forbidden files and symbolic links", async (t) => {
