@@ -48,6 +48,7 @@ export function catalogPlaces(model: Model, vocabulary: Vocabulary): PlaceResolv
       if (place.kind === "region") return model.regionById.has(place.id);
       if (place.kind === "category") return model.categoryById.has(place.id);
       if (place.kind === "lens") return vocabulary.lenses.some((lens) => lens.key === place.id);
+      if (place.kind === "phone") return model.abilities;
       return place.kind !== "unknown" && place.kind !== "share";
     },
     fallback(route) {

@@ -51,7 +51,7 @@ export interface StorageLike {
 export interface PlaceResolver {
   /** Rewrites a route into the form the app shows: the share form becomes a list with the sheet open, retired app ids become their successors. */
   normalize(route: Route): Route;
-  /** False when the route names a region, category, lens or app the catalog does not have. */
+  /** False when the route names a region, category, lens or app the catalog does not have, or the drawn phone where it does not say what apps do. */
   exists(route: Route): boolean;
   /** The abilities that have a page of their own (`address.ts`); the share form of one, `#/can/<id>`, is normalized to the list of all apps narrowed by it. */
   abilities: ReadonlySet<string>;

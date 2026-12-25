@@ -2,6 +2,8 @@ import { describe, expect, test } from "vitest";
 import { PLACES, type AbilityId } from "../../../schema/abilities.ts";
 import type { AppAbilities, PackagesPart } from "../../../schema/parts.ts";
 import { buildVocabulary, parseQuery, runQuery } from "./filters.ts";
+import { catalogPlaces } from "../router/browser.ts";
+import { PHONE } from "../router/route.ts";
 import { app, catalog } from "./fixtures.ts";
 import { buildModel } from "./model.ts";
 import { phonePlaces, shownOnce, type PhonePlace } from "./phone.ts";
@@ -93,6 +95,12 @@ describe("what each place on the drawn phone holds", () => {
     const words = buildVocabulary(bare);
     expect(phonePlaces(words, bare.entries, parseQuery(words, {})).every((one) => one.count === 0)).toBe(true);
   });
+});
+
+test("the drawn phone is a place only in a build that says what apps do, so another build does not resume it", () => {
+  const bare = buildModel(catalog({ apps: APPS }), 0, null);
+  expect(catalogPlaces(model, vocabulary).exists(PHONE)).toBe(true);
+  expect(catalogPlaces(bare, buildVocabulary(bare)).exists(PHONE)).toBe(false);
 });
 
 describe("which apps the closed places show", () => {
