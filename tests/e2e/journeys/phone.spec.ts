@@ -247,17 +247,31 @@ test("on a phone, a choice brings a button above the bottom bar that leads to th
   expect((nav?.y ?? 0) - ((button?.y ?? 0) + (button?.height ?? 0))).toBeGreaterThanOrEqual(0);
   const hit = await show.evaluate((element) => { const box = element.getBoundingClientRect(); return element.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)); });
   expect(hit, "nothing lies over it").toBe(true);
+  const line = await main(page).getByRole("status").boundingBox();
+  expect(line?.y ?? 0, "the sentence is not seen in part above it").toBeGreaterThanOrEqual((button?.y ?? 0) - 4);
   await expect(main(page).getByRole("status").filter({ hasText: apps(count) }), "the count is announced once").toHaveCount(1);
   await show.click();
   await expect(open(page, "Permissions")).toHaveCount(0);
   const top = (): Promise<number> => main(page).getByRole("status").evaluate((sentence) => sentence.getBoundingClientRect().top);
-  /* A list shorter than the screen cannot be brought to the top; it is then all in view. */
-  if (count > 12) await expect.poll(top).toBeLessThan(40);
+  await expect.poll(top).toBeLessThan(40);
   await expect.poll(top).toBeGreaterThanOrEqual(0);
   await expect(show).toHaveCount(0);
   await expect(page.locator(":focus")).toHaveCount(1);
   await page.evaluate(() => window.scrollTo(0, 0));
   await expect(show).toBeVisible();
+});
+
+test("with one app in the list, the way to it still goes once the sentence is at the top of a tall phone", async ({ page }) => {
+  test.skip(isWide(page), "phone layout");
+  const tokens = Object.values(PLACES).flatMap((all) => Object.keys(all));
+  const found = tokens.flatMap((one) => tokens.map((two) => [one, two] as const)).find(([one, two]) => one < two && holding(one, two).length === 1);
+  test.skip(!found, "no two choices leave one app");
+  await page.setViewportSize({ width: 412, height: 915 });
+  await launch(page, `#/phone?f=${found?.join(",")}`);
+  const show = main(page).getByRole("button", { name: "Show 1 app", exact: true });
+  await show.click();
+  await expect(show).toHaveCount(0);
+  await expect(appRows(page).first()).toBeInViewport({ ratio: 1 });
 });
 
 test("the choices that have no button in Android's dialog are worded as in the list", async ({ page }) => {
@@ -284,11 +298,22 @@ test("a place that holds more apps than it shows says how many, and leads to all
     await page.keyboard.press("Escape");
   }
 
+  if (holding("widget").length > 0) {
+    await launch(page, "#/phone?f=widget");
+    await place(page, "On the home screen").click();
+    const said = open(page, "On the home screen").getByRole("button", { name: /^All / });
+    await expect.poll(() => open(page, "On the home screen").getByRole("link").count()).toBeGreaterThan(0);
+    if ((await said.count()) > 0) await expect(said, "the app drawn as the widget is counted too").toHaveText(`All ${apps(holding("widget").length)}`);
+    await page.keyboard.press("Escape");
+  }
+
   await launch(page, "#/phone");
   await place(page, "In the quick settings").click();
   const switches = open(page, "In the quick settings").getByRole("button", { name: `All ${apps(holding("tile").length)}`, exact: true });
   await expect.poll(() => open(page, "In the quick settings").getByRole("list", { name: "Apps" }).getByRole("link").count()).toBeGreaterThan(0);
-  if ((await switches.count()) === 0) return;
+  const drawn = await open(page, "In the quick settings").getByRole("list", { name: "Apps" }).getByRole("link").count();
+  await expect(switches).toHaveCount(drawn < holding("tile").length ? 1 : 0);
+  if (drawn === holding("tile").length) return;
   await switches.click();
   await expect.poll(() => hashOf(page), "the place's one choice makes the list hold these apps").toBe("#/phone?f=tile");
   await expect(countStatus(page)).toHaveText(apps(holding("tile").length));
