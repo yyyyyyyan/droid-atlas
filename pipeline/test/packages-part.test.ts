@@ -3,6 +3,7 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { ABILITIES } from "../../schema/abilities.ts";
 import type { App, IndexFacts } from "../../schema/catalog.ts";
 import type { PackageReading } from "../../schema/package-reading.ts";
 import { parseIndex } from "../enrich/index-v2.ts";
@@ -171,6 +172,14 @@ test("readings that are absent, missing, unreadable or a directory leave the par
   }
   const empty = read(stored('{"format":1,"readings":{},"failures":{}}'));
   assert.deepEqual([empty.statements, empty.report.status, empty.report.readings], [null, "read", 0]);
+});
+
+test("a package whose application is disabled is unknown for everything, and its own list is not quoted", () => {
+  const off = reading({ interfaces: { tiles: [TILE] }, permissions: [{ name: "android.permission.CAMERA", maxSdkVersion: null }], applicationEnabled: false });
+  const { apps } = packageStatements([app("a", { index: [facts("fdroid", "org.example.app")] })], [off], NO_DETAILS);
+  assert.deepEqual(apps["a"]?.yes, []);
+  assert.equal(apps["a"]?.unknown.length, ABILITIES.length);
+  assert.deepEqual(apps["a"]?.read, { version: "1.0", from: "fdroid", on: "2026-11-20" });
 });
 
 test("a stored reading of the earlier format is not believed on what that format does not hold", () => {

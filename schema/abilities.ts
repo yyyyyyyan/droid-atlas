@@ -10,6 +10,7 @@
  * - A package nobody read, or read before the reader knew a fact, is unknown.
  * - A component the manifest disables is unknown, because the app may enable
  *   it while it runs. So is one whose flag was not read.
+ * - So is everything of a package whose application is itself disabled.
  * - What another app has to start (a share target, a text action, a Tasker
  *   plug-in) counts only when it is not declared `exported="false"`.
  * - A tile, a live wallpaper, a keyboard and an autofill service count only
@@ -140,7 +141,9 @@ function takes(target: { component: DeclaredComponent; mimeTypes: readonly Decla
  * out, and `takes` never says yes of one.
  */
 function offered(reading: PackageReading): PackageReading["interfaces"]["shareTargets"] {
-  return reading.interfaces.shareTargets.filter((target) => target.single && target.byDefault !== false);
+  const single = reading.interfaces.shareTargets.filter((target) => target.single);
+  if (reading.format === 1) return single.map(({ schemes: _schemes, byDefault: _byDefault, ...target }) => target);
+  return single.filter((target) => target.byDefault);
 }
 
 function shared(reading: PackageReading, asked: string): Answer {
@@ -149,7 +152,7 @@ function shared(reading: PackageReading, asked: string): Answer {
 
 /** The screens Tasker lists a plug-in by. One that only runs a setting cannot be chosen, and only an activity is a screen. */
 function taskerScreens(reading: PackageReading): PackageReading["interfaces"]["taskerPlugin"] {
-  return reading.interfaces.taskerPlugin.filter(({ role }) => role.endsWith("-edit"));
+  return reading.interfaces.taskerPlugin.filter(({ role, component }) => role.endsWith("-edit") && (component.type === "activity" || component.type === "activity-alias"));
 }
 
 /** How each ability that is not about permissions follows from a reading. A reading of format 1 has no surfaces. */
@@ -226,13 +229,21 @@ export function permissionsFrom(lists: readonly PermissionList[]): Record<Permis
   return answers;
 }
 
-/** What a reading says of its package's permissions; null for a format that did not read them. */
+/** Whether the application is disabled, or may be. Format 1 does not say, and is taken as enabled. */
+export function isDisabled(reading: PackageReading): boolean {
+  return reading.format !== 1 && reading.applicationEnabled !== null && reading.applicationEnabled !== true;
+}
+
+/** What a reading says of its package's permissions; null for a format that did not read them, and a list that leaves all open for a disabled application. */
 export function permissionListOf(reading: PackageReading): PermissionList | null {
-  return reading.format === 1 ? null : { package: reading.package, permissions: reading.permissions, complete: true };
+  if (reading.format === 1) return null;
+  const answers = !isDisabled(reading);
+  return { package: reading.package, permissions: answers ? reading.permissions : [], complete: answers };
 }
 
 /** What a reading says of every ability that is not about permissions; all unknown without a reading. */
 export function surfaceAnswers(reading: PackageReading | null): Record<SurfaceAbility, Answer> {
+  if (reading && isDisabled(reading)) return surfaceAnswers(null);
   return Object.fromEntries(Object.entries(RULES).map(([id, rule]) => [id, reading ? rule(reading) : "unknown"])) as Record<SurfaceAbility, Answer>;
 }
 
@@ -254,6 +265,7 @@ function breadth(type: string): number {
 /** The facts for each yes among `surfaceAnswers`, from the components that make it one. */
 export function proofOf(reading: PackageReading): AbilityProof {
   const proof: AbilityProof = {};
+  if (isDisabled(reading)) return proof;
   const tiles = reading.interfaces.tiles.filter((one) => tile(one) === "yes").length;
   if (tiles > 0) proof.tiles = tiles;
   const widgets = reading.format === 1 ? 0 : reading.surfaces.widgets.filter((widget) => present(widget) === "yes").length;

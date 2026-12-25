@@ -162,6 +162,7 @@ export function checkReading(value: unknown): string[] {
   const shizuku = i["shizuku"];
   need(isObject(shizuku) && typeof shizuku["permission"] === "boolean" && typeof shizuku["provider"] === "boolean", "interfaces.shizuku");
   if (!current || !Array.isArray(i["shareTargets"])) return problems;
+  need(value["applicationEnabled"] === null || declaredFlag(value["applicationEnabled"]), "applicationEnabled");
   const surfaces = value["surfaces"];
   need(
     (i["shareTargets"] as Json[]).every((s) => isObject(s) && texts(s["schemes"]) && typeof s["byDefault"] === "boolean"),

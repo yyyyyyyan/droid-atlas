@@ -11,6 +11,7 @@
 import { existsSync, statSync } from "node:fs";
 import {
   ABILITIES,
+  isDisabled,
   permissionListOf,
   permissionsFrom,
   proofOf,
@@ -99,7 +100,7 @@ function indexLists(app: App, details: Record<"fdroid" | "izzy", Record<string, 
 }
 
 function readOf(reading: PackageReading): PackageRead {
-  const names = isCurrent(reading) ? new Set(reading.permissions.map(({ name }) => JSON.stringify(name))).size : null;
+  const names = isCurrent(reading) && !isDisabled(reading) ? new Set(reading.permissions.map(({ name }) => JSON.stringify(name))).size : null;
   return {
     version: typeof reading.version.name === "string" ? reading.version.name : null,
     from: reading.source.host,

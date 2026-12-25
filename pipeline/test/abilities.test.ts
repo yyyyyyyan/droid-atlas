@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ABILITIES, permissionAnswers, permissionsFrom, PLACES, proofOf, surfaceAnswers, typesMeet, type AbilityId, type Answer } from "../../schema/abilities.ts";
+import { ABILITIES, permissionAnswers, permissionListOf, permissionsFrom, PLACES, proofOf, surfaceAnswers, typesMeet, type AbilityId, type Answer } from "../../schema/abilities.ts";
 import type { CurrentReading, DeclaredComponent, PackageInterfaces, PackageSurfaces, RequestedPermission } from "../../schema/package-reading.ts";
 import { earlierReading, reading } from "./readings.ts";
 
@@ -63,6 +63,18 @@ test("Tasker lists a plug-in by its edit screen, so one without is no", () => {
   const plugin = (...roles: ("action-edit" | "action-fire" | "condition-query")[]) => ({ taskerPlugin: roles.map((role) => ({ role, component: part() })) });
   assert.equal(answer("tasker", plugin("action-fire", "condition-query")), "no");
   assert.deepEqual(proofOf(reading({ interfaces: plugin("action-edit", "action-fire", "condition-query") })).tasker, ["action-edit"]);
+});
+
+test("an application that is disabled, or may be, answers for nothing", () => {
+  const all = { interfaces: { tiles: [tile()], taskerPlugin: [{ role: "action-edit" as const, component: part() }] }, surfaces: { widgets: [part()], car: true } };
+  for (const applicationEnabled of [false, REF]) {
+    const off = reading({ ...all, permissions: [{ name: "android.permission.CAMERA", maxSdkVersion: null }], applicationEnabled });
+    const list = permissionListOf(off) ?? assert.fail("no list");
+    assert.deepEqual(new Set(Object.values({ ...surfaceAnswers(off), ...permissionAnswers(list) })), new Set(["unknown"]));
+    assert.deepEqual(proofOf(off), {});
+  }
+  const on = surfaceAnswers(reading({ ...all, applicationEnabled: true }));
+  assert.deepEqual([on.tile, on.tasker, on.widget, on.car, on.tv], ["yes", "yes", "yes", "yes", "no"]);
 });
 
 test("only an activity can be Tasker's edit screen", () => {

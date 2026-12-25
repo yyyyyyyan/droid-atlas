@@ -26,11 +26,12 @@ export function earlierReading({ pkg = "org.example.app", slug, file = `${pkg}_1
   };
 }
 
-export function reading({ surfaces, permissions = [], ...rest }: FakeReading & { surfaces?: Partial<PackageSurfaces>; permissions?: RequestedPermission[] } = {}): CurrentReading {
+export function reading({ surfaces, permissions = [], applicationEnabled = null, ...rest }: FakeReading & { surfaces?: Partial<PackageSurfaces>; permissions?: RequestedPermission[]; applicationEnabled?: CurrentReading["applicationEnabled"] } = {}): CurrentReading {
   return {
     ...earlierReading(rest),
     format: 2,
     surfaces: { widgets: [], shortcuts: [], home: [], wallpapers: [], keyboards: [], autofill: [], textActions: [], television: [], car: false, ...surfaces },
     permissions,
+    applicationEnabled,
   };
 }

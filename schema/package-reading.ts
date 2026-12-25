@@ -17,8 +17,9 @@ import type { EvidenceLevel } from "./catalog.ts";
 export const PACKAGE_READING_FORMAT = 2;
 
 /**
- * The formats a stored reading may be in. Format 1 has no `surfaces` and no
- * `permissions`: it says nothing about either, which is not "none".
+ * The formats a stored reading may be in. Format 1 has no `surfaces`, no
+ * `permissions` and no `applicationEnabled`: it says nothing about any of
+ * them, which is not "none".
  */
 export type PackageReadingFormat = 1 | typeof PACKAGE_READING_FORMAT;
 
@@ -153,9 +154,11 @@ export interface CurrentReading extends ReadingBase {
   surfaces: PackageSurfaces;
   /** Every distinct declaration, in the manifest's order; one name may stand twice with different limits. */
   permissions: RequestedPermission[];
+  /** `android:enabled` of the application itself, as written, or null when the manifest does not state it. A disabled one runs none of its components until something enables it. */
+  applicationEnabled: Declared<boolean> | null;
 }
 
-/** A reading kept from before `surfaces` and `permissions` were read. */
+/** A reading kept from before `surfaces`, `permissions` and `applicationEnabled` were read. */
 export interface EarlierReading extends ReadingBase {
   format: 1;
 }
