@@ -14,6 +14,7 @@ import { AppList, nounsFor } from "../ui/AppList.tsx";
 import { Icon } from "../ui/Icon.tsx";
 import { RouteLink } from "../ui/Link.tsx";
 import { ObtainiumExport } from "../ui/ObtainiumExport.tsx";
+import { Pins, usePins } from "../ui/Pins.tsx";
 import { StoreNotice } from "../ui/StoreNotice.tsx";
 import { offerUndo } from "../ui/UndoBar.tsx";
 
@@ -23,6 +24,7 @@ export function Saved() {
   const since = visit.since.value;
   const nouns = nounsFor(entries);
   const [exporting, setExporting] = useState(false);
+  const pins = usePins(true);
   const marks = useMemo(() => {
     const byId = new Map<string, Chip[]>();
     for (const entry of entries) {
@@ -49,6 +51,7 @@ export function Saved() {
       <StoreNotice store={saved.store} what="saved apps" fresh="an empty list" />
 
       {exporting && entries.length > 0 && <ObtainiumExport nouns={nouns} />}
+      <Pins pins={pins} />
 
       {missing.length > 0 && (
         <section class="gone" aria-labelledby="gone-title">

@@ -487,7 +487,7 @@ export function Phone({ scope, query, apply }: { scope: readonly Entry[]; query:
         {onTheScreen && panel}
         <i class="ph-pill" aria-hidden="true" />
       </div>
-      <ul class="ph-beside" aria-label="Places beside it" inert={open !== undefined}>{closed(true)}</ul>
+      <ul class="ph-beside" aria-label="Places beside it" inert={openId === "tv-and-car"}>{closed(true)}</ul>
       {!onTheScreen && panel}
       <ShowList count={places.find(({ place }) => place.on.length > 0)?.place.count} />
     </div>

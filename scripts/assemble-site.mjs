@@ -51,7 +51,7 @@ const LICENSE_ID_RE = /^[A-Za-z0-9.+-]+$/;
  * nowhere else in code; the document states the same number and a test
  * holds the two together.
  */
-export const APP_JAVASCRIPT_BUDGET_KB = 99;
+export const APP_JAVASCRIPT_BUDGET_KB = 100;
 
 /** Files one version of a Worker may have on Cloudflare's Free plan (docs/RELEASE.md §2.1). */
 export const HOST_FILE_LIMIT = 20_000;

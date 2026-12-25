@@ -409,6 +409,8 @@
 }
 
 .pins { padding: 6px 0; }
+.pins > .overline { margin: 4px var(--gutter) 6px; }
+a.pin { max-width: min(100vw - 2 * var(--gutter), 460px); color: var(--text); text-decoration: none; }
 .pins-list { display: flex; gap: 8px; margin-block: -4px; padding: 4px 44px 4px var(--gutter); overflow-x: auto; scrollbar-width: none; }
 .pins-list li { flex: none; }
 .pins-line.is-open .pins-list { flex-wrap: wrap; padding-right: var(--gutter); overflow: visible; }
