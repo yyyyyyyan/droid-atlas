@@ -1024,36 +1024,36 @@ own answer.
 | Screenshot | What it shows | License stated in `REUSE.toml` |
 |---|---|---|
 | `explore-*.webp` | Our interface, our regions and their counts. No source's text, no app's icon | GPL-3.0-or-later |
-| `category-*.webp`, `app-*.webp` | Our interface; six Android FOSS entries (names, membership of the list); for each, the summary and icon the F-Droid index carries, and for one the description | GPL-3.0-or-later AND GPL-3.0-only AND AGPL-3.0-only |
+| `category-*.webp`, `app-*.webp` | Our interface; five Android FOSS entries (names, membership of the list); for each, the summary and icon the F-Droid index carries, and for one the description | GPL-3.0-or-later AND GPL-3.0-only AND AGPL-3.0-only |
+| `phone-*.webp` | Our interface; the icons of twelve Android FOSS entries as an index carries them, without a text of theirs. The list is narrowed to Android FOSS and the GPL, and the counts are of that list | GPL-3.0-or-later AND GPL-3.0-only |
 
-**Why those six apps (JUDGMENT).** The screens were chosen so that every
+**Why those apps (JUDGMENT).** The screens were chosen so that every
 license on them is one the repository already ships and one that combines with
 the others:
 
-- All six apps are listed by Android FOSS only, so no awesome-shizuku text is
+- All of them are listed by Android FOSS only, so no awesome-shizuku text is
   on screen. CC-BY-SA-3.0 text in the same image as GPL material is the
   combination §2.C avoids, and this project does not use the CC-to-GPL bridge
   for it (§2.H).
-- Each app's F-Droid record states GPL-3.0-only (Auxio, Booming Music,
-  CuteMusic, Dialog Music Player, Fossify Music Player) or GPL-3.0-or-later
-  (Gramophone). Summaries, descriptions and icons are the app's own material
+- The F-Droid record of each (Auxio, Booming Music, CuteMusic, Dialog Music
+  Player, Fossify Music Player) states GPL-3.0-only. Summaries, descriptions and icons are the app's own material
   under that license (§2.D), so nothing on screen needs a license text the
   repository lacks.
 - F-Droid index text "may also be under AGPL-3.0" (§1.1, §2.D). The
   conservative reading is taken: AGPL-3.0-only is part of the expression, and
   its text is exported with the repository. GPLv3 §13 allows a GPL-3.0 work
   and an AGPL-3.0 work to be combined and conveyed together.
-- Every icon appears on its own app's entry, as the icon policy requires
-  (§1.3).
+- Every icon stands for its own app, on its entry or in a place on the drawn
+  phone, as the icon policy requires (§1.3).
 
 **What is done for it.** `REUSE.toml` names the license expression and each
-copyright holder, with the app each one wrote. `NOTICE.md` lists the six apps,
+copyright holder, with the app each one wrote. `NOTICE.md` lists the apps,
 the sources and the date the screenshots were captured, which is the notice of
 modification GPLv3 §5(a) asks for. The license texts are in `LICENSES/`.
 
 **Removal.** The daily build drops a removed icon from the site (§1.3), but a
-screenshot is a committed file. A removal request for one of the six apps is
-met by retaking the two screenshots without that app.
+screenshot is a committed file. A removal request for one of the apps is
+met by retaking the screenshots it is on without it.
 
 **Rule for a new screenshot.** Show our own screens where they tell the story.
 Where apps must be on screen, choose apps listed by Android FOSS only, with
