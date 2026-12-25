@@ -211,6 +211,13 @@ interface Resolved {
   rejected: { pkg: string; indexRepo: string }[];
 }
 
+/** The repository a source-code address leads to today: GitHub's rename target where the lookup knows one. */
+function currentRepo(sourceCode: string, input: IdentityInput): RepoRef | null {
+  const linked = parseRepo(sourceCode, true);
+  const result = linked?.host === "github" && linked.slug ? input.github.get(linked.slug) : undefined;
+  return canonicalRepo(linked, result && !("missing" in result) ? result : null);
+}
+
 /**
  * The repository the indexes name as a package's source, after GitHub renames.
  * Used to catch a list entry that links another app's store page.
@@ -218,10 +225,8 @@ interface Resolved {
 function indexRepoOf(pkg: string, input: IdentityInput): RepoRef | null {
   for (const index of [input.fdroid, input.izzy]) {
     const sourceCode = index.packages.get(pkg)?.sourceCode;
-    const linked = sourceCode ? parseRepo(sourceCode, true) : null;
-    if (!linked) continue;
-    const result = linked.host === "github" && linked.slug ? input.github.get(linked.slug) : undefined;
-    return canonicalRepo(linked, result && !("missing" in result) ? result : null);
+    const repo = sourceCode ? currentRepo(sourceCode, input) : null;
+    if (repo) return repo;
   }
   return null;
 }
@@ -832,14 +837,23 @@ function buildApp(members: Resolved[], input: IdentityInput, categoryOrder: Map<
 /**
  * States rule 2 on each app: whether its repository ships several. Grouping
  * looks only at the repositories entries link; an app's may also be one that
- * only an index names, so the packages are gathered again by the final one.
+ * only an index names, so the packages are gathered again by the final one. An
+ * index may still name a repository's previous address, which no entry has to
+ * link, so each package counts for the repository its address leads to today.
  */
 function markMultiPackage(built: Built[], grouping: Grouping, input: IdentityInput): void {
+  const indexed = new Map<string, Set<string>>();
+  for (const index of [input.fdroid, input.izzy]) {
+    for (const [pkg, { sourceCode }] of index.packages) {
+      const key = sourceCode ? currentRepo(sourceCode, input)?.key : undefined;
+      if (key !== undefined) indexed.set(key, (indexed.get(key) ?? new Set<string>()).add(pkg));
+    }
+  }
   const shipped = new Map<string, Set<string>>();
   for (const { app, repoKey, repoLinks } of built) {
     if (repoKey === null || app.listings.every((l) => l.kind === "resource")) continue;
     const bases = shipped.get(repoKey) ?? new Set<string>();
-    for (const pkg of [...app.packages, ...indexPackagesFor(repoLinks, input.fdroid, input.izzy)]) bases.add(baseOf(pkg));
+    for (const pkg of [...app.packages, ...indexPackagesFor(repoLinks, input.fdroid, input.izzy), ...(indexed.get(repoKey) ?? [])]) bases.add(baseOf(pkg));
     shipped.set(repoKey, bases);
   }
   const multi = new Set(grouping.multiPackageRepos.map((m) => m.repo));

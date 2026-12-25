@@ -253,6 +253,31 @@ test("rule 2 is stated on the app: its repository ships several, whether or not 
   assert.ok(result.apps.every((app) => !app.repo || app.repo.multiPackage === true || !("multiPackage" in app.repo)), "absent, never false");
 });
 
+test("rule 2 counts what an index names at a repository's previous address, whichever way the pipeline knows of the rename", () => {
+  const source = (repo: string) => ({ sourceCode: `https://github.com/ex/${repo}` });
+  const result = run({
+    entries: [
+      entry({ name: "By its new name", url: "https://github.com/ex/new", channels: [fdroidLink("org.ex.mail")] }),
+      entry({ name: "Two names ago", url: "https://github.com/ex/third", channels: [fdroidLink("org.ex.one")] }),
+      entry({ name: "Alone", url: "https://github.com/ex/single-new", channels: [fdroidLink("org.ex.single")] }),
+      entry({ name: "Asked for by another entry", url: "https://github.com/ex/first" }),
+    ],
+    fdroid: {
+      "org.ex.mail": source("old"),
+      "org.ex.calendar": source("old"),
+      "org.ex.one": source("third"),
+      "org.ex.single": source("single-old"),
+      "org.ex.single.beta": source("single-old"),
+    },
+    izzy: { "org.ex.two": source("first") },
+    github: { "ex/old": fakeRepo("ex/new"), "ex/new": fakeRepo("ex/new"), "ex/first": fakeRepo("ex/third"), "ex/third": fakeRepo("ex/third"), "ex/single-old": fakeRepo("ex/single-new"), "ex/single-new": fakeRepo("ex/single-new") },
+  });
+  const marked = result.apps.filter((app) => app.repo?.multiPackage).map((app) => app.listings[0]?.name);
+  assert.ok(marked.includes("By its new name"), "both packages are at the previous address");
+  assert.ok(marked.includes("Two names ago"), "one is at the previous address, which another entry links");
+  assert.ok(!marked.includes("Alone"), "one app and its variant are one app at any address");
+});
+
 test("rule 8: overrides declare entries the same or different, over every rule, and are reported", () => {
   const entries = [
     entry({ name: "One", url: "https://one.example" }),
