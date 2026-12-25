@@ -11,7 +11,7 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "../lib/fixtures.ts";
 import { hasAbility, isLink, packagesOf, sheetHash } from "../lib/catalog.ts";
-import { TALL_LIST, biggestLens, build, categoriesIn, commonNameWord, featuredApp, level, regionsBySize, requireShape, resourceRegion } from "../lib/pick.ts";
+import { TALL_LIST, biggestLens, build, categoriesIn, commonNameWord, featuredApp, level, needs, regionsBySize, requireShape, resourceRegion } from "../lib/pick.ts";
 import { COMPACT_ROWS, launch, openFilters, ready, resultList, seedStorage, sheet, sortButton, sortSheet } from "../lib/app.ts";
 
 const L = level();
@@ -532,18 +532,19 @@ const WINDOWS = [
 for (const [project, width, height] of WINDOWS) {
   test(`in a window of ${width} × ${height}, names have room to be read and no word of the question is cut, on the list and on the drawn phone`, async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== project, "the other project's window");
-    test.skip(ASKED.length === 0, "the catalog does not say what its apps do");
+    needs(ASKED.length > 0, "app that never asks for the camera");
     await page.setViewportSize({ width, height });
     await page.emulateMedia({ reducedMotion: "reduce" });
     /* The two choices that share a row in the open permission place, each with its check mark. */
-    const both = width < 400 ? [{ name: "the drawn phone with two permissions chosen", hash: "#/phone?f=no-internet,no-permissions" }] : [];
+    const never = build.apps.some((app) => !isLink(app) && hasAbility(app, "no-internet") && hasAbility(app, "no-permissions"));
+    const both = width < 400 && never ? [{ name: "the drawn phone with two permissions chosen", hash: "#/phone?f=no-internet,no-permissions" }] : [];
     for (const view of [{ name: "all apps", hash: "#/all" }, ...ASKED, ...both]) {
       await launch(page, view.hash);
       await expect(resultList(page).getByRole("listitem").first()).toBeAttached();
       expect(await crampedRows(page), view.name).toEqual([]);
       expect(await cutWords(page, ".say"), view.name).toEqual([]);
       if (view.hash.startsWith("#/phone")) {
-        const drawn = page.getByRole("list", { name: /^Places/ }).getByRole("button", { name: / apps?$/ });
+        const drawn = page.getByRole("list", { name: /^Places/ }).getByRole("button", { name: / (apps?|not known)$/ });
         const places = await drawn.count();
         if (places === 0) {
           await expect(page.getByRole("main").getByRole("button", { name: /^(What should the app do\?|Add to what the app should do)$/ }), "the list asks where the drawing has no room").toBeInViewport();
@@ -568,7 +569,7 @@ for (const [project, width, height] of WINDOWS) {
           expect(await cutWords(page, ".ph-open"), name).toEqual([]);
           const shown = await open.getByRole("list", { name: "Apps" }).getByRole("link").count();
           const [, count] = /, ([\d,]+) apps?$/.exec(name) ?? [];
-          if (count !== "0") expect(shown, `${name}: some app is shown`).toBeGreaterThan(0);
+          if (count !== undefined && count !== "0") expect(shown, `${name}: some app is shown`).toBeGreaterThan(0);
           await page.keyboard.press("Escape");
           await expect(open).toHaveCount(0);
         }

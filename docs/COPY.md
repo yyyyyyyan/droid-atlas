@@ -193,6 +193,9 @@ number.
   order F-Droid, IzzyOnDroid, the packages: apps the list holds, and apps left
   out on a stated no. Where nobody does, the line only gives the number.
 
+- On the drawn phone a place or a choice that no app is known to have says "Not
+  known" while some app of the list has no answer. "No apps" and 0 are said only
+  where every one has answered no.
 - The number is of apps with no answer, not of apps that answer no: nobody
   states anything of them, or what is stated leaves it open.
 - An app that answers no to one choice is not counted, whatever is unknown of

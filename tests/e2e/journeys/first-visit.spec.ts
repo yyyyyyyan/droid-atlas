@@ -10,6 +10,7 @@ import { expect, test } from "../lib/fixtures.ts";
 import { servable } from "../../../app/src/router/address.ts";
 import { detailsOf, loadBuild } from "../lib/catalog.ts";
 import { launch, openFilters, sheet } from "../lib/app.ts";
+import { needs } from "../lib/pick.ts";
 
 const build = loadBuild();
 const START_ROLES = ["atlas", "source", "index", "github", "android", "packages"];
@@ -114,7 +115,8 @@ test("an app's own address asks for what its details show, and leaves the displa
 
 test("a description that arrives late moves nothing under it", async ({ page }) => {
   const app = build.apps.find((candidate) => candidate.fdroid && detailsOf(build, candidate.id, "fdroid")?.description?.trim());
-  if (!app) throw new Error("the build has an app with a description");
+  needs(app !== undefined, "app F-Droid describes");
+  if (!app) return;
   await page.route("**/details/**", async (route) => {
     await page.waitForTimeout(1200);
     await route.continue();

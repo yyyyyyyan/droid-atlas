@@ -395,7 +395,9 @@ shows, and how yes, no or unknown follows from a package reading.
   entry that states no version, or none whose manifest the index read, has no
   list (`IndexFacts.noManifest`): its count of 0 is not an answer, and
   neither is what a list with an entry that cannot be read leaves out.
-  `Facets.noInternet` is then null unless some index's list asks for it.
+  `Facets.noInternet` is then null unless some index's list asks for it. What
+  such a list names is asked for all the same, and the part says which answers
+  it decided (`AppAbilities.named`), so the line over a list names that index.
 - **One answer for the internet.** `no-internet` follows the same rule, and the
   filter, the chip, the lens and every count use it. Where an index's list is
   cut short, its own statement about the internet (`declaresInternet`) stands
@@ -761,7 +763,8 @@ The list's filter panel stays the way to a precise choice.
   one closed place while the others have more to show, and the place with the
   fewest chooses first (`shownOnce`); an open place keeps the order. A check
   mark and a picture say what was chosen in it. With no app a place says "No
-  apps", has no surface, and is disabled unless it holds a choice.
+  apps", or "Not known" while some app of the list has no answer for it, has its
+  outline and no surface, and is disabled unless it holds a choice.
 - **More than fit.** The last cell of an open place says "All 207 apps" and
   leads to the list, where the list holds just those apps: a choice of the
   place is in force, or the place has one choice, which the press makes (on the television and in

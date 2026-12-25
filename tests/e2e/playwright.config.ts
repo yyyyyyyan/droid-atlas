@@ -17,7 +17,7 @@ export default defineConfig({
   workers: Number(process.env.E2E_WORKERS ?? 3),
   timeout: 90_000,
   expect: { timeout: 7_000 },
-  reporter: [["list"], ["json", { outputFile: "test-results/results.json" }]],
+  reporter: [["list"], ["json", { outputFile: "test-results/results.json" }], ["./lib/ran.ts"]],
   use: {
     baseURL: BASE_URL,
     trace: "retain-on-failure",

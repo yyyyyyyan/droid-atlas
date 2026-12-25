@@ -9,19 +9,9 @@ import { expect, test } from "../lib/fixtures.ts";
 import { ABILITY_TOKENS, detailsOf, hasAbility, idsByFit, isLink, matchingApps, packagesOf, type App } from "../lib/catalog.ts";
 import { appRows, back, countStatus, entryOf, filtersSheet, hashOf, isWide, launch, openFilters, ready, renderedRowIds, resultList, rowOf, setRows, sheet, snapshot } from "../lib/app.ts";
 import { serveChanged } from "../lib/inject.ts";
-import { build, categoriesIn, regionsBySize, SYNTHETIC } from "../lib/pick.ts";
+import { build, categoriesIn, needs, regionsBySize, SYNTHETIC } from "../lib/pick.ts";
 
 const PACKAGES = packagesOf(build);
-
-/**
- * A shape the day's catalog may lack without being wrong: the readings are
- * optional and grow over days, so their absence must not stop a refresh. The
- * synthetic catalog is made to have every shape, so there it is a failure.
- */
-function needs(present: boolean, shape: string): void {
-  if (SYNTHETIC) expect(present, `the synthetic catalog has no ${shape}`).toBe(true);
-  else test.skip(!present, `the catalog has no ${shape}`);
-}
 
 const APPS = build.apps.filter((app) => !isLink(app));
 
@@ -118,7 +108,8 @@ test("from the full list: nothing is chosen, a choice changes the sentence and t
   expect(rendered.length, "the first screen of the list is there").toBeGreaterThanOrEqual(Math.min(expected.length, 4));
   expect(rendered).toEqual(idsByFit(expected, [first, second]).slice(0, rendered.length));
   await expect(countStatus(page)).toHaveText(`${expected.length.toLocaleString("en")} ${expected.length === 1 ? "app" : "apps"}`);
-  await expect(page.getByRole("main").getByText(/^(Apps made for this first, then by|By) GitHub stars$/), "the order is said once").toHaveCount(1);
+  const rest = expected.some((app) => app.github) ? "GitHub stars" : "name";
+  await expect(page.getByRole("main").getByText(new RegExp(`^(Apps made for this first, then by|By) ${rest}$`)), "the order is said once").toHaveCount(1);
   await expect(page.getByRole("main").getByText(/^[\d,]+ of [\d,]+/), "the count is said once").toHaveCount(0);
 
   await phrase(page, second).click();
@@ -245,9 +236,11 @@ test("one line says whose word it is and how many apps have no answer", async ({
   const silent = APPS.filter((app) => PACKAGES?.[app.id]?.unknown.includes("no-internet") ?? app.atlas.facets.noInternet === null).length;
   await launch(page, "#/lens/no-internet");
   const answered = APPS.filter((app) => !(PACKAGES?.[app.id]?.unknown.includes("no-internet") ?? app.atlas.facets.noInternet === null));
+  /* An index whose list is not whole still states what it names. */
+  const states = (record: App["fdroid"]): boolean => record !== null && (!record.facts.noManifest || record.facts.declaresInternet);
   const names = [
-    answered.some((app) => app.fdroid && !app.fdroid.facts.noManifest) ? "F-Droid" : "",
-    answered.some((app) => app.izzy && !app.izzy.facts.noManifest) ? "IzzyOnDroid" : "",
+    answered.some((app) => states(app.fdroid)) ? "F-Droid" : "",
+    answered.some((app) => states(app.izzy)) ? "IzzyOnDroid" : "",
     answered.some((app) => PACKAGES?.[app.id]?.read?.permissions !== undefined) ? "the apps’ packages" : "",
   ].filter(Boolean);
   const who = `${names.join(", ").replace(/, ([^,]+)$/, " and $1").replace(/^t/, "T")} ${names.length === 1 && !names[0]?.startsWith("the") ? "states" : "state"} this`;
@@ -280,8 +273,11 @@ test("on a phone, what the rows say for two choices is never cut, in either dens
     tile: (app) => (read(app)?.tiles ?? 0) > 1, widget: (app) => (read(app)?.widgets ?? 0) > 1, tasker: (app) => (read(app)?.tasker?.length ?? 0) > 0, photo: (app) => read(app)?.types?.photo === "*/*",
   };
   const told = Object.keys(particular) as Token[];
-  const pairs = told.flatMap((one, at) => told.slice(at + 1).map((two): [Token, Token] => [one, two])).filter((two) => holding(...two).some((app) => two.some((token) => particular[token]?.(app))));
-  needs(pairs.length > 0, "two abilities of which a row has something to say");
+  const pairs = told.flatMap((one, at) => told.slice(at + 1).map((two): [Token, Token] => [one, two])).filter((two) => {
+    const first = idsByFit(holding(...two), two).slice(0, 3);
+    return holding(...two).some((app) => first.includes(app.id) && two.some((token) => particular[token]?.(app)));
+  });
+  needs(pairs.length > 0, "two abilities of which a row at the top has something to say");
   for (const width of [390, 320]) {
     await page.setViewportSize({ width, height: 844 });
     for (const density of ["Comfortable", "Compact"] as const) {
@@ -383,6 +379,7 @@ test("a region joins the sentence and leaves it; a filter that is not a place st
 });
 
 test("in the filters, the kind of app is asked right after what it does", async ({ page }) => {
+  needs(ABILITY_TOKENS.slice(16).some((token) => holding(token).length > 0), "app that never asks for something");
   await launch(page, "#/search");
   await question(page).click();
   const headings = await filtersSheet(page).getByRole("heading", { level: 3 }).allInnerTexts();
@@ -490,10 +487,11 @@ test("the line over the list names the order in force: a search by its match, a 
 
 test("the example under the question claims no more than the permission, and fits at 320 and 390 px", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "phone", "phone layout");
-  for (const [width, most] of [[320, 2], [390, 1]] as const) {
+  needs(holding("photo").length > 0 && holding("no-internet").length > 0, "app for each half of the example");
+  for (const [width, most] of [[320, 2], [390, 2]] as const) {
     await page.setViewportSize({ width, height: 700 });
     await launch(page, "#/");
-    const example = page.getByRole("main").getByText("“Takes a photo, never asks for the internet”", { exact: true });
+    const example = page.getByRole("main").getByText("“Accepts shared photos, never asks for the internet”", { exact: true });
     await expect(example).toBeVisible();
     const lines = await example.evaluate((element) => {
       const range = document.createRange();
@@ -506,6 +504,7 @@ test("the example under the question claims no more than the permission, and fit
 });
 
 test("the filters say once whose word the choices rest on", async ({ page }) => {
+  needs(ABILITY_TOKENS.some((token) => holding(token).length > 0), "ability");
   await launch(page, "#/all");
   const panel = await openFilters(page);
   await expect(panel.getByText(/state these/)).toHaveText(["F-Droid, IzzyOnDroid and the apps’ packages state these, so apps without answers are left out."]);
@@ -610,7 +609,9 @@ test("one source that asks is enough for a no, and without a package's own list 
     const lists = (["fdroid", "izzy"] as const).filter((origin) => app[origin]).map((origin) => ({ ...detailsOf(build, app.id, origin), count: app[origin]?.facts.noManifest ? Infinity : app[origin]?.facts.permissionCount ?? 0 }));
     if (lists.length === 0) return [];
     const whole = lists.every(({ permissions = [], count }) => permissions.length >= count);
-    const packageRead = PACKAGES?.[app.id]?.read?.permissions !== undefined;
+    const answers = PACKAGES?.[app.id];
+    /* A package read and found disabled as a whole leaves every ability open, whatever an index lists. */
+    const packageRead = answers?.read !== undefined && (answers.read.permissions !== undefined || ABILITY_TOKENS.slice(0, 16).every((token) => answers.unknown.includes(token)));
     return (Object.entries(ASKED) as [keyof typeof ASKED, string][]).flatMap(([token, name]) => {
       const asks = lists.some(({ permissions = [] }) => permissions.includes(`android.permission.${name}`));
       const never = hasAbility(app, token);

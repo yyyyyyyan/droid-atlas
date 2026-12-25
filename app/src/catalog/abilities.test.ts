@@ -207,6 +207,14 @@ describe("the line above the rows", () => {
       expect(line(camera("case1", ["fdroid"], false, "yes"), camera("case2", ["izzy"], false, "unknown", { noManifest: true }))).toBe("F-Droid states this. For 1 other app it is unknown.");
     });
 
+    test("an index that names the permission in a list it could not read whole is named, beside one that lists nothing", () => {
+      const both = [facts({ origin: "fdroid", pkg, permissionCount: 2, noManifest: true }), facts({ origin: "izzy", pkg })];
+      const left = (named: AppAbilities["named"]) => by("case1", { index: both }, { ...can([], [], null), ...(named ? { named } : {}) });
+      expect(line(left({ fdroid: ["no-camera"] }))).toBe("F-Droid and IzzyOnDroid state this.");
+      expect(line(left({ fdroid: ["no-microphone"] }))).toBe("IzzyOnDroid states this.");
+      expect(line(left(undefined))).toBe("IzzyOnDroid states this.");
+    });
+
     test("where nobody states anything, only the number is said", () => {
       expect(line(camera("case1", ["izzy"], false, "unknown", { noManifest: true }))).toBe("For 1 app it is unknown.");
       expect(line()).toBeNull();
@@ -416,14 +424,14 @@ describe("reading the part", () => {
     const read = readPackages({
       apps: [
         { yes: ["tile", "teleport", 4], unknown: ["photo"], read: { version: 7, from: "github", on: "2026-11-10", tiles: "many", types: { photo: 3, text: "text/*" }, tasker: "x" } },
-        { yes: ["tile"], unknown: [], read: { version: "1", from: "elsewhere", on: "2026-11-10" } },
+        { yes: ["tile"], unknown: [], read: { version: "1", from: "elsewhere", on: "2026-11-10" }, named: { izzy: ["no-camera", "teleport"], fdroid: 3 } },
         { yes: "tile" },
         null,
       ],
     }, apps);
     expect(read).toEqual({
       good: { yes: ["tile"], unknown: ["photo"], read: { version: null, from: "github", on: "2026-11-10", types: { text: "text/*" }, tasker: [] } },
-      elsewhere: { yes: ["tile"], unknown: [] },
+      elsewhere: { yes: ["tile"], unknown: [], named: { fdroid: [], izzy: ["no-camera"] } },
     });
   });
 
