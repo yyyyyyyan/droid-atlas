@@ -934,13 +934,17 @@ Measured against gzip, the encoding static hosts reliably serve. The App
 JavaScript budget is enforced: `pnpm site` (`scripts/assemble-site.mjs`)
 prints the size and fails over the limit, which is kept in that script
 (`APP_JAVASCRIPT_BUDGET_KB`) and nowhere else in code. Its measure is zlib
-at the default level over every script in `assets/`; the figure `pnpm build`
-prints comes from the bundler's own compressor and runs about one percent
+at the default level over every script in `assets/`, the parts that come later
+included. The script of a first view has a limit of its own beside it
+(`FIRST_VIEW_JAVASCRIPT_BUDGET_KB`): the one the page names, with what it
+imports outright. The figure `pnpm build` prints
+comes from the bundler's own compressor and runs about one percent
 higher for the same file (79.46 against 78.67 kB on 2026-11-17).
 
 | | Budget |
 |---|---|
-| App JavaScript | 92 kB |
+| App JavaScript | 95 kB |
+| Of it, a first view | 84 kB |
 | `catalog.json` | 450 kB |
 | One details shard | 40 kB |
 | One icon | list size (192 px) 13 kB at most, 2.5 kB median; large size (384 px) 37 kB at most, 4.3 kB median; fetched as viewed, never prefetched |
