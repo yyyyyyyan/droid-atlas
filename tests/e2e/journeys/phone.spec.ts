@@ -130,6 +130,7 @@ test("an app in a place opens its details, and closing them leaves the place ope
   await page.keyboard.press("Escape");
   await expect(sheet(page)).toBeHidden();
   await expect(open(page, "When you share")).toBeVisible();
+  await expect(app).toBeFocused();
   expect(hashOf(page)).toBe("#/phone?f=photo");
 });
 
@@ -229,6 +230,57 @@ test("the whole phone and the question fit the first view, every target is 44 px
   }
 });
 
+test("the focus is never lost: a choice that now holds nothing keeps it, and a place that cannot take it back gives it to the page", async ({ page }) => {
+  test.skip(holding("wallpaper", "keyboard").length > 0 || holding("wallpaper").length === 0, "needs a wallpaper app that is no keyboard");
+  await launch(page, "#/phone?f=wallpaper,keyboard");
+  await place(page, "When you type").click();
+  const own = choice(open(page, "When you type"), "Its own keyboard");
+  await own.click();
+  await expect(own).toHaveAttribute("aria-disabled", "true");
+  await expect(own).toBeFocused();
+  await own.click({ force: true });
+  expect(hashOf(page)).toBe("#/phone?f=wallpaper");
+  await page.keyboard.press("Escape");
+  await expect(open(page, "When you type")).toHaveCount(0);
+  await expect(page.locator(":focus")).toHaveCount(1);
+});
+
+test("in a browser without close watchers, Back and the controls outside a place each do one thing", async ({ page }) => {
+  await page.addInitScript(() => { delete (window as { CloseWatcher?: unknown }).CloseWatcher; });
+  await launch(page, "#/");
+  await main(page).getByRole("link", { name: "What should the app do?", exact: true }).click();
+  await place(page, "Permissions").click();
+  await page.evaluate(() => history.back());
+  await expect(open(page, "Permissions")).toHaveCount(0);
+  expect(hashOf(page)).toBe("#/phone");
+  await place(page, "Permissions").click();
+  await main(page).getByRole("button", { name: /^Filters/ }).click();
+  await expect(page.getByRole("dialog", { name: "Filters" })).toBeVisible();
+  await page.waitForTimeout(200);
+  await page.evaluate(() => history.back());
+  await expect(page.getByRole("dialog", { name: "Filters" })).toBeHidden();
+  await expect(open(page, "Permissions")).toHaveCount(0);
+  expect(hashOf(page)).toBe("#/phone");
+  await place(page, "Permissions").click();
+  await main(page).getByRole("button", { name: "Back", exact: true }).click();
+  await expect.poll(() => hashOf(page)).toBe("#/");
+  await page.waitForTimeout(200);
+  expect(hashOf(page)).toBe("#/");
+});
+
+test("with an app's details on show, Escape closes the place opened last, then the details", async ({ page }) => {
+  test.skip(!isWide(page), "wide layout");
+  await launch(page, "#/phone");
+  await appRows(page).first().click();
+  await expect(sheet(page)).toBeVisible();
+  await place(page, "Permissions").click();
+  await page.keyboard.press("Escape");
+  await expect(open(page, "Permissions")).toHaveCount(0);
+  await expect(sheet(page)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(sheet(page)).toBeHidden();
+});
+
 test("on a wide screen the phone stays in view while the list scrolls, and leaves room for an app's details", async ({ page }) => {
   test.skip(!isWide(page), "wide layout");
   await launch(page, "#/phone");
@@ -236,7 +288,10 @@ test("on a wide screen the phone stays in view while the list scrolls, and leave
   await expect(place(page, "Permissions")).toBeInViewport({ ratio: 1 });
   await appRows(page).last().click();
   await expect(sheet(page)).toBeVisible();
-  expect((await appRows(page).first().boundingBox())?.width).toBeGreaterThan(240);
+  for (const [width, height] of [[1280, 800], [1200, 1100], [1920, 1080], [1100, 900]] as const) {
+    await page.setViewportSize({ width, height });
+    await expect.poll(async () => (await appRows(page).first().boundingBox())?.width, `the list at ${width} × ${height}`).toBeGreaterThan(260);
+  }
 });
 
 test("a place comes from where the thing comes from, and with reduced motion it is simply there", async ({ page }) => {
