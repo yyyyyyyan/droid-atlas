@@ -404,16 +404,16 @@ Saved → Export to Obtainium. A second file, for Obtainium's own import
   not in the file.
 - The address is `importSource` in `links.ts`, the same as in "Add to
   Obtainium", with one exception: releases on GitHub go only with the package id
-  a reading of a release states. Without one a confirmed store listing goes
-  (docs/ARCHITECTURE.md § External links).
+  a reading of the current release states. Without one a confirmed store listing
+  goes (docs/ARCHITECTURE.md § External links).
 - The file holds what Saved holds at that moment, whatever the page's search
   and filters show. An app saved under a retired id is in it as the app the
-  redirect leads to.
+  redirect leads to, unless that is a neighbor (docs/ARCHITECTURE.md § State and restoration).
 - The panel names each app left out, with the reason:
   - no source the catalog confirms: no GitHub release with an APK, and no live
     listing of the app itself;
-  - a released APK whose package id no reading states, or a repository that
-    ships several apps, and no confirmed listing to take instead;
+  - a current release nobody has read, or a repository that ships several apps,
+    and no confirmed listing to take instead;
   - an id another saved app has;
   - a guide or link, which is no app. Its details have no "Add to Obtainium"
     either.

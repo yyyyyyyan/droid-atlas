@@ -161,7 +161,11 @@ canonical repository, source + listing URL), and reuses that id. A new app gets
 an id from its package id, else its repository, else a slug of its first
 listing, made unique by a short hash of its key rather than by list position.
 When an id must be retired (a merge, a split, a removal) the old id is written
-to `Catalog.redirects`, pointing at its successor or at null. The app resolves
+to `Catalog.redirects`, pointing at its successor or at null. A successor has
+a package id of the retired app, or took over its repository or listing since
+the previous catalog. An app that had them already is a neighbor, and so is one
+whose known package ids all differ. In a repository of several apps, neither the
+repository nor a listing that only links it counts. The app resolves
 saved apps, deep links and its last place through `redirects`. The share of ids
 that are new or retired in one build is a validation gate.
 
@@ -425,7 +429,11 @@ the day, and the few facts a sentence about it needs: how many tiles and
 widgets, the Tasker roles, the narrowest content type that matched. A file from
 GitHub also has the package id its manifest states (`read.package`), which the
 export to Obtainium needs (§ External links) and nothing else in the catalog
-states. A build without it names no release's id as certain. The answers
+states. The id is there only when the file is of the release the catalog names:
+the same tag, not published again since the reading. The job keeps an older
+reading until the newer file is read. That one still answers, under its own
+version, and leaves the id out. A build without it names no release's id as
+certain. The answers
 stand in the order of the atlas's apps and have no app id: the part is loaded
 before the first view, and the ids were half of its size. A missing
 or unreadable store leaves the part out, an invalid entry leaves itself out,
@@ -1102,7 +1110,10 @@ are checked by hand on a phone: no automated test can prove them.
   id change and lets an import merge rather than overwrite. The repository
   finds a saved app only while one entry has it, it is not marked
   `multiPackage`, and no package id known on both sides differs; otherwise
-  another app of the project would take the saved one's place. An app nothing
+  another app of the project would take the saved one's place. A redirect is
+  held to the same: an older catalog may have one that leads to a neighbor. It
+  is not followed where the package ids differ, or where the repository of
+  several apps is all that is known in common. An app nothing
   finds is listed under "No longer in the catalogs" by its own package id.
 - `lastVisit` is the one date Saved keeps: the build time of the catalog on
   screen when Saved was last opened. It is read once, at the first visit to
@@ -1155,7 +1166,7 @@ so the rule gives nothing for it, whatever its repository releases.
 The exported file follows the same rule and asks for more in one place. An
 import replaces what Obtainium holds under the same id, settings included, so a
 wrong id would overwrite another app's entry. The file therefore gives a
-repository only with the id a reading of one of its releases states
+repository only with the id a reading of its current release states
 (`read.package`, § Abilities), and never for a repository of several apps. The
 catalog's own ids come from store listings, which say nothing of the APK on
 GitHub. Without such a reading the file gives the confirmed listing, and with
@@ -1277,7 +1288,9 @@ included. The script of a first view has a limit of its own beside it
 (`FIRST_VIEW_JAVASCRIPT_BUDGET_KB`): the one the page names, with what it
 imports outright. The figure `pnpm build` prints
 comes from the bundler's own compressor and runs about one percent
-higher for the same file (79.46 against 78.67 kB on 2026-11-17).
+higher for the same file (79.46 against 78.67 kB on 2026-11-17). Each limit is
+the lowest whole number that holds: on 2026-12-25 the scripts together measure
+104.88 kB and a first view's 87.22.
 
 | | Budget |
 |---|---|

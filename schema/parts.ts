@@ -202,7 +202,7 @@ export interface PackageRead extends AbilityProof {
   from: "fdroid" | "github";
   /** ISO date of the reading. */
   on: string;
-  /** For a file of a GitHub release, the package id its manifest states: the one certain id of what the repository releases. Absent for F-Droid's, whose id is the listing's, and in builds that did not state it. */
+  /** For a file of a GitHub release, the package id its manifest states: the one certain id of what the repository releases. Absent when the reading is of an earlier release than the catalog names, for F-Droid's, whose id is the listing's, and in builds that did not state it. */
   package?: string;
   /** Distinct permission names the package asks for; absent when they were not read, and then it is no source for "never asks for". */
   permissions?: number;

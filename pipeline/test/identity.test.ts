@@ -253,6 +253,19 @@ test("rule 2 is stated on the app: its repository ships several, whether or not 
   assert.ok(result.apps.every((app) => !app.repo || app.repo.multiPackage === true || !("multiPackage" in app.repo)), "absent, never false");
 });
 
+test("an app that leaves a repository of several is redirected to none of the others, whichever index names them", () => {
+  const suite = { sourceCode: "https://github.com/ex/suite" };
+  const calendar = entry({ name: "Calendar", url: "https://calendar.example.org/", channels: [fdroidLink("org.ex.calendar")] });
+  const before = run({ entries: [entry({ name: "Suite", url: "https://github.com/ex/suite" }), calendar], fdroid: { "org.ex.calendar": {} } });
+  const after = identify({
+    entries: [calendar], categories: SOURCE_CATEGORIES, fdroid: fakeIndex("fdroid", { "org.ex.calendar": suite, "org.ex.mail": suite }), izzy: fakeIndex("izzy", {}), github: fakeGithub(),
+    previous: { apps: before.apps, redirects: {} }, overrides: NO_OVERRIDES,
+  });
+  assert.equal(appOf(after, "Calendar").repo?.multiPackage, true);
+  assert.deepEqual(after.apps.map((app) => app.id), ["org.ex.calendar"]);
+  assert.deepEqual(after.redirects, { "github-ex-suite": null });
+});
+
 test("rule 2 counts what an index names at a repository's previous address, whichever way the pipeline knows of the rename", () => {
   const source = (repo: string) => ({ sourceCode: `https://github.com/ex/${repo}` });
   const result = run({

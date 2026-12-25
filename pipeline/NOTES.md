@@ -284,7 +284,8 @@ ARCHITECTURE.md § Identity rules 1–9 are implemented as written (rules 5 and
   base both get suffixes; neither wins by position.
 - A previous id with no successor redirects to `null`; one whose app merged
   into another redirects to the survivor; older redirects are followed so every
-  redirect points at a live id or `null`.
+  redirect points at a live id or `null`. The survivor was in the previous build
+  too, so a repository or listing it had there proves no merge (`tookOver`).
 - Churn = (new + retired) / previous apps. With nothing published yet, every
   local build so far is `--bootstrap`.
 
@@ -708,7 +709,9 @@ the documents leave open:
   that the package's own list is behind the answers and is the one to quote.
 - **A file of a GitHub release has its package id in the part**, though it
   repeats the catalog's where that has the same one. Its absence then means
-  that no release was read, in every build.
+  that nobody has read the release the catalog names, in every build. A release
+  published again under its tag after the reading counts as unread, and the job,
+  which goes by the tag, does not read it again.
 - **`ACCESS_MEDIA_LOCATION` is not location.** It reads where a photo was
   taken, not where the phone is.
 - **A widget needs both of what Android asks for**: a receiver of
