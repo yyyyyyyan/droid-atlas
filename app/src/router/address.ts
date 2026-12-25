@@ -81,8 +81,8 @@ export function pathFor(hash: string, standing: Standing): string {
   return canonicalPath(parseHash(hash), standing).replace(/#.*/, "");
 }
 
-/** The built page's links lead from the site's root; a page `path` deep needs them to climb first. */
+/** The built page's links lead from the site's root; a page `path` deep needs them to climb first. Only a link's own attributes change: a source's text may begin with "./" too. */
 export function climb(html: string, path: string): string {
   const up = "../".repeat(path.split("/").length - 1);
-  return up ? html.replaceAll('="./', `="${up}`) : html;
+  return up ? html.replace(/(\s(?:href|src)=")\.\//g, `$1${up}`) : html;
 }

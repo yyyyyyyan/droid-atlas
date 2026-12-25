@@ -298,6 +298,16 @@ describe("hostile names and texts", () => {
     expect(html).toContain("$&amp; $&#39; $`");
   });
 
+  test("a text that begins or goes on like a relative address is written as it is, in the tags and in the page", () => {
+    const text = './run.sh starts it, as href="./run.sh" does';
+    const html = render(source([make({ id: "org.a", name: "./A", summary: { value: text, origin: "fdroid" }, index: [index("fdroid", "org.a")] })]), "app/org.a");
+    expect(html).toContain(`<meta name="description" content="${escape(text)}">`);
+    expect(html).toContain(`<meta property="og:description" content="${escape(text)}">`);
+    expect(html).toMatch(/<meta property="og:title" content="\.\/A · /);
+    expect(html).toContain(`<p class="sheet-summary" dir="auto">${escape(text)}</p>`);
+    expect(html).toContain('<script src="../theme.js">');
+  });
+
   test.each(["constructor", "toString", "__proto__"])("a license, an icon's license and an anti-feature called %s are written as they are", (word) => {
     const id = "org.a";
     const from: EntrySource = {

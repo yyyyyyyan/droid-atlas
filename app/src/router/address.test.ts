@@ -109,6 +109,7 @@ test("a page's links climb as many levels as its address is deep", () => {
   const html = '<link href="./theme.js"><a href="./#/">';
   expect(climb(html, "")).toBe(html);
   expect(climb(html, "phone")).toBe(html);
+  expect(climb('<meta content="./run.sh"><img src="./a.png">', "app/a")).toBe('<meta content="./run.sh"><img src="../a.png">');
   expect(climb(html, "app/a")).toBe('<link href="../theme.js"><a href="../#/">');
   expect(climb(html, "app/a/")).toBe('<link href="../../theme.js"><a href="../../#/">');
   expect(new URL("../theme.js", "https://example.org/sub/path/app/org.a").href).toBe("https://example.org/sub/path/theme.js");
