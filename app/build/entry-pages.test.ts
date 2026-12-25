@@ -220,6 +220,18 @@ describe("hostile names and texts", () => {
     expect(html).toContain("$&amp; $&#39; $`");
   });
 
+  test.each(["constructor", "toString", "__proto__"])("a license, an icon's license and an anti-feature called %s are written as they are", (word) => {
+    const id = "org.a";
+    const from: EntrySource = {
+      ...source([make({ id, name: "A", icon: "icons/0123456789abcdef.webp", summary: { value: "Text.", origin: "fdroid" }, index: [{ ...index("fdroid", id), antiFeatures: [word] }], licenses: [{ value: word, origin: "fdroid" }] })]),
+      icons: iconsByApp([{ file: "", fileLarge: "", app: id, name: "A", rule: "fdroid-index", original: { url: "", sha256: "" }, revision: null, retrieved: "", author: "Ann", license: word, project: null, changes: "" }]),
+      hasLicenseText: () => false,
+    };
+    const html = render(from, "app/org.a");
+    expect(html).toContain(` · App: ${word} · `);
+    expect(html).toContain(`<p class="credit">Icon: Ann · F-Droid · ${word}</p>`);
+  });
+
   test("the structured data parses back to the name", () => {
     const json = /<script type="application\/ld\+json">([\s\S]*?)<\/script>/.exec(render(source([hostile]), "app/org.a"))?.[1] ?? "";
     const crumbs = JSON.parse(json) as { itemListElement: { name: string; item: string }[] };

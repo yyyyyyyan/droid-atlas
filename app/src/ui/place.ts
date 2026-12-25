@@ -13,6 +13,8 @@
  * keeps its color from build to build.
  */
 
+import { ownValue } from "../../../schema/join.ts";
+
 export interface Tone {
   /** OKLCH hue in degrees. */
   h: number;
@@ -49,7 +51,7 @@ export function fallbackTone(regionId: string): Tone {
 
 export function toneOf(regionId: string | null | undefined): Tone {
   if (!regionId) return NEUTRAL_TONE;
-  return Object.hasOwn(REGION_TONES, regionId) ? REGION_TONES[regionId] ?? NEUTRAL_TONE : fallbackTone(regionId);
+  return ownValue(REGION_TONES, regionId) ?? fallbackTone(regionId);
 }
 
 /** Inline custom properties that tint a `.place` element with a region's tone. Null gives the neutral tone. */

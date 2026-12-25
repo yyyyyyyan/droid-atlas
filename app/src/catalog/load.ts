@@ -9,6 +9,7 @@
  * turns a manifest into a `Catalog`.
  */
 
+import { ownValue } from "../../../schema/join.ts";
 import { CATALOG_SCHEMA_VERSION, detailsShard, type Catalog, type CatalogVersion, type DetailsEntry, type DetailsShard, type Origin } from "./schema.ts";
 import type { IconRecord, Manifest, ManifestFile, PackagesPart, PartHeader } from "../../../schema/parts.ts";
 import type { AndroidStatements } from "./permissions.ts";
@@ -270,7 +271,7 @@ export function createOnDemand(build: LoadedBuild, fetcher: Fetch = fetch, diges
     const file = detailFiles.find((candidate) => candidate.path === path);
     if (!file) return null;
     const content = await listed(file);
-    const entry = isRecord(content) && Object.hasOwn(content, appId) ? (content as DetailsShard)[appId] : undefined;
+    const entry = isRecord(content) && ownValue(content as DetailsShard, appId);
     return isRecord(entry) ? entry : null;
   };
 
@@ -282,7 +283,7 @@ export function createOnDemand(build: LoadedBuild, fetcher: Fetch = fetch, diges
     const caps: Record<string, number> = {};
     if (isRecord(given)) {
       for (const name of names) {
-        const cap = Object.hasOwn(given, name) ? given[name] : undefined;
+        const cap = ownValue(given, name);
         if (typeof cap === "number" && Number.isInteger(cap) && cap >= 1 && cap <= 1000) caps[name] = cap;
       }
     }

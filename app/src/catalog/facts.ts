@@ -14,6 +14,7 @@
  * side by side and never added together or ranked against each other.
  */
 
+import { ownValue } from "../../../schema/join.ts";
 import { androidVersion, compactNumber, fileSize, formatDate, formatDateRange, parseTime, plural, shortDate, timeAgo } from "../lib/format.ts";
 import { ABILITIES, abilityLabel, answerOf, choiceLabel, declaredWords, ownPermissions, quotedIndex, type AbilityId, type RowWords } from "./abilities.ts";
 import { isBareLicense, licenseTerms, ownerLabel, repositoryOwner } from "./fact-tokens.ts";
@@ -70,7 +71,7 @@ export function antiFeatureLabel(model: Model, id: string): string {
 }
 
 function antiFeatureShort(model: Model, id: string): string {
-  return ANTI_FEATURE_SHORT[id] ?? antiFeatureLabel(model, id);
+  return ownValue(ANTI_FEATURE_SHORT, id) ?? antiFeatureLabel(model, id);
 }
 
 /** How a paid app is paid for, in the most specific wording a source gives. */
@@ -668,10 +669,10 @@ function indexFacts(model: Model, entry: Entry, facts: Fact[]): void {
   });
   each((index, source) => {
     /* A catalog built before reasons were kept has none. */
-    const reasons: Partial<Record<string, string>> = index.antiFeatureReasons ?? {};
+    const reasons: Record<string, string> = index.antiFeatureReasons ?? {};
     for (const id of index.antiFeatures) {
       const feature = model.antiFeatures.get(id);
-      const reason = Object.hasOwn(reasons, id) ? reasons[id] : undefined;
+      const reason = ownValue(reasons, id);
       state(facts, `anti-${id}`, "Anti-feature", "caution", antiFeatureLabel(model, id), source, feature ? antiFeatureMeaning(feature, index.origin) : null, reason ?? null);
     }
   });

@@ -17,6 +17,7 @@
 
 import type { ComponentChildren } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { ownValue } from "../../../schema/join.ts";
 import { iconOwner, iconSourceWords } from "../catalog/credits.ts";
 import { abilitiesFor, detailsSource, factLinkName, factsFor, hasStatistics, licenseLinks, ownerOthers, pricingLabel, privilegeWarning, sheetChips, statisticsFor, type Fact, type FactLink, type Statistics, valueLink } from "../catalog/facts.ts";
 import type { DetailsRead, IconRecord } from "../catalog/load.ts";
@@ -328,7 +329,7 @@ function ListingBlock({ listing, entry }: { listing: Listing; entry: Entry }) {
       )}
       {listing.tags.length > 0 && (
         <p class="listing-tags">
-          {listing.tags.map((tag) => <span key={tag} class={`fchip ${tag === "recommended" ? "fchip-neutral" : "fchip-caution"}`}>{TAG_LABELS[tag] ?? tag}</span>)}
+          {listing.tags.map((tag) => <span key={tag} class={`fchip ${tag === "recommended" ? "fchip-neutral" : "fchip-caution"}`}>{ownValue(TAG_LABELS, tag) ?? tag}</span>)}
         </p>
       )}
       <dl class="listing-facts">

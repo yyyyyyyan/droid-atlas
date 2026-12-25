@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { formatDate, formatDay } from "./format.ts";
+import { formatDate, formatDay, licenseName } from "./format.ts";
 
 /** The daily build runs at about 01:30 UTC: still the evening before in the Americas. */
 const BUILT = Date.parse("2026-11-17T01:30:49.758Z");
@@ -30,5 +30,15 @@ describe("a catalog's date is the day it was built where the reader is", () => {
   it("leaves a calendar day as the day it names, wherever the reader is", () => {
     process.env.TZ = "America/Sao_Paulo";
     expect(formatDate(Date.parse("2026-11-16"))).toBe("Nov 16, 2026");
+  });
+});
+
+describe("a license as people write it", () => {
+  it("has the short form of the ones that have one", () => {
+    expect(licenseName("GPL-3.0-or-later")).toBe("GPL-3.0 or later");
+  });
+
+  it("is what the source wrote for any other, the names every object inherits included", () => {
+    for (const stated of ["MIT", "constructor", "toString", "__proto__", "hasOwnProperty", ""]) expect(licenseName(stated)).toBe(stated);
   });
 });
