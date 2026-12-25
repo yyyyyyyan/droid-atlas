@@ -53,3 +53,27 @@ export function phonePlaces(vocabulary: Vocabulary, scope: readonly Entry[], que
     return { id, choices, on: choices.filter((choice) => choice.on).map((choice) => choice.id), count: apps.length, apps };
   });
 }
+
+/** Where a closed place shows apps, and how many it has room for. */
+export interface Shelf {
+  id: string;
+  apps: readonly Entry[];
+  room: number;
+}
+
+/**
+ * The apps each shelf shows. An app stands on one shelf as long as the others
+ * have apps left, and the shelf with the fewest to choose from chooses first;
+ * a shelf that runs out shows some that stand elsewhere too.
+ */
+export function shownOnce(shelves: readonly Shelf[]): Map<string, Entry[]> {
+  const taken = new Set<Entry>();
+  const shown = new Map<string, Entry[]>();
+  for (const { id, apps, room } of [...shelves].sort((a, b) => a.apps.length - b.apps.length)) {
+    const own = apps.filter((entry) => !taken.has(entry)).slice(0, room);
+    const again = apps.filter((entry) => taken.has(entry)).slice(0, room - own.length);
+    for (const entry of own) taken.add(entry);
+    shown.set(id, [...own, ...again]);
+  }
+  return shown;
+}

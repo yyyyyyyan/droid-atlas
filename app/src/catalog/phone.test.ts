@@ -4,7 +4,7 @@ import type { AppAbilities, PackagesPart } from "../../../schema/parts.ts";
 import { buildVocabulary, parseQuery, runQuery } from "./filters.ts";
 import { app, catalog } from "./fixtures.ts";
 import { buildModel } from "./model.ts";
-import { phonePlaces, type PhonePlace } from "./phone.ts";
+import { phonePlaces, shownOnce, type PhonePlace } from "./phone.ts";
 import type { App } from "./schema.ts";
 
 const can = (yes: AbilityId[], unknown: AbilityId[] = []): AppAbilities => ({ yes, unknown });
@@ -92,5 +92,24 @@ describe("what each place on the drawn phone holds", () => {
     const bare = buildModel(catalog({ apps: APPS }), 0, null);
     const words = buildVocabulary(bare);
     expect(phonePlaces(words, bare.entries, parseQuery(words, {})).every((one) => one.count === 0)).toBe(true);
+  });
+});
+
+describe("which apps the closed places show", () => {
+  const [a, b, c, d] = model.entries;
+  if (!a || !b || !c || !d) throw new Error("four apps");
+  const ids = (shown: ReadonlyMap<string, readonly { app: App }[]>, id: string) => shown.get(id)?.map((entry) => entry.app.id);
+
+  test("an app stands in one place while others have more to show, and the place with the fewest chooses first", () => {
+    const shown = shownOnce([{ id: "many", apps: [a, b, c, d], room: 2 }, { id: "few", apps: [a, b], room: 1 }]);
+    expect(ids(shown, "few")).toEqual([a.app.id]);
+    expect(ids(shown, "many")).toEqual([b.app.id, c.app.id]);
+  });
+
+  test("a place that runs out shows apps that stand elsewhere, and one app stands wherever it shows", () => {
+    const shown = shownOnce([{ id: "one", apps: [a], room: 4 }, { id: "two", apps: [a, b], room: 4 }]);
+    expect(ids(shown, "one")).toEqual([a.app.id]);
+    expect(ids(shown, "two")).toEqual([b.app.id, a.app.id]);
+    expect(ids(shownOnce([{ id: "none", apps: [], room: 4 }]), "none")).toEqual([]);
   });
 });
