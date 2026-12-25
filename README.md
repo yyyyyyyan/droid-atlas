@@ -126,8 +126,8 @@ are archived.
 - **Its labels aren't its own judgments.** Closed source, paid, uses root and
   works with Shizuku are what the lists and the indexes state.
 - **What a package declares isn't a test.** An app that declares a widget may
-  have a poor one. Apps whose package hasn't been read are left out of such a
-  list, and the list says how many.
+  have a poor one. Apps with no answer are left out of such a list, and the
+  list says how many.
 - **It doesn't merge apps by name.** Two entries count as the same app only
   when a verified identifier matches, such as the app's Android package name.
   An app made from another app's code, a fork, stays a separate app.

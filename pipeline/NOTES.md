@@ -701,16 +701,17 @@ the documents leave open:
 
 - **An empty store makes no part**, as a missing one does. Permission answers
   alone, from the indexes, would offer one place of seven.
-- **An app no index lists gets a permission count** in the part, distinct
-  names as the indexes count them, so its details need not say "Unknown"
-  beside answers about its permissions.
+- **An app whose permissions were read gets a permission count** in the part,
+  distinct names as the indexes count them. The count is also how the app knows
+  that the package's own list is behind the answers and is the one to quote.
 - **`ACCESS_MEDIA_LOCATION` is not location.** It reads where a photo was
   taken, not where the phone is.
 - **A widget needs both of what Android asks for**: a receiver of
   `APPWIDGET_UPDATE` and the file its `meta-data` names. Shortcuts likewise
   need a launcher activity. A half declaration shows nothing on a phone.
-- **One answer keeps the index's rule.** The internet facet of an app an index
-  lists counts a declaration capped at an old Android version as asking.
+- **The internet facet keeps the index's rule.** It counts a declaration capped
+  at an old Android version as asking; the ability does not. The report names
+  the facet's figure by its source, beside the table of answers.
 - **Not read:** whether `<application>` itself is disabled, and the
   `requiredFeature` attributes of a permission.
 

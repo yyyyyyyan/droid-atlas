@@ -325,6 +325,13 @@ neither fail nor delay a catalog.
   earlier reading until then. About 1,110 packages qualify, so at 200 a run a
   change of format takes six scheduled runs, six days, to reach them all; new
   releases in those days come first and can add a run.
+- **All at once.** A run started by hand with a cap of 1200 is bound by its 40
+  minutes instead. A package takes four to five requests and a host gets one a
+  second, so 40 minutes, 2,400 requests, hold 480 to 600 packages of a host.
+  F-Droid and GitHub are read side by side: 960 to 1,200 packages when both
+  have as many waiting, fewer when one runs out first. So one run reads most
+  packages and a second reads the rest, on the same day. The command takes a
+  cap of up to 2000.
 - **What it reports.** The run's summary states counts only: read, skipped
   (one count per rule), failed (one count per kind), carried over and
   dropped. A run that stops prints the stage it stopped at and the class of
@@ -360,8 +367,9 @@ shows, and how yes, no or unknown follows from a package reading.
 - **A share target** counts when Android would offer it for one shared item:
   its filter names `SEND`, has the `DEFAULT` category, and names no scheme,
   since shared content has no address to match. A reading of format 1 does not
-  say the last two, so its share targets count without them. An action for
-  selected text has to take `text/plain`.
+  say the last two, so it never gives a yes: a target that may count is
+  unknown, and none for the type is no. An action for selected text has to take
+  `text/plain`.
 - **Content types** match with a wildcard on either side, as Android matches
   them: `image/png` and `*/*` both take a photo.
 - **Permissions.** A permission declared only up to an Android version before
@@ -371,11 +379,18 @@ shows, and how yes, no or unknown follows from a package reading.
   permission up to Android 11", never "no camera permission". The app's own
   permissions, named under its package id, never count. Contacts includes
   `GET_ACCOUNTS`, which Android puts in the same prompt.
-- **Who answers for permissions.** Where F-Droid or IzzyOnDroid lists the app,
-  the permissions the index states; where both do, one that asks decides.
-  Where neither does, the package. `no-internet` is one filter with one
-  count: `Facets.noInternet` where an index lists the app, which counts a
-  capped declaration as asking, and the package's answer for every other app.
+- **Who answers for permissions.** Every list there is: F-Droid's,
+  IzzyOnDroid's, and the package's own when it was read in the current format.
+  They can be of different versions. One that asks makes the answer no, all of
+  them have to say "never" for a yes, and anything else is unknown.
+- **One answer for the internet.** `no-internet` follows the same rule, and the
+  filter, the chip, the lens and every count use it. Where an index's list is
+  cut short, its own statement about the internet (`declaresInternet`) stands
+  for it. `Facets.noInternet`, what the indexes alone state, decides only in a
+  build without the part.
+- **Who is quoted.** A row and the details name one source: the package with
+  its version when its permissions were read, else the first index that lists
+  the app, by name and without a version. `until` is of the list quoted.
 - **Whose reading.** An app takes the reading of the package F-Droid lists for
   it, else of its repository's latest release (`ownerOf`, `readingOwner`). A
   repository can ship several apps, so a release's file is an app's only when
@@ -391,6 +406,15 @@ or unreadable store leaves the part out, an invalid entry leaves itself out,
 and the build report says which. The catalog's shape does not change, so an
 installed app from before the part does not ask for it, and an app that meets
 a build without it offers no abilities.
+
+**What has answers at first.** Readings of format 1 answer `tile` and `tasker`
+in full, since a tile and a plug-in need nothing that format lacks. They say no
+or unknown to the five share abilities, never yes. The other nine that are not
+about permissions are unknown until a package is read again. The six about
+permissions have answers from the first build for every app F-Droid or
+IzzyOnDroid lists. An ability no app has a yes to is not offered, so the choices
+at first are quick settings, Tasker and permissions; the rest appear as packages
+are read (§ The package readings job).
 
 ### Validation gates
 
@@ -551,7 +575,7 @@ Hash routes, so the app runs from any static host and any sub-path.
 | `#/region/<id>` | A region: its categories and apps |
 | `#/cat/<id>` | One category |
 | `#/lens/<id>` | Apps sharing one verified fact |
-| `#/all` | Every app, by name, reached from the count on Explore and from "Find by what it does", which opens its choices on arrival; the guides and sites are links and are not in it |
+| `#/all` | Every app, by name, reached from the count on Explore and from "What should the app do?" there, which opens its choices on arrival; the guides and sites are links and are not in it |
 | `#/search?q=&f=&sort=` | Combinable filters, pins |
 | `#/saved` | Saved apps |
 | `#/about`, `#/about/<page>` | About; sources and licenses, icon credits, data health, third-party notices |
@@ -593,20 +617,30 @@ An app list opens with the question that leads to the choices, "What should
 the app do?", or, once one is in force, with the sentence they make
 (`sentenceFor` in `catalog/abilities.ts`): the count, a region or category and
 a search text where they are in force, and a phrase for each ability. Each
-phrase is the control that takes its choice away. Other filters stay chips,
+phrase is the control that takes its choice away. A lens page's own ability is
+a phrase too: taking it away leads to `#/all` with everything else in force kept,
+a replace with a new entry id (§ History rules, 3). Other filters stay chips,
 and so do more than three places. While a query is typed on a phone the
 sentence gives way to chips, so that the results stay under the field.
 
+Explore asks the same question in the same words, as a link that leads to the
+choices.
+
 The choices are the first groups of the filter panel, by place on the phone,
-with the panel's own counts. The sentence stands over them. On a wide screen
+with the panel's own counts. The sentence stands over them, and its phrases can
+be taken away there too, except the page's own. On a wide screen
 the panel stands at the side of the window over a page left bright, so the
 list is seen to change beside it.
 
 One line above the rows says whose word the answers are and how many apps have
-none (`abilityNote`; `COPY.md`). A row says on its last line what the package
-declares behind each ability in force, and of which version. An app's details
+none (`abilityNote`; `COPY.md`). A row says on its last line what is declared
+behind each ability in force, after the source it quotes: "1.0 declares 9
+switches (tiles)", "F-Droid lists no camera permission". An app's details
 list what the version read can do, with the version, the source and the day
-once, and each line leads to its list.
+once, and each line leads to its list. Where the package's count of permissions
+differs from an index's, the Permissions row has a line for each. Permissions an
+app names under its own package id count in the figure, which is the source's,
+and not against `no-permissions`; the row then says they are the app's own.
 
 #### Facts that lead to lists
 

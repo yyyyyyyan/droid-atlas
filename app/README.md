@@ -664,7 +664,8 @@ of the entry last shown, or
 to the page when that row is no longer rendered. Dialogs return focus to the
 control that opened them. Taking a phrase out of the sentence over a list
 moves focus to the phrase that takes its place, else to the control that adds
-one, else to the question. The filter panel opened from the search field's
+one, else to the question; in the filter panel, to its title when no phrase is
+left. The filter panel opened from the search field's
 button returns it to the Filters button in the bar, since the field's own
 button is gone once the field is left.
 

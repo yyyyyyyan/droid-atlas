@@ -168,6 +168,11 @@ and never ask for the internet."
   it: "9 switches (tiles)", "photo sharing (image/*)".
 - What a package declares is said as declared. "Never asks for the camera" is
   true of the permissions; nothing claims that an app works, or is safe.
+- A row says who declares it: "4.1.0 declares 9 switches (tiles)" of the version
+  read, "F-Droid lists no camera permission" of an index. A version never stands
+  beside an index's statement, which may be of another one.
+- The way in is one question, "What should the app do?", in the same words on
+  Explore, over a list and over the choices.
 
 The answers rest on someone's statement, so the list says whose, by the rule
 above: "The apps’ packages state this, so 473 apps with no answer are left
@@ -175,8 +180,8 @@ out." Where a choice is about permissions, F-Droid and IzzyOnDroid state it
 too, and are named: "F-Droid, IzzyOnDroid and the apps’ packages state this,
 so 12 apps with no answer are left out."
 
-- The number is of apps with no answer, not of apps that answer no: a package
-  nobody read, or one whose manifest leaves it open.
+- The number is of apps with no answer, not of apps that answer no: nobody
+  states anything of them, or what is stated leaves it open.
 - An app that answers no to one choice is not counted, whatever is unknown of
   the others: it would be left out all the same.
 
