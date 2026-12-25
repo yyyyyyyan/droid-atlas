@@ -937,8 +937,10 @@ four of the seven, so the card is a PNG. The other choices:
 
 The card's text is drawn as outlines from the font files the site serves. The
 image library's own text cannot read those files and silently takes a font of
-the machine. A name with a letter the fonts lack is left off its card, and
-the category stands in its place. A card is named by the hash of its bytes,
+the machine. A letter the fonts lack is drawn as one that looks the same ("DAVx⁵"
+as "DAVx5"), and a last part in brackets that they lack is left out. A name that
+still has such a letter is left off its card, and the category stands in its
+place. A card is named by the hash of its bytes,
 so a changed card has a new address and no chat app shows an old one. 1,369
 cards take 13 seconds and 27 MB. Nearly all of that is the image library's
 work, so with `--card-store` a picture is kept from one run to the next and

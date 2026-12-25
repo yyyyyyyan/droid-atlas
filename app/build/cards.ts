@@ -114,6 +114,24 @@ function runs(fonts: Font[], text: string): { font: Font; text: string }[] | nul
   return found;
 }
 
+/**
+ * A name in letters the card's fonts have: "DAVx⁵" as "DAVx5", the Greek mu of
+ * "μlogger" as the micro sign, which looks the same, and "Stroke Input Method
+ * (筆畫輸入法)" without the part in brackets. Null when that leaves a letter out.
+ */
+export function drawable(text: string): string | null {
+  const fonts = typefaces().display;
+  const plain = (part: string): string => [...part.normalize("NFC")].map((letter) => {
+    if (runs(fonts, letter)) return letter;
+    const other = letter === "\u03bc" ? "\u00b5" : letter.normalize("NFKC");
+    return runs(fonts, other) ? other : letter;
+  }).join("");
+  const whole = plain(text.replace(/\s+/g, " ").trim());
+  if (runs(fonts, whole)) return whole;
+  const rest = whole.replace(/\s*[(（][^()（）]*[)）]\s*$/, "");
+  return rest !== "" && runs(fonts, rest) ? rest : null;
+}
+
 function width(fonts: Font[], text: string, size: number): number {
   return (runs(fonts, text) ?? []).reduce((sum, run) => sum + run.font.layout(run.text).positions.reduce((all, at) => all + at.xAdvance, 0) * (size / run.font.unitsPerEm), 0);
 }
@@ -212,8 +230,8 @@ function picture(content: string, store?: CardStore): Promise<Buffer> {
 export function drawCard({ over, title, corner, region }: CardText, store?: CardStore): Promise<Buffer> {
   const { display, ui } = typefaces();
   const above = over !== null && runs(ui, over) ? over : null;
-  const named = runs(display, title.replace(/\s+/g, " ").trim()) !== null;
-  const { size, lines } = fitTitle(named ? title : above ?? PRODUCT_NAME);
+  const named = drawable(title);
+  const { size, lines } = fitTitle(named ?? above ?? PRODUCT_NAME);
   const left = EDGE + PAD;
   let y = EDGE + PAD + 30;
   let text = "";
