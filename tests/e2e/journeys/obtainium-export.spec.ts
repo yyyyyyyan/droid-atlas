@@ -7,7 +7,7 @@ import { expect, test } from "../lib/fixtures.ts";
 import type { App, AtlasApp } from "../lib/catalog.ts";
 import { serveChanged } from "../lib/inject.ts";
 import { NO_FACTS, SOURCE_EXAMPLES } from "../lib/source-examples.ts";
-import { build, requireShape, SYNTHETIC } from "../lib/pick.ts";
+import { build, needs, requireShape } from "../lib/pick.ts";
 import { obtainiumFile, obtainiumLink, obtainiumSource } from "../lib/links-oracle.ts";
 import { ANDROID_CHROME_UA, countStatus, FIREFOX_ANDROID_UA, launch, resultList, seedStorage, sheet } from "../lib/app.ts";
 
@@ -22,11 +22,8 @@ const fromStore = goes.find((app) => !addressOf(app).startsWith("https://github.
 const noId = build.apps.find((app) => obtainiumFile(app) === "id");
 const noSource = build.apps.find((app) => obtainiumFile(app) === "source");
 
-/** Package readings are optional, and without them no release has a certain id. The synthetic catalog always has them. */
-function requireReadings(): void {
-  if (SYNTHETIC) expect(Boolean(fromGithub), "the synthetic catalog has readings of releases").toBe(true);
-  else test.skip(!fromGithub, "no reading states the id of a release");
-}
+/** Package readings are optional, and without them no release has a certain id. */
+const requireReadings = (): void => needs(Boolean(fromGithub), "release whose id a reading states");
 
 interface File { schemaVersion: number; apps: Record<string, unknown>[] }
 
@@ -58,7 +55,7 @@ async function tabTo(page: Page, target: Locator): Promise<void> {
 
 test("by keyboard alone: three saved apps, one that cannot go, and a file that agrees with the catalog", async ({ page }) => {
   requireReadings();
-  requireShape(Boolean(fromGithub && fromStore && noId), "app with releases and an id, app from a store, app with no id");
+  needs(Boolean(fromGithub && fromStore && noId), "app with releases and an id, app from a store, app with no id");
   if (!fromGithub || !fromStore || !noId) return;
   await seedStorage(page, saved([fromGithub, fromStore, noId], { note: "private words", noteAt: 1_700_000_000_001 }));
   await launch(page, "#/saved");
@@ -116,7 +113,7 @@ test("every app of the catalog saved at once: each goes or is named with its rea
 });
 
 test("details opened from the line of an app left out give focus back to that line, and those opened from its row to the row", async ({ page }) => {
-  requireShape(Boolean(noId && noSource), "app with no id, app with no source");
+  needs(Boolean(noId && noSource), "app with no id, app with no source");
   if (!noId || !noSource) return;
   await seedStorage(page, saved([noId, noSource]));
   await launch(page, "#/saved");
@@ -145,7 +142,7 @@ test("details opened from the line of an app left out give focus back to that li
 
 test("the line on what to do in Obtainium goes with the file it was about, and Undo does not bring it back", async ({ page }) => {
   requireReadings();
-  requireShape(Boolean(fromGithub && fromStore && noSource), "app with releases and an id, app from a store, app with no source");
+  needs(Boolean(fromGithub && fromStore && noSource), "app with releases and an id, app from a store, app with no source");
   if (!fromGithub || !fromStore || !noSource) return;
   await seedStorage(page, saved([fromGithub, fromStore, noSource]));
   await launch(page, "#/saved");
@@ -213,7 +210,7 @@ test("with nothing saved there is no export", async ({ page }) => {
 });
 
 test("with nothing that can go there is no file, only the reason", async ({ page }) => {
-  requireShape(Boolean(noSource), "app with nothing Obtainium can track");
+  needs(Boolean(noSource), "app with nothing Obtainium can track");
   if (!noSource) return;
   await seedStorage(page, saved([noSource]));
   await launch(page, "#/saved");
@@ -230,7 +227,7 @@ for (const [name, userAgent] of [["Chrome", ANDROID_CHROME_UA], ["Firefox", FIRE
     test.use({ userAgent });
     test("offline, an app that left the catalogs is named, and the file tracks what the app's own link does", async ({ page, context }) => {
       requireReadings();
-      requireShape(Boolean(fromGithub), "app with releases and an id");
+      needs(Boolean(fromGithub), "app with releases and an id");
       if (!fromGithub) return;
       const items = [
         { id: fromGithub.id, packages: [], repo: null, savedAt: 3 },
