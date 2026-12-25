@@ -13,6 +13,7 @@ import { useServices } from "../services.ts";
 import { AppList, nounsFor } from "../ui/AppList.tsx";
 import { Icon } from "../ui/Icon.tsx";
 import { RouteLink } from "../ui/Link.tsx";
+import { Pins, usePins } from "../ui/Pins.tsx";
 import { StoreNotice } from "../ui/StoreNotice.tsx";
 import { offerUndo } from "../ui/UndoBar.tsx";
 
@@ -21,6 +22,7 @@ export function Saved() {
   const { entries, missing, notes, savedAt } = saved.view.value;
   const since = visit.since.value;
   const nouns = nounsFor(entries);
+  const pins = usePins(true);
   const marks = useMemo(() => {
     const byId = new Map<string, Chip[]>();
     for (const entry of entries) {
@@ -40,6 +42,8 @@ export function Saved() {
       </header>
 
       <StoreNotice store={saved.store} what="saved apps" fresh="an empty list" />
+
+      <Pins pins={pins} />
 
       {missing.length > 0 && (
         <section class="gone" aria-labelledby="gone-title">
