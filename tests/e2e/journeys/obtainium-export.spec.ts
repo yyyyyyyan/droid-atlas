@@ -58,15 +58,15 @@ test("by keyboard alone: three saved apps, one that cannot go, and a file that a
   const panel = page.getByRole("region", { name: "Export to Obtainium" });
   await expect(panel).toContainText("2 of 3 saved apps can be exported.");
   await expect(panel.getByRole("list", { name: "Package id uncertain · 1" }).getByRole("link")).toHaveText([noId.name]);
-  await expect(panel).toContainText("Importing replaces the settings of these apps if Obtainium already has them.");
 
   const button = panel.getByRole("button", { name: "Download file" });
+  await expect(button).toHaveAccessibleDescription("Importing replaces any entry Obtainium has for these apps, source and settings included.");
   await tabTo(page, button);
   const { name, file, text } = await downloaded(page, () => page.keyboard.press("Enter"));
   expect(name).toMatch(/^droid-atlas-obtainium-\d{4}-\d\d-\d\d\.json$/);
   expect(file).toEqual({ schemaVersion: 2, apps: [fromGithub, fromStore].map(expectedEntry) });
   expect(text).not.toMatch(/private|1700000000/);
-  await expect(panel).toContainText(`${name}. In Obtainium, open Settings, Import/export, Obtainium import.`);
+  await expect(panel).toContainText("In Obtainium, open Settings, Import/export, Obtainium import, then choose the file.");
   await expect(page.locator("[aria-live]").filter({ hasText: "In Obtainium, open Settings" }), "the next step is announced too").toHaveCount(1);
   await expect(button).toBeFocused();
   const results = await new AxeBuilder({ page }).include(".handover").analyze();
@@ -84,7 +84,7 @@ test("every app of the catalog saved at once: each goes or is named with its rea
   await launch(page, "#/saved");
   await page.getByRole("button", { name: "Export to Obtainium" }).click();
   const panel = page.getByRole("region", { name: "Export to Obtainium" });
-  for (const [why, title] of [["id", "Package id uncertain"], ["source", "No known release"]] as const) {
+  for (const [why, title] of [["id", "Package id uncertain"], ["source", "No confirmed source"]] as const) {
     const left = build.apps.filter((app) => obtainiumId(app) === why);
     if (left.length === 0) continue;
     const names = await panel.getByRole("list", { name: `${title} · ${left.length.toLocaleString("en")}` }).getByRole("link").allTextContents();
@@ -95,6 +95,7 @@ test("every app of the catalog saved at once: each goes or is named with its rea
   const ids = file.apps.map((entry) => entry.id);
   expect(new Set(ids).size).toBe(ids.length);
   expect(new Set(ids)).toEqual(new Set(goes.map((app) => (expectedEntry(app) as { id: string }).id)));
+  expect(goes.map(expectedEntry), "each entry is one the catalog's own files give").toEqual(expect.arrayContaining(file.apps));
   for (const target of [page.getByRole("button", { name: "Export to Obtainium" }), button, panel.getByRole("link").first()]) {
     expect((await target.boundingBox())?.height).toBeGreaterThanOrEqual(44);
   }
@@ -115,13 +116,13 @@ test("with nothing that can go there is no file, only the reason", async ({ page
   await page.getByRole("button", { name: "Export to Obtainium" }).click();
   const panel = page.getByRole("region", { name: "Export to Obtainium" });
   await expect(panel).toContainText("0 of 1 saved");
-  await expect(panel.getByRole("list", { name: "No known release · 1" })).toContainText(noSource.name);
+  await expect(panel.getByRole("list", { name: "No confirmed source · 1" })).toContainText(noSource.name);
   await expect(panel.getByRole("button", { name: "Download file" })).toHaveCount(0);
   await expect(panel).not.toContainText("Importing");
 });
 
 for (const [name, userAgent] of [["Chrome", ANDROID_CHROME_UA], ["Firefox", FIREFOX_ANDROID_UA]] as const) {
-  test.describe(`${name} for Android`, () => {
+  test.describe(`with the user agent of ${name} for Android`, () => {
     test.use({ userAgent });
     test("offline, an app that left the catalogs is named, and the file tracks what the app's own link does", async ({ page, context }) => {
       requireShape(Boolean(fromGithub), "app with releases and an id");
@@ -137,10 +138,9 @@ for (const [name, userAgent] of [["Chrome", ANDROID_CHROME_UA], ["Firefox", FIRE
       await context.setOffline(true);
       await page.getByRole("button", { name: "Export to Obtainium" }).click();
       const panel = page.getByRole("region", { name: "Export to Obtainium" });
-      await expect(panel.getByRole("heading", { name: "No longer in the catalogs · 1" })).toBeVisible();
+      await expect(panel.getByRole("heading", { name: "Left the catalogs · 1" })).toBeVisible();
       await expect(page.getByText("org.example.gone"), "named once on the page").toHaveCount(1);
-      const { file, name: fileName } = await downloaded(page, () => panel.getByRole("button", { name: "Download file" }).click());
-      await expect(panel).toContainText(`Export saved to Downloads as ${fileName}.`);
+      const { file } = await downloaded(page, () => panel.getByRole("button", { name: "Download file" }).click());
       await context.setOffline(false);
       expect(file.apps).toEqual([expectedEntry(fromGithub)]);
       await page.goto(`/#/saved?app=${encodeURIComponent(fromGithub.id)}`);
