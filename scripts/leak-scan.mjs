@@ -29,7 +29,7 @@
  * carry the catalogs' names and texts too, which may name a home directory or
  * an account and must not stop a publication for it, so they are scanned for
  * credentials only; everything on them that is not a catalog's stands on the
- * index page as well, which is held to every rule.
+ * index page or in the app's scripts as well, which are held to every rule.
  *
  * A finding the config's `allowFindings` names exactly (path or list of
  * paths, class and matched text, with a reason) is a reviewed exception and is

@@ -238,8 +238,14 @@ export class Router {
     const existing = this.env.history.state;
     if (isEntryState(existing)) {
       this.state = existing;
-      this.route = parseHash(this.env.getHash());
+      const asked = parseHash(this.env.getHash());
+      /* The entry may be from a visit whose catalog did not have the place, or had it under another name. */
+      this.route = this.env.places.normalize(asked);
       this.reconcileStack();
+      if (!sameRoute(this.route, asked)) {
+        this.stack[this.state.idx] = { id: this.state.id, hash: buildHash(this.route) };
+        this.env.history.replaceState(this.state, "", buildHash(this.route));
+      }
     } else {
       this.coldStart(parseHash(this.env.getHash()));
     }

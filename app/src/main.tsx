@@ -19,7 +19,7 @@ import { watchInstall } from "./state/install.ts";
 import { PRODUCT_NAME } from "./product.ts";
 import { browserEnv, catalogPlaces, currentHash } from "./router/browser.ts";
 import { Router, type Navigation, type ScrollPlan } from "./router/router.ts";
-import { destinationOf, parseHash, placeOf, type Place } from "./router/route.ts";
+import { destinationOf, parseHash, placeOf, type Route } from "./router/route.ts";
 import { ServicesContext, type Services } from "./services.ts";
 import { SITE_ROOT } from "./site.ts";
 import { createPinsStore } from "./state/pins.ts";
@@ -123,7 +123,8 @@ const FAILURE_TEXT: Record<CatalogError["kind"], { title: string; text: string |
  * guides is known only once the catalog has arrived. A plain page below About
  * has a back control beside its title, which sets the height of its line.
  */
-function frameColumn(place: Place): string | null {
+function frameColumn(route: Route): string | null {
+  const place = placeOf(route);
   switch (place.kind) {
     case "explore":
       return null;
@@ -139,7 +140,8 @@ function frameColumn(place: Place): string | null {
     case "about":
       return place.page === "home" ? "view-page view-about" : "view-page";
     default:
-      return "view-page";
+      /* An ability's address opens a list too. */
+      return route.path[0] === "can" ? "view-list" : "view-page";
   }
 }
 
@@ -213,7 +215,7 @@ function Boot() {
      * "Loading…" after a moment where its title will stand.
      */
     const route = parseHash(currentHash());
-    const column = frameColumn(placeOf(route));
+    const column = frameColumn(route);
     if (entry?.isConnected) {
       return (
         <>

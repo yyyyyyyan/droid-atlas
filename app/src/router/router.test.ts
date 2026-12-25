@@ -370,6 +370,15 @@ describe("rule 8: nothing else touches history", () => {
     expect(browser.history.hash).toBe("#/search?q=ter");
   });
 
+  test("a reload opens an address the catalog of the last visit did not know, in the entry that said so", () => {
+    const first = open({ hash: "#/can/photo" });
+    expect(first.browser.history.stack).toEqual(["#/can/photo"]);
+    const { browser, router } = reload(first.browser, { places: { normalize: (route) => (route.path[0] === "can" ? { path: ["all"], params: { f: "photo" } } : route) } });
+    expect(browser.history.stack).toEqual(["#/all?f=photo"]);
+    expect(router.current.route).toEqual({ path: ["all"], params: { f: "photo" } });
+    expect(browser.history.state).toMatchObject({ idx: 0, id: router.current.entryId });
+  });
+
   test("a reload keeps the entry stack exactly as it was", () => {
     const first = warm();
     first.router.push(REGION);
