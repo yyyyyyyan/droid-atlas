@@ -412,6 +412,33 @@ test("where the browser has no share sheet, the control at the top of the detail
   await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(`${baseURL?.replace(/\/$/, "")}${PAGE}`);
 });
 
+test("what the control at the top says belongs to the app that was copied, not to the next one", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.addInitScript(() => Object.defineProperty(navigator, "share", { configurable: true, value: undefined }));
+  /* The words go after 1.8 seconds, which the clock does not reach by itself. */
+  await page.clock.install();
+  requireShape(CATEGORIES.some((category) => appsInCategory(category.id).length > 2), "a category with three apps");
+  const category = CATEGORIES.find(({ id }) => appsInCategory(id).length > 2);
+  await launch(page, `#/cat/${category?.id}`);
+  await resultList(page).locator("[data-row] .row-link").first().click();
+  const said = sheet(page).getByText("Copied", { exact: true });
+  const copy = sheet(page).getByRole("button", { name: "Copy link to this app", exact: true });
+  await copy.click();
+  await expect(said).toBeVisible();
+  await page.clock.pauseAt(Date.now() + 60_000);
+  await copy.click();
+  await expect(said).toBeVisible();
+  await sheet(page).getByRole("button", { name: "Next result" }).click();
+  await expect(said).toBeHidden();
+  await page.clock.runFor(1000);
+  await copy.click();
+  await expect(said).toBeVisible();
+  await page.clock.runFor(1000);
+  await expect(said, "for its own 1.8 seconds").toBeVisible();
+  await page.clock.runFor(1000);
+  await expect(said).toBeHidden();
+});
+
 test("the manifest and the icons are found from every address the app shows", async ({ page, request }) => {
   /* The stylesheet is read once, as the page loads; these are looked up whenever the browser needs them. */
   const links = (): Promise<string[]> => page.locator("link:not([rel=canonical], [rel=stylesheet])").evaluateAll((all) => all.map((link) => (link as HTMLLinkElement).href));
