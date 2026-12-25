@@ -490,8 +490,42 @@ async function cutWords(page: Page, root: string): Promise<string[]> {
   }, root);
 }
 
+/**
+ * What is wrong with the drawn phone while every place is closed: a drawing
+ * that reaches past the button it is pressed by, a control past the page's
+ * edges or under what is fixed at them, or a control with less than 44 px of
+ * its own once what lies over it is taken off.
+ */
+async function drawingFaults(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const out: string[] = [];
+    const nav = document.querySelector(".nav")?.getBoundingClientRect();
+    const head = document.querySelector(".place-head")?.getBoundingClientRect();
+    const top = head?.bottom ?? 0;
+    const bottom = Math.min(nav && nav.width > nav.height ? nav.top : innerHeight, document.querySelector(".ph-show")?.getBoundingClientRect().top ?? Infinity);
+    for (const place of document.querySelectorAll<HTMLElement>(".stage .ph-at")) {
+      const [button, ...others] = [...place.querySelectorAll("button")];
+      if (!button) return ["a place without a button"];
+      const box = button.getBoundingClientRect();
+      const name = button.getAttribute("aria-label") ?? "";
+      for (const part of place.querySelectorAll<HTMLElement>(".ph-draw, .ph-label, .ph-tv, .ph-car, .ph-glass, .ph-draw svg, .ph-choice")) {
+        const shown = part.getBoundingClientRect();
+        if (shown.width === 0) continue;
+        const past = Math.max(box.top - shown.top, shown.bottom - box.bottom, box.left - shown.left, shown.right - box.right);
+        if (past > 1) out.push(`${name}: ${part.getAttribute("class") ?? part.tagName} reaches ${Math.round(past)} px past the button`);
+      }
+      const own = others.length > 0 ? Math.min(...others.map((other) => other.getBoundingClientRect().top)) - box.top : box.height;
+      const sizes = [[name, Math.min(box.width, own)] as const, ...others.map((other) => [other.textContent ?? "", Math.min(other.getBoundingClientRect().width, other.getBoundingClientRect().height)] as const)];
+      for (const [control, size] of sizes) if (size < 44 - 0.5) out.push(`${control}: ${Math.round(size)} px`);
+      if (box.top < top - 0.5 || box.bottom > bottom + 0.5 || box.left < 0 || box.right > innerWidth) out.push(`${name}: from ${Math.round(box.top)} to ${Math.round(box.bottom)}, where ${Math.round(top)} to ${Math.round(bottom)} is free`);
+    }
+    return out;
+  });
+}
+
 const WINDOWS = [
-  ["phone", 320, 568], ["phone", 320, 640], ["phone", 384, 688], ["phone", 390, 844], ["phone", 844, 390], ["phone", 640, 360], ["phone", 820, 1180],
+  ["phone", 320, 568], ["phone", 320, 640], ["phone", 384, 688], ["phone", 390, 844], ["phone", 844, 390], ["phone", 640, 360],
+  ["phone", 600, 960], ["phone", 768, 1024], ["phone", 800, 600], ["phone", 820, 1180],
   ["desktop", 1024, 600], ["desktop", 1024, 768], ["desktop", 1024, 1200], ["desktop", 1100, 500], ["desktop", 1200, 1600], ["desktop", 1280, 800], ["desktop", 1440, 900], ["desktop", 1920, 1080],
 ] as const;
 
@@ -514,6 +548,7 @@ for (const [project, width, height] of WINDOWS) {
           continue;
         }
         expect(await cutWords(page, ".ph-screen"), `${view.name}, closed`).toEqual([]);
+        expect(await drawingFaults(page), `${view.name}, closed`).toEqual([]);
         const parts = await page.locator(".ph, .ph-tv, .ph-car").evaluateAll((all) => all.map((part) => part.getBoundingClientRect()).map(({ left, right, top, bottom }) => ({ left, right, top, bottom })));
         const [phone, ...beside] = parts;
         for (const part of beside) {
