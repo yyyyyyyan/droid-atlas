@@ -288,7 +288,9 @@ test("on a phone, what the rows say for two choices is never cut, in either dens
       await launch(page, "#/all");
       await setRows(page, density);
       for (const tokens of [PAIR, ["no-internet", "no-camera"]] as Token[][]) {
+        if (holding(...tokens).length === 0) continue;
         await launch(page, `#/all?f=${tokens.join(",")}`);
+        await expect(page.locator(".row-said").first(), "some row says it").toBeVisible();
         const cut = await appRows(page).evaluateAll((rows) => rows.flatMap((row) => {
           const edge = row.querySelector(".row-body")?.getBoundingClientRect().right ?? 0;
           return [...row.querySelectorAll(".row-said")].filter((said) => said.scrollWidth > said.clientWidth + 1 || said.getBoundingClientRect().right > edge + 1).map((said) => said.textContent);
