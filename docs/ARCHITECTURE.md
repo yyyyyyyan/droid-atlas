@@ -1108,8 +1108,8 @@ app out.
    to the stored `index.html`, ignoring the query, online and offline. Its
    links are written for the root, so the worker rewrites them for an address
    that is deeper. Entry pages and preview cards are never stored: the shell
-   draws the place from the stored catalog. An app added since that catalog is
-   therefore "Not found" to a returning visitor until the next launch, by
+   draws the place from the stored catalog. An app added since that catalog, or
+   an ability no app had in it, is therefore "Not found" to a returning visitor until the next launch, by
    either form of its address (rule 3). `/app/<id>.html`, which the host
    redirects to `/app/<id>`, opens the app too. The worker cannot tell an
    address nothing stands at without asking the site, so to a returning
