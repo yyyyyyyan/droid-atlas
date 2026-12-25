@@ -356,6 +356,24 @@ test("an app's details say what the version read can do, with its source and day
   expect(hashOf(page)).toBe("#/search?f=tile");
 });
 
+test("in the details, what an app never asks for and the source that says so do not run into each other", async ({ page }) => {
+  const never = (app: App): number => PACKAGES?.[app.id]?.yes.filter((token) => token.startsWith("no-")).length ?? 0;
+  const [app] = APPS.filter((candidate) => PACKAGES?.[candidate.id]?.read && never(candidate) >= 4).sort((a, b) => never(b) - never(a));
+  needs(app !== undefined, "app read that never asks for four things");
+  if (!app) return;
+  for (const width of isWide(page) ? [1280] : [320, 360, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await launch(page, `#/all?app=${app.id}`);
+    const line = sheet(page).locator(".fact").filter({ hasText: "Never asks for" });
+    await expect(line.getByRole("link")).toHaveCount(never(app));
+    const overlaps = await line.evaluate((row) => {
+      const boxes = [...row.querySelectorAll(".fact-link, .fact-source .whole, .fact-source")].filter((part) => !part.querySelector(".whole")).map((part) => ({ text: part.textContent, box: part.getBoundingClientRect() }));
+      return boxes.flatMap((one, at) => boxes.slice(at + 1).filter(({ box }) => box.left < one.box.right - 1 && box.right > one.box.left + 1 && box.top < one.box.bottom - 7 && box.bottom > one.box.top + 7).map((two) => `${one.text} and ${two.text}`));
+    });
+    expect(overlaps, `at ${width} px`).toEqual([]);
+  }
+});
+
 test("a region joins the sentence and leaves it; a filter that is not a place stays a chip", async ({ page }) => {
   const region = build.atlas.regions.find(({ id }) => matchingApps(build, "", ["no-camera", "open", `r:${id}`]).length > 0);
   needs(region !== undefined, "region with an open-source app that never asks for the camera");
