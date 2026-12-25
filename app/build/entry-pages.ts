@@ -167,9 +167,11 @@ function appPage(app: App, source: EntrySource, places: Places): EntryPage {
   const resource = isResource(app);
   const icon = !resource && app.icon && /^icons\/[0-9a-f]+\.webp$/.test(app.icon) ? app.icon : null;
   const record = icon ? source.icons.get(icon) : undefined;
-  const author = app.index.find((index) => index.author)?.author ?? null;
-  /* A link's own name in a catalog is that catalog's text, so the links it adds are left to the app. */
-  const links = actionsFor(app, "desktop", false).filter((action) => action.webHref && !action.stale && !action.id.startsWith("extra-"));
+  const authors = app.index.filter((index) => index.author);
+  const author = (authors.find((index) => index.origin === app.summary?.origin) ?? authors[0])?.author ?? null;
+  /* What a catalog calls a link or a store's variant is that catalog's text: the links it adds are left to the app, and a variant is told by its package. */
+  const plain = { ...app, channels: app.channels.map((channel) => ({ ...channel, variant: null })) };
+  const links = actionsFor(plain, "desktop", false).filter((action) => action.webHref && !action.stale && !action.id.startsWith("extra-"));
   const picture = icon
     ? `<span class="ico has-img"><img src="./data/${icon}" alt="" width="56" height="56"></span>`
     : resource ? "" : `<span class="ico is-mono"><span class="mono" aria-hidden="true">${escape(monogram(app.name))}</span></span>`;

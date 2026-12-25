@@ -118,6 +118,23 @@ describe("one source per page", () => {
     expect(render(from, "app/org.a")).toContain("Text of the index.");
     expect(render(from, "app/org.a")).not.toMatch(/Text of the list|Name of a link/);
   });
+
+  test("a list's name for a store's variant is left out, and the variant's own package tells it", () => {
+    const channel = { type: "fdroid", pkg: "org.a", variant: null, listed: true } as const;
+    const from = source([make({ id: "org.a", name: "A", channels: [channel, { ...channel, pkg: "org.a.beta", variant: "Words of a list" }] })]);
+    const html = render(from, "app/org.a");
+    expect(html).not.toContain("Words of a list");
+    expect(html).toContain('packages/org.a.beta/" target="_blank" rel="noopener">F-Droid</a> <span dir="ltr">org.a.beta</span>');
+  });
+
+  test("the author is the one named by the index whose text the page carries, where it names one", () => {
+    const named = (origin: "fdroid" | "izzy"): string => render(source([make({
+      id: "org.a", name: "A", summary: { value: "Text.", origin }, index: [{ ...index("fdroid", "org.a"), author: "By F-Droid" }, { ...index("izzy", "org.a"), author: "By Izzy" }],
+    })]), "app/org.a");
+    expect(named("fdroid")).toContain("By F-Droid");
+    expect(named("izzy")).toContain("By Izzy");
+    expect(named("izzy")).not.toContain("By F-Droid");
+  });
 });
 
 describe("hostile names and texts", () => {

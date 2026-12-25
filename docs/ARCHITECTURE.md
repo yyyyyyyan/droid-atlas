@@ -616,7 +616,10 @@ with `sitemap.xml`, `robots.txt` and `404.html`, and
 - **One source per page.** The text is the index's summary (F-Droid's, else
   IzzyOnDroid's), else awesome-shizuku's description, else there is none and
   the page gives facts only (`LICENSING.md` §2.C). GitHub's descriptions are
-  not used. The page of a category or region holds names and counts.
+  not used. The page of a category or region holds names and counts. What a
+  catalog calls a further link or a store's variant is its wording and is left
+  off, whichever source the text is from; a variant is told by its package.
+  The author is the one the text's own index names, where it names one.
 - **Structured data** is the way down to the page (region, category, app) and
   nothing else. A `SoftwareApplication` record would need a price or a rating,
   which no source states.

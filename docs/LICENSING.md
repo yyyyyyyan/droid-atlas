@@ -547,7 +547,7 @@ ellipsis where it is cut, is the page's description and preview text. The rest
 of the page is facts: names, the category and region Droid Atlas files the app
 under, the author an index names, links, and the icon's credit. GitHub's
 descriptions are not used (§2.F), and neither are the names a list gives its
-further links, which are that list's wording. A page of a category or region
+further links and an app's variants, which are that list's wording. A page of a category or region
 holds names and counts and no source's text.
 
 **Notices.** Each file carries its own header (§1.2). `manifest.json` lists
