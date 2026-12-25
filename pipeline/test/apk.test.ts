@@ -610,6 +610,11 @@ test("a list of more than 256 interfaces, or of more than 256 values in one, ref
     ]),
   ]);
   assert.throws(() => readManifest(parseAxml(encodeAxml(hosts))), /more than 256/);
+  const schemes = (n: number) => el("manifest", { "@package": PKG }, [
+    el("application", {}, [el("activity", { name: ".T", exported: true }, [filter(["android.intent.action.PROCESS_TEXT"], [], many(n, "s").map((scheme) => ({ scheme })))])]),
+  ]);
+  assert.throws(() => readManifest(parseAxml(encodeAxml(schemes(257)))), /more than 256 schemes/);
+  assert.equal(readManifest(parseAxml(encodeAxml(schemes(256)))).surfaces.textActions[0]?.schemes.length, 256);
   const fits = el("manifest", { "@package": PKG }, [
     el("application", {}, [el("receiver", { name: ".R", exported: true }, [filter(many(256, "org.example.A"))])]),
   ]);
