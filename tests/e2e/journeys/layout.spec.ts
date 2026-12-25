@@ -460,7 +460,7 @@ async function crampedRows(page: Page): Promise<string[]> {
   });
 }
 
-/** Words cut at the edge of the box that holds them, or running out of it, inside `root`. Names of apps have two lines by design and are left out. */
+/** Words broken in two, cut at the edge of the box that holds them, or running out of it, inside `root`. Names of apps have two lines by design and are left out. */
 async function cutWords(page: Page, root: string): Promise<string[]> {
   return page.evaluate((selector) => {
     const out: string[] = [];
@@ -472,6 +472,11 @@ async function cutWords(page: Page, root: string): Promise<string[]> {
       words.selectNodeContents(node);
       const box = words.getBoundingClientRect();
       if (box.width === 0) continue;
+      for (const word of node.textContent.matchAll(/[^\s·-]+/g)) {
+        words.setStart(node, word.index);
+        words.setEnd(node, word.index + word[0].length);
+        if (new Set([...words.getClientRects()].map((part) => Math.round(part.top))).size > 1) out.push(`“${word[0]}” is broken in two`);
+      }
       for (let around: HTMLElement | null = holder; around && around !== document.body; around = around.parentElement) {
         const style = getComputedStyle(around);
         const edge = around.getBoundingClientRect();
