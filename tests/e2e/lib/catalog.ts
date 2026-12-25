@@ -304,11 +304,24 @@ export function idsByName(apps: readonly App[]): string[] {
   return [...apps].sort((a, b) => collator.compare(fold(a.name), fold(b.name)) || collator.compare(a.id, b.id)).map((app) => app.id);
 }
 
-/** Entry ids in the order of a list asked what an app should do: the most GitHub stars first, those without a count last, equal ones by name. */
-export function idsByStars(apps: readonly App[]): string[] {
+/** How the words begin that tell an app made for an ability, in its name, its summary or its category, written out. */
+const MADE_FOR: Record<string, RegExp> = {
+  tile: /quick settings|tile|toggle/, widget: /widget/, shortcuts: /shortcut/, home: /launcher|home screen/, wallpaper: /wallpaper/,
+  photo: /photo|image|picture|galler|exif/, text: /text|note|translat|writ/, video: /video|movie/, sound: /audio|sound|music|podcast|voice/, document: /pdf|document|e-?book/,
+  keyboard: /keyboard|input method/, selection: /translat|dictionar|select/, passwords: /password|autofill/, tasker: /tasker|automat/, tv: /tv(?![a-z])|television/, car: /android auto|cars?(?![a-z])/,
+};
+
+/** Entry ids in the order of a list asked what an app should do: made for more of it first, then the most GitHub stars, those without a count last, equal ones by name. */
+export function idsByFit(apps: readonly App[], tokens: readonly string[]): string[] {
   const named = idsByName(apps);
-  const stars = new Map(apps.map((app) => [app.id, app.github?.stars ?? -1]));
-  return named.sort((a, b) => (stars.get(b) ?? -1) - (stars.get(a) ?? -1));
+  const byId = new Map(apps.map((app) => [app.id, app]));
+  const fit = (id: string): number => {
+    const app = byId.get(id);
+    const text = app ? fold(`${app.name} ${app.summary ?? ""} ${loadBuild().categories.get(app.atlas.category)?.name ?? ""}`) : "";
+    return tokens.filter((token) => new RegExp(`(?<![a-z])(?:${MADE_FOR[token]?.source ?? "(?!)"})`).test(text)).length;
+  };
+  const stars = (id: string): number => byId.get(id)?.github?.stars ?? -1;
+  return named.sort((a, b) => fit(b) - fit(a) || stars(b) - stars(a));
 }
 
 /** The facts the filter tokens stand for, as `docs/ARCHITECTURE.md` and the app's filter blurbs define them. */

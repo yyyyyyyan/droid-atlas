@@ -6,7 +6,7 @@
 
 import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "../lib/fixtures.ts";
-import { ABILITY_TOKENS, androidPartOf, detailsOf, hasAbility, idsByStars, isLink, matchingApps, packagesOf, type App } from "../lib/catalog.ts";
+import { ABILITY_TOKENS, androidPartOf, detailsOf, hasAbility, idsByFit, isLink, matchingApps, packagesOf, type App } from "../lib/catalog.ts";
 import { appRows, back, countStatus, entryOf, filtersSheet, hashOf, isWide, launch, openFilters, ready, renderedRowIds, resultList, rowOf, setRows, sheet, snapshot } from "../lib/app.ts";
 import { build, SYNTHETIC } from "../lib/pick.ts";
 
@@ -115,7 +115,7 @@ test("from the full list: nothing is chosen, a choice changes the sentence and t
   const expected = holding(first, second);
   const rendered = await renderedRowIds(page);
   expect(rendered.length, "the first screen of the list is there").toBeGreaterThanOrEqual(Math.min(expected.length, 4));
-  expect(rendered).toEqual(idsByStars(expected).slice(0, rendered.length));
+  expect(rendered).toEqual(idsByFit(expected, [first, second]).slice(0, rendered.length));
   await expect(countStatus(page)).toHaveText(`${expected.length.toLocaleString("en")} ${expected.length === 1 ? "app" : "apps"}`);
   await expect(page.getByRole("main").getByText(/^[\d,]+ of [\d,]+/), "the count is said once").toHaveCount(0);
 
@@ -419,6 +419,20 @@ test("wherever a list is asked what an app should do, the question can be pinned
     await page.getByRole("main").getByRole("button", { name: "Pinned", exact: true }).click();
     await expect(pin).toBeVisible();
   }
+});
+
+test("a pinned question stands in Saved too, where kept things are looked for, and leads to its apps", async ({ page }) => {
+  needs(holding("no-camera").length > 0, "app that never asks for the camera");
+  await launch(page, "#/saved");
+  await expect(page.getByRole("region", { name: "Pins" }), "the pins a first visit starts with are nobody's own").toHaveCount(0);
+  await launch(page, "#/all?f=no-camera");
+  await page.getByRole("main").getByRole("button", { name: "Pin", exact: true }).click();
+  await launch(page, "#/saved");
+  await page.getByRole("region", { name: "Pins" }).getByRole("link", { name: new RegExp(`camera\\s*${holding("no-camera").length}$`) }).click();
+  await expect.poll(() => hashOf(page)).toBe("#/search?f=no-camera");
+  await expect(countStatus(page)).toHaveText(`${holding("no-camera").length.toLocaleString("en")} ${holding("no-camera").length === 1 ? "app" : "apps"}`);
+  await back(page);
+  expect(hashOf(page)).toBe("#/saved");
 });
 
 test("a build without the part offers no ability, and its lists work as before", async ({ page }) => {

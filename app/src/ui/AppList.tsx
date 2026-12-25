@@ -21,7 +21,7 @@
 import { signal } from "@preact/signals";
 import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
-import { sentenceFor, type SentencePart } from "../catalog/abilities.ts";
+import { canBeAbout, sentenceFor, type SentencePart } from "../catalog/abilities.ts";
 import { sharedChipKeys, sortNote, type Chip } from "../catalog/facts.ts";
 import {
   GROUPS,
@@ -184,10 +184,12 @@ export function AppList({
     });
   };
 
-  /* An answer to a question starts with the apps most people know; a list to look a name up in stays by name. */
-  const natural = ownOrder ?? (query.filters.some((key) => vocabulary.def(key)?.ability) && sortApplies("stars", scope) ? "stars" : undefined);
+  /* An answer to a question starts with the apps made for it, then with those most people know; a list to look a name up in stays by name. */
+  const askedFor = query.filters.flatMap((key) => vocabulary.def(key)?.ability ?? []);
+  const answered: SortId | undefined = canBeAbout(askedFor) ? "match" : askedFor.length > 0 && sortApplies("stars", scope) ? "stars" : undefined;
+  const natural = ownOrder ?? answered;
   const sort = effectiveSort(query, { natural });
-  const results = useMemo(() => runQuery(vocabulary, scope, { ...query, sort }, { natural: ownOrder }), [vocabulary, scope, query, sort, ownOrder]);
+  const results = useMemo(() => runQuery(vocabulary, scope, query, { natural: ownOrder, sort }), [vocabulary, scope, query, sort, ownOrder]);
   const filtered = !isEmptyQuery(query);
   const words = useMemo(() => searchWords(query.text), [query.text]);
   const selectedId = sheetOf(route);
@@ -436,7 +438,7 @@ export function AppList({
                 mixed={mixed}
                 hidden={hiddenChips}
                 selected={entry.app.id === selectedId}
-                sort={current.measure ? sort : undefined}
+                sort={current.measure ? sort : sort === "match" && !query.text.trim() ? "stars" : undefined}
                 meta={metaOf?.(entry)}
                 asked={asked.length > 0 ? asked : undefined}
                 marks={marksOf?.(entry)}
