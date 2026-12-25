@@ -162,7 +162,11 @@ test("one press leads to the ordinary list with the same choices, and one back; 
   await main(page).getByRole("link", { name: "Show as a list", exact: true }).click();
   expect(hashOf(page)).toBe("#/all?f=photo");
   await expect(countStatus(page)).toHaveText(apps(holding("photo").length));
-  expect(await renderedRowIds(page)).toEqual(ids);
+  /* How many rows are rendered follows from where the list stands on the page; which come first does not. */
+  const listed = await renderedRowIds(page);
+  const common = Math.min(listed.length, ids.length);
+  expect(common).toBeGreaterThan(0);
+  expect(listed.slice(0, common)).toEqual(ids.slice(0, common));
   await main(page).getByRole("link", { name: "Show on a phone", exact: true }).click();
   expect(hashOf(page)).toBe("#/phone?f=photo");
   await expect(place(page, "When you share")).toBeVisible();
@@ -170,18 +174,124 @@ test("one press leads to the ordinary list with the same choices, and one back; 
   expect(hashOf(page)).toBe("#/");
 });
 
-test("a place nothing matches says 0; it can be pressed only while it holds a choice", async ({ page }) => {
+test("a place nothing matches says so in words; it can be pressed only while it holds a choice", async ({ page }) => {
   const tokens = ["wallpaper", "keyboard"];
   test.skip(holding(...tokens).length > 0, "an app has both");
   await launch(page, `#/phone?f=${tokens.join(",")}`);
   await expect(main(page).getByRole("status").filter({ hasText: "No apps" })).toBeVisible();
   const empty = place(page, "When you share");
   await expect(empty).toHaveAccessibleName("When you share, 0 apps");
-  await expect(picture(page, "When you share").getByText("0", { exact: true })).toBeVisible();
+  await expect(picture(page, "When you share").getByText("No apps", { exact: true })).toBeVisible();
+  await expect(picture(page, "On a TV or in a car").getByText("No apps", { exact: true })).toHaveCount(2);
+  await expect(picture(page, "Permissions").getByText(/ · No apps$/)).toBeVisible();
   await expect(empty).toBeDisabled();
   await place(page, "When you type").click();
   await choice(open(page, "When you type"), "Its own keyboard").click();
   await expect(countStatus(page)).toHaveText(apps(holding("wallpaper").length));
+});
+
+test("every place says its name in the drawing, and the permission dialog what it is about", async ({ page }) => {
+  await launch(page, "#/phone");
+  const said: [PlaceName, string[]][] = [["In the quick settings", ["Quick settings"]], ["Automation", ["Automation"]], ["On the home screen", ["Home screen"]], ["When you share", ["Share"]], ["When you type", ["Keyboard"]], ["Permissions", ["Contacts"]], ["On a TV or in a car", ["TV", "Car"]]];
+  for (const [name, words] of said) {
+    if ((await place(page, name).isDisabled()) && name !== "On a TV or in a car") continue;
+    for (const word of words) await expect(picture(page, name).getByText(word, { exact: true }), name).toBeVisible();
+  }
+  for (const [f, words] of [["no-internet", "Internet"], ["no-camera,no-location", "Location, camera"], ["no-camera,no-location,no-contacts", "Location and 2 more"]] as const) {
+    if (holding(...f.split(",")).length === 0) continue;
+    await launch(page, `#/phone?f=${f}`);
+    await expect(picture(page, "Permissions").getByText(words, { exact: true })).toBeVisible();
+  }
+});
+
+/** The pictures in the closed places, as the address of each app's icon. */
+const iconsIn = (page: Page, name: PlaceName): Promise<string[]> => picture(page, name).locator("img").evaluateAll((all) => (all as HTMLImageElement[]).map((image) => image.src));
+
+test("an app stands in one closed place while there are enough others", async ({ page }) => {
+  await launch(page, "#/phone");
+  const shown = (await Promise.all((Object.keys(PLACES) as PlaceName[]).map((name) => iconsIn(page, name)))).flat();
+  const enough = Object.values(PLACES).every((tokens) => inAny(Object.keys(tokens)) > 25);
+  test.skip(!enough && shown.length !== new Set(shown).size, "too few apps in a place to show each once");
+  expect(shown.length).toBe(new Set(shown).size);
+});
+
+test("the television and the car stand whole beside the phone, at every width", async ({ page }) => {
+  const widths = isWide(page) ? [1280, 1440, 1920] : [320, 360, 390];
+  for (const width of widths) {
+    await page.setViewportSize({ width, height: isWide(page) ? 800 : 740 });
+    await launch(page, "#/phone");
+    const phone = await page.locator(".ph").boundingBox();
+    const boxes = await picture(page, "On a TV or in a car").locator(".ph-tv, .ph-car, .ph-glass, .ph-car svg").evaluateAll((all) => all.map((part) => part.getBoundingClientRect()).filter((box) => box.width > 0).map(({ left, right }) => ({ left, right })));
+    expect(boxes.length).toBeGreaterThanOrEqual(4);
+    for (const box of boxes) {
+      expect(box.right, `right edge at ${width} px`).toBeLessThanOrEqual(width);
+      expect(box.left, `clear of the phone at ${width} px`).toBeGreaterThanOrEqual((phone?.x ?? 0) + (phone?.width ?? 0));
+    }
+  }
+});
+
+test("on a phone, a choice brings a button above the bottom bar that leads to the sentence and goes once the list is there", async ({ page }) => {
+  test.skip(isWide(page), "phone layout");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await launch(page, "#/phone");
+  const show = main(page).getByRole("button", { name: /^Show [\d,]+ apps?$/ });
+  await expect(place(page, "Permissions")).toBeVisible();
+  await expect(show, "nothing chosen, nothing to show").toHaveCount(0);
+  await place(page, "Permissions").click();
+  await choice(open(page, "Permissions"), "Don’t allow camera").click();
+  const count = holding("no-camera").length;
+  await expect(show, "while the place is open").toHaveText(`Show ${apps(count)}`);
+  const button = await show.boundingBox();
+  const nav = await page.getByRole("navigation", { name: "Primary" }).boundingBox();
+  expect((nav?.y ?? 0) - ((button?.y ?? 0) + (button?.height ?? 0)), "directly above the bottom bar").toBeLessThan(12);
+  expect((nav?.y ?? 0) - ((button?.y ?? 0) + (button?.height ?? 0))).toBeGreaterThanOrEqual(0);
+  const hit = await show.evaluate((element) => { const box = element.getBoundingClientRect(); return element.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)); });
+  expect(hit, "nothing lies over it").toBe(true);
+  await expect(main(page).getByRole("status").filter({ hasText: apps(count) }), "the count is announced once").toHaveCount(1);
+  await show.click();
+  await expect(open(page, "Permissions")).toHaveCount(0);
+  const top = (): Promise<number> => main(page).getByRole("status").evaluate((sentence) => sentence.getBoundingClientRect().top);
+  /* A list shorter than the screen cannot be brought to the top; it is then all in view. */
+  if (count > 12) await expect.poll(top).toBeLessThan(40);
+  await expect.poll(top).toBeGreaterThanOrEqual(0);
+  await expect(show).toHaveCount(0);
+  await expect(page.locator(":focus")).toHaveCount(1);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(show).toBeVisible();
+});
+
+test("the choices that have no button in Android's dialog are worded as in the list", async ({ page }) => {
+  await launch(page, "#/phone");
+  await place(page, "Permissions").click();
+  for (const words of ["No internet", "No permissions"]) await expect(open(page, "Permissions").getByText(words, { exact: true })).toBeVisible();
+});
+
+test("a place that holds more apps than it shows says how many, and leads to all of them where the list holds just those", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await launch(page, "#/phone?f=text");
+  await place(page, "When you share").click();
+  const count = holding("text").length;
+  const links = open(page, "When you share").getByRole("list", { name: "Apps" }).getByRole("link");
+  await expect.poll(() => links.count()).toBeGreaterThan(0);
+  const all = open(page, "When you share").getByRole("button", { name: `All ${apps(count)}`, exact: true });
+  await expect(all).toHaveCount((await links.count()) < count ? 1 : 0);
+  if ((await all.count()) === 1) {
+    await all.click();
+    await expect(open(page, "When you share")).toHaveCount(0);
+    await expect(main(page).getByRole("status")).toBeInViewport();
+    expect(hashOf(page)).toBe("#/phone?f=text");
+  } else {
+    await page.keyboard.press("Escape");
+  }
+
+  await launch(page, "#/phone");
+  await place(page, "In the quick settings").click();
+  const switches = open(page, "In the quick settings").getByRole("button", { name: `All ${apps(holding("tile").length)}`, exact: true });
+  await expect.poll(() => open(page, "In the quick settings").getByRole("list", { name: "Apps" }).getByRole("link").count()).toBeGreaterThan(0);
+  if ((await switches.count()) === 0) return;
+  await switches.click();
+  await expect.poll(() => hashOf(page), "the place's one choice makes the list hold these apps").toBe("#/phone?f=tile");
+  await expect(countStatus(page)).toHaveText(apps(holding("tile").length));
 });
 
 test("by keyboard alone: reach a place, open it, choose, close it, and the focus comes back", async ({ page }) => {
