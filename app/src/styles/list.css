@@ -544,3 +544,16 @@ a.pin { max-width: min(100vw - 2 * var(--gutter), 460px); color: var(--text); te
 @media (hover: hover) and (pointer: fine) {
   .cat-hit:hover { background: var(--p-container-hi); }
 }
+
+/* The way between the list of all apps and the drawn phone. */
+.head-switch { position: absolute; top: 2px; right: 4px; }
+.place-head:has(.head-switch) { position: relative; padding-right: 52px; }
+
+/* The drawing is not used in a window this low (`isShort`), so nothing leads to it. */
+@media (max-height: 559.98px) {
+  .head-switch { display: none; }
+}
+@media (min-width: 1024px) {
+  .head-switch { top: 14px; right: 16px; }
+  .view-phone { width: min(1320px, 100% - 48px); }
+}

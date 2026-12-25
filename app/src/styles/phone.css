@@ -5,14 +5,6 @@
  * place is used, not only looked at, so it is laid out in the page's px.
  */
 
-.head-switch { position: absolute; top: 2px; right: 4px; }
-.place-head:has(.head-switch) { position: relative; padding-right: 52px; }
-
-/* The drawing is not used in a window this low (`isShort`), so nothing leads to it. */
-@media (max-height: 559.98px) {
-  .head-switch { display: none; }
-}
-
 .stage {
   /* As tall as the screen leaves above the bottom bar and the way to the list over it, and as wide as leaves a strip for what stands beside it. */
   --ph-h: min(calc(100svh - var(--nav-h) - var(--safe-b) - 160px), calc((100vw - min(116px, 27vw)) * 2.12));
@@ -366,12 +358,7 @@ button.ph-all { cursor: pointer; font-weight: 700; }
   .is-widget .ico { --ico: 34px !important; }
 }
 
-.ph-mark { flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-.find-line .ph-mark { margin: 8px 6px 8px 0; }
-
 @media (min-width: 1024px) {
-  .head-switch { top: 14px; right: 16px; }
-  .view-phone { width: min(1320px, 100% - 48px); }
   .ph-split { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 12px; align-items: start; }
   /* The list beside it keeps 400 px: 164px are the rail and the margins, and 0.822 of its height is the phone's width with what stands beside it. */
   .stage { --ph-h: min(100vh - 150px, 1000px, (100vw - 164px - 400px) / 0.822); position: sticky; top: 16px; margin: 18px 0; }

@@ -28,7 +28,7 @@ import { AboutHome } from "./views/AboutHome.tsx";
 import { Explore } from "./views/Explore.tsx";
 import { AllLevel, CategoryLevel, LensLevel, RegionLevel } from "./views/Levels.tsx";
 import { NotFound } from "./views/NotFound.tsx";
-import { PhoneLevel } from "./views/Phone.tsx";
+import { drawing, PhoneLevel } from "./views/Phone.tsx";
 import { Saved } from "./views/Saved.tsx";
 import { focusSearch, Search } from "./views/Search.tsx";
 
@@ -46,6 +46,7 @@ const pages = later(() => import("./views/pages.ts"));
 
 /** The part of the app a place needs besides the app's own script. */
 export function partFor(place: Place): Later<unknown> | null {
+  if (place.kind === "phone") return drawing;
   return place.kind === "settings" || place.kind === "license" || (place.kind === "about" && place.page !== "home") ? pages : null;
 }
 
