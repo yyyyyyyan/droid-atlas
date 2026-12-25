@@ -503,6 +503,23 @@ test("the line over the list names the order in force: a search by its match, a 
   }
 });
 
+test("the example under the question claims no more than the permission, and fits at 320 and 390 px", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "phone", "phone layout");
+  for (const [width, most] of [[320, 2], [390, 1]] as const) {
+    await page.setViewportSize({ width, height: 700 });
+    await launch(page, "#/");
+    const example = page.getByRole("main").getByText("“Takes a photo, never asks for the internet”", { exact: true });
+    await expect(example).toBeVisible();
+    const lines = await example.evaluate((element) => {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      const widths = [...range.getClientRects()].map((line) => line.width);
+      return { count: widths.length, cut: element.scrollWidth > element.clientWidth, even: Math.min(...widths) > Math.max(...widths) / 2 };
+    });
+    expect(lines, `at ${width} px`).toEqual({ count: most, cut: false, even: true });
+  }
+});
+
 test("a pinned question stands in Saved too, where kept things are looked for, and leads to its apps", async ({ page }) => {
   needs(holding("no-camera").length > 0, "app that never asks for the camera");
   await launch(page, "#/saved");
