@@ -33,6 +33,7 @@ import {
   isEmptyQuery,
   parseQuery,
   queryParams,
+  pinnedQuery,
   runQuery,
   searchWords,
   sortDef,
@@ -360,7 +361,8 @@ export function AppList({
   );
 
   /* Search pins any query. Another list is pinned while it is asked what an app should do; Saved never, because no query names its apps. */
-  const first = stripStart || (sentence && natural !== "saved" && <PinToggle query={query} implied={implied} />);
+  const pin = sentence && natural !== "saved" && pinnedQuery(model, vocabulary, query, implied);
+  const first = stripStart || (pin && <PinToggle query={pin} />);
   /* Under a sentence that says it all there may be no active filter for the pin to stand before; on a phone it then needs no row of its own. */
   const firstInTools = !wide && lead !== null && activeDefs.length === 0;
   /* The search field shows and clears the text; these chips hold the pin and the filters that narrow the results. */

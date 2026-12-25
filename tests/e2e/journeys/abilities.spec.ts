@@ -442,6 +442,20 @@ test("wherever a list is asked what an app should do, the question can be pinned
   }
 });
 
+test("a page whose address names a place outside it offers no pin, since none would reopen it", async ({ page }) => {
+  const found = regionsBySize().flatMap((region) => build.atlas.categories.flatMap((category) => ABILITY_TOKENS.map((token) => ({ region, category, token }))))
+    .find(({ region, category, token }) => category.region !== region.id && matchingApps(build, "", [token, `c:${category.id}`]).length > 0 && matchingApps(build, "", [token, `r:${region.id}`]).length > 0);
+  needs(found !== undefined, "ability held in two regions");
+  if (!found) return;
+  const { region, category, token } = found;
+  const pin = page.getByRole("main").getByRole("button", { name: "Pin", exact: true });
+  await launch(page, `#/region/${region.id}?f=${token}`);
+  await expect(pin).toBeVisible();
+  await launch(page, `#/region/${region.id}?f=${token},c:${category.id}`);
+  await expect(sentence(page)).toContainText("No apps");
+  await expect(pin).toHaveCount(0);
+});
+
 test("over a list the regions count what each would show, and a category's button has no number that could be taken for the answer", async ({ page }) => {
   const token = ABILITY_TOKENS.find((one) => {
     const regions = regionsBySize().filter(({ id }) => APPS.some((app) => app.regions.has(id)));

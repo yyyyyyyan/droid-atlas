@@ -398,6 +398,24 @@ export function toggleFilter(vocabulary: Vocabulary, query: Query, key: string):
   return { ...query, filters: inOrder(vocabulary, on ? kept : [...kept, key]) };
 }
 
+/**
+ * The query that holds in Search what a page shows under `query`. Two places
+ * in one query are alternatives, while a page narrowed to a place holds what
+ * is in both: of a category and its region that is the category. Null where
+ * the two share nothing, which no query says.
+ */
+export function pinnedQuery(model: Model, vocabulary: Vocabulary, query: Query, implied: readonly string[]): Query | null {
+  const isPlace = (key: string): boolean => vocabulary.def(key)?.choice === "place";
+  const within = (key: string, other: string): boolean => key === other || (key.startsWith("c:") && other === `r:${model.categoryById.get(key.slice(2))?.category.region}`);
+  const page = implied.filter(isPlace);
+  const chosen = query.filters.filter(isPlace);
+  const both = chosen.flatMap((key) => page.flatMap((own) => (within(key, own) ? key : within(own, key) ? own : [])));
+  if (page.length > 0 && chosen.length > 0 && both.length === 0) return null;
+  const places = both.length > 0 ? both : [...page, ...chosen];
+  const others = [...implied, ...query.filters].filter((key) => !isPlace(key));
+  return { ...query, filters: inOrder(vocabulary, [...places, ...others]) };
+}
+
 /** A stable identity for "the same question", used to match pins. Sort is part of it. */
 export function queryId(query: Query): string {
   return [fold(query.text.trim()), query.filters.join(","), query.sort ?? ""].join("|");

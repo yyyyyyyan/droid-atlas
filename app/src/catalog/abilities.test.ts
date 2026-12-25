@@ -3,7 +3,7 @@ import type { AbilityId } from "../../../schema/abilities.ts";
 import type { AppAbilities, PackageAnswers } from "../../../schema/parts.ts";
 import { ABILITIES, abilityLabel, canBeAbout, choiceLabel, declaredWords, readPackages, rowWords, sentenceFor } from "./abilities.ts";
 import { abilitiesFor, factsFor, fitWords, rowChips, sheetChips } from "./facts.ts";
-import { abilityNote, antiFeatureNote, buildVocabulary, countOptions, describeQuery, parseQuery, queryParams, runQuery, toggleFilter } from "./filters.ts";
+import { abilityNote, antiFeatureNote, buildVocabulary, countOptions, describeQuery, parseQuery, pinnedQuery, queryParams, runQuery, toggleFilter } from "./filters.ts";
 import { app, catalog, listing } from "./fixtures.ts";
 import { buildModel, type Entry, type Model } from "./model.ts";
 import type { IndexFacts } from "./schema.ts";
@@ -128,6 +128,34 @@ describe("the filters", () => {
     expect(queryParams(toggleFilter(vocabulary, ask("photo"), "tile")).f).toBe("tile,photo");
     expect(describeQuery(vocabulary, ask("photo,no-internet"))).toBe("Accepts a photo you share · No internet");
     expect(ask("car,photo").filters).toEqual(["photo"]);
+  });
+});
+
+describe("a pin of a page", () => {
+  const shown = (implied: string[], f: string): string[] => {
+    const page = model.entries.filter((entry) => implied.every((key) => vocabulary.def(key)?.test(entry)));
+    return runQuery(vocabulary, page, parseQuery(vocabulary, { f }, implied)).map((entry) => entry.app.id);
+  };
+  const pinned = (implied: string[], f: string) => pinnedQuery(model, vocabulary, parseQuery(vocabulary, { f }, implied), implied);
+
+  test("reopens what the page showed, or is not offered where no query says it", () => {
+    const pages = [[], ["r:personal"], ["r:system"], ["c:launchers"], ["c:system-tools"], ["no-internet"]];
+    const places = ["", "r:personal", "r:system", "c:launchers", "c:system-tools", "c:launchers,c:system-tools", "r:system,c:launchers"];
+    for (const implied of pages) {
+      for (const place of places) {
+        const f = ["no-camera", place].filter(Boolean).join(",");
+        const query = pinned(implied, f);
+        const reopened = query ? runQuery(vocabulary, model.entries, query).map((entry) => entry.app.id) : [];
+        expect(reopened, `${implied.join()} with ${f}`).toEqual(shown(implied, f));
+      }
+    }
+  });
+
+  test("a place outside the page is not kept, and with no other place there is no pin", () => {
+    expect(pinned(["r:personal"], "photo,c:system-tools")).toBeNull();
+    expect(pinned(["r:personal"], "photo,c:system-tools,c:launchers")?.filters).toEqual(["photo", "c:launchers"]);
+    expect(pinned(["c:launchers"], "photo,r:personal")?.filters).toEqual(["photo", "c:launchers"]);
+    expect(pinned(["r:personal"], "photo")?.filters).toEqual(["photo", "r:personal"]);
   });
 });
 
