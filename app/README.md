@@ -356,16 +356,19 @@ Saved → Export to Obtainium. A second file, for Obtainium's own import
 - The address is `importSource` in `links.ts`, the same as in "Add to
   Obtainium": one rule, which prefers the store listing where a repository's
   releases do not say which app is meant.
-- The file holds what the Saved page shows at that moment. An app saved under
-  a retired id is in it as the app the redirect leads to.
-- The panel names each app left out, with the reason: no source the
-  catalog confirms (no GitHub release with an APK, no live listing of the app
-  itself), a package id the released
-  APK may not have (none verified, several, a store's own build, a fork, a
-  repository that ships several apps and no listing), or an id
-  another saved app has. Those gone from the catalogs are counted, and named
-  in the page's own section. Obtainium refuses to install an APK whose id is
-  not the one it holds, so a doubtful id is not written.
+- The file holds what Saved holds at that moment, whatever the page's search
+  and filters show. An app saved under a retired id is in it as the app the
+  redirect leads to.
+- The panel names each app left out, with the reason:
+  - no source the catalog confirms: no GitHub release with an APK, and no live
+    listing of the app itself;
+  - a package id the released APK may not have: none verified, several, one
+    build's own (`.fdroid`, `.beta`), a fork's, or that of a repository that
+    ships several apps, with no listing;
+  - an id another saved app has.
+- Those gone from the catalogs are counted, and named in the page's own
+  section. Obtainium refuses to install an APK whose id is not the one it
+  holds, so a doubtful id is not written.
 - An import replaces the whole entry Obtainium holds under the same id, its
   source and settings included, and the panel says so.
 

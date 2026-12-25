@@ -69,6 +69,7 @@ entries.
    from such a repository, as `repo.multiPackage: true` in `atlas.json`, even
    when only one of the repository's apps is in the catalog. The key is absent
    everywhere else and in builds from before it, so its absence proves nothing.
+   It counts package ids, so one app that has two unrelated ids is marked too.
 3. **Suffix variants** (`.fdroid`, `.foss`, `.libre`, `.beta`…) merge with the
    bare id only when the canonical repository is also the same and single-app.
    The variant becomes a `Channel` with `variant` set. A suffix alone proves
@@ -667,13 +668,13 @@ are checked by hand on a phone: no automated test can prove them.
   shows whether storage is persistent and offers export. Export and import use
   one versioned JSON file; import merges.
 - Saved also exports to Obtainium: a file in the format of Obtainium's own
-  export, with each app's package id, source address, author and name and
-  nothing the person wrote or chose. It holds what the Saved page shows at
-  that moment, so an app saved under a retired id goes as the app its redirect
-  leads to. An app with no known source, or an id
-  in doubt, is left out with the reason. It is a file and not an
-  `obtainium://apps/` link, because a link's length grows with the list and
-  nothing tells the page when one was too long to arrive.
+  export. Each entry has the app's package id, source address, author and
+  name, and nothing the person wrote or chose. The file holds what Saved
+  holds at that moment, whatever the page's search and filters show. An app
+  saved under a retired id goes as the app its redirect leads to. An app with
+  no known source, or an id in doubt, is left out with the reason. It is a
+  file and not an `obtainium://apps/` link, because a link's length grows with
+  the list and nothing tells the page when one was too long to arrive.
 
 ### External links
 

@@ -397,7 +397,7 @@
 .handover > .overline { margin: 8px 0 -4px; }
 .handover > div, .handover > .settings-result { justify-self: stretch; }
 .handover > .settings-result { background: var(--surface-2); }
-/* A long list of apps scrolls in place, so the button under it stays near. */
+/* A long list of apps scrolls in place, so what comes after it stays near. */
 .handover ul { max-height: 242px; overflow-y: auto; }
 .handover li a { display: flex; align-items: center; width: 100%; min-height: 44px; color: var(--text); text-underline-offset: 3px; overflow-wrap: anywhere; }
 
