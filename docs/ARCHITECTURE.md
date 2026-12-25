@@ -1290,7 +1290,7 @@ imports outright. The figure `pnpm build` prints
 comes from the bundler's own compressor and runs about one percent
 higher for the same file (79.46 against 78.67 kB on 2026-11-17). Each limit is
 the lowest whole number that holds: on 2026-12-25 the scripts together measure
-104.88 kB and a first view's 87.22.
+105.08 kB and a first view's 87.30.
 
 | | Budget |
 |---|---|
