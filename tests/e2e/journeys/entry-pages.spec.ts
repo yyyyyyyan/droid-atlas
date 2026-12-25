@@ -15,7 +15,7 @@ import { servable } from "../../../app/src/router/address.ts";
 import { expect, test } from "../lib/fixtures.ts";
 import { back, closeSheetButton, isWide, launch, ready, resultList, rowOf, sheet, snapshot, typeHash } from "../lib/app.ts";
 import { ABILITY_TOKENS, hasAbility, packagesOf, sheetHash } from "../lib/catalog.ts";
-import { appsInCategory, build, featuredApp, regionName, requireShape, SYNTHETIC, TALL_LIST } from "../lib/pick.ts";
+import { appsInCategory, build, featuredApp, needs, regionName, requireShape, SYNTHETIC, TALL_LIST } from "../lib/pick.ts";
 import { siteDir } from "../site.ts";
 
 const APP = featuredApp();
@@ -210,7 +210,7 @@ test("an ability's page names every app that has it and says how many have no an
     expect(attribute(text, /<p class="head-sub">([^<]+)<\/p>/), id).toBe(`${apps.length.toLocaleString("en")} ${apps.length === 1 ? "app" : "apps"}`);
     const silent = REAL_APPS.filter((app) => ANSWERS[app.id]?.unknown.includes(id) ?? !(id === "no-internet" && app.atlas.facets.noInternet !== null)).length;
     const note = attribute(text, /<p class="credit">([^<]+)<\/p>/) ?? "";
-    expect(note, id).toMatch(/packages state this/);
+    expect(note, id).toMatch(id.startsWith("no-") ? /(F-Droid|IzzyOnDroid|packages) states? this/ : /^The apps’ packages state this/);
     if (silent > 0) expect(note, id).toContain(`For ${silent.toLocaleString("en")} other ${silent === 1 ? "app" : "apps"} it is unknown.`);
     else expect(note, id).not.toContain("unknown");
     expect(phone, id).toContain(`href="./can/${id}"`);
@@ -273,8 +273,7 @@ test("a category's or region's address opens it and stays while it is on screen,
 });
 
 test("an ability's address opens the list of every app that has it, the drawn phone's opens the phone, and the path follows what is asked", async ({ page }) => {
-  requireShape(ANSWERS === null || Boolean(CHOICE && OTHER_CHOICE), "two abilities some app has");
-  test.skip(ANSWERS === null, "the build does not say what apps do");
+  needs(Boolean(CHOICE && OTHER_CHOICE), "two abilities some app has");
   if (!CHOICE || !OTHER_CHOICE) return;
   const { id, apps } = CHOICE;
   await page.goto(`/can/${id}`);
@@ -305,7 +304,7 @@ test("an ability's address opens the list of every app that has it, the drawn ph
 });
 
 test("an ability's text stays until its list draws, and goes at once when the '#' asks for more than that choice", async ({ page }) => {
-  test.skip(!CHOICE || !OTHER_CHOICE, "no two abilities some app has");
+  needs(Boolean(CHOICE && OTHER_CHOICE), "two abilities some app has");
   await page.route("**/data/version.json", () => undefined);
   for (const [address, stays] of [[`/can/${CHOICE?.id}`, true], [`/can/${CHOICE?.id}#/all?f=${CHOICE?.id}`, true], ["/phone#/phone", true], [`/can/${CHOICE?.id}#/all?f=${CHOICE?.id},${OTHER_CHOICE?.id}`, false], ["/phone#/about", false]] as const) {
     await page.goto("about:blank");
