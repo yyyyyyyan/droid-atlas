@@ -97,7 +97,7 @@ function counts(catalog: Catalog): string[][] {
     ["With a self-hosted icon", n((a) => a.icon !== null)],
     ["Shizuku (declared or listed)", n((a) => a.facets.shizuku)],
     ["Shizuku declared in a manifest", n((a) => a.evidence.shizuku.some((o) => o === "fdroid" || o === "izzy"))],
-    ["No internet permission", n((a) => a.facets.noInternet === true)],
+    ["No internet permission in F-Droid's and IzzyOnDroid's lists", n((a) => a.facets.noInternet === true)],
     ["APK on GitHub releases", n((a) => a.facets.apkOnGithub === true)],
     ["On F-Droid / on IzzyOnDroid", `${n((a) => a.facets.onFdroid)} / ${n((a) => a.facets.onIzzy)}`],
     ["Open source / source-available / closed / unknown", ["open-source", "source-available", "closed-source", null].map((o) => n((a) => a.facets.openness === o)).join(" / ")],
