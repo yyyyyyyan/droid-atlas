@@ -6,7 +6,7 @@ import { catalogPlaces } from "../router/browser.ts";
 import { PHONE } from "../router/route.ts";
 import { app, catalog } from "./fixtures.ts";
 import { buildModel } from "./model.ts";
-import { phonePlaces, shownOnce, type PhonePlace } from "./phone.ts";
+import { holder, phonePlaces, shownOnce, type PhonePlace } from "./phone.ts";
 import type { App } from "./schema.ts";
 
 const can = (yes: AbilityId[], unknown: AbilityId[] = []): AppAbilities => ({ yes, unknown });
@@ -41,6 +41,16 @@ const place = (id: string, f = "", q = ""): PhonePlace => {
 };
 const names = (one: PhonePlace): string[] => one.apps.map((entry) => entry.app.id);
 const choice = (one: PhonePlace, id: AbilityId) => one.choices.find((each) => each.id === id);
+
+test("the apps of a place with one ability are looked for once, however often they are asked for", () => {
+  let looked = 0;
+  const apps = new Proxy(model.entries, { get: (list, key) => { if (key === "filter") looked += 1; return Reflect.get(list, key) as unknown; } });
+  const holding = holder(vocabulary, apps);
+  expect(holding("widget").map((entry) => entry.app.id).sort()).toEqual(["same-b", "unstarred"]);
+  expect(holding("widget")).toBe(holding("widget"));
+  holding("tile");
+  expect(looked).toBe(2);
+});
 
 describe("what each place on the drawn phone holds", () => {
   test("every place of the table is there once, with its own abilities", () => {
