@@ -1,10 +1,11 @@
 /** The router's environment in a real browser, and the catalog-aware answers it asks for. */
 
+import { ownValue } from "../../../schema/join.ts";
 import { offeredAbilities, type Vocabulary } from "../catalog/filters.ts";
-import { formerCategory } from "../catalog/former.ts";
+import { formerCategory, RENAMED_CATEGORIES } from "../catalog/former.ts";
 import type { Model } from "../catalog/model.ts";
 import { SITE_ROOT } from "../site.ts";
-import { hashAt, pathFor } from "./address.ts";
+import { hashAt, pathFor, servable } from "./address.ts";
 import type { HistoryLike, LoadType, PlaceResolver, RouterEnv, ScrollMemo } from "./router.ts";
 import { ALL_APPS, categoryRoute, placeOf, regionRoute, sheetOf, withParams, type Route } from "./route.ts";
 
@@ -50,6 +51,13 @@ export function catalogPlaces(model: Model, vocabulary: Vocabulary): PlaceResolv
       if (place.kind === "lens") return vocabulary.lenses.some((lens) => lens.key === place.id);
       if (place.kind === "phone") return model.abilities;
       return place.kind !== "unknown" && place.kind !== "share";
+    },
+    pageless({ path: [head, id = ""] }) {
+      if (head === "phone") return abilities.size === 0;
+      if (head === "app") return !servable(id) && model.resolve(id) !== null;
+      if (head !== "cat" || model.categoryById.has(id) || ownValue(RENAMED_CATEGORIES, id) !== undefined) return false;
+      const { category, region } = formerCategory(model, id);
+      return (category ?? region) !== undefined;
     },
     fallback(route) {
       const region = regionOf(route);
@@ -102,9 +110,9 @@ function safeStorage(read: () => Storage): Pick<Storage, "getItem" | "setItem"> 
   }
 }
 
-/** The hash of the page's address; an entry address without one stands for its own route. */
-export function currentHash(): string {
-  return hashAt(window.location.href.slice(SITE_ROOT.length).split(/[?#]/)[0] ?? "", window.location.hash);
+/** The hash of the page's address; an entry address without one stands for its own route. Before the catalog is in, nobody can say where no page stands. */
+export function currentHash(places?: PlaceResolver): string {
+  return hashAt(window.location.href.slice(SITE_ROOT.length).split(/[?#]/)[0] ?? "", window.location.hash, places?.pageless);
 }
 
 /** The browser's history, with the path in front of each hash the router writes. */
@@ -124,7 +132,7 @@ function addressedHistory(places: PlaceResolver): HistoryLike {
 export function browserEnv(places: PlaceResolver, capture: () => ScrollMemo | null, resume: boolean): RouterEnv {
   return {
     history: addressedHistory(places),
-    getHash: currentHash,
+    getHash: () => currentHash(places),
     session: safeStorage(() => window.sessionStorage),
     local: safeStorage(() => window.localStorage),
     now: () => Date.now(),

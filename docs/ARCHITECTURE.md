@@ -617,6 +617,12 @@ sees a hash, so the path in front of it says the one thing they need to know:
   `#/can/<id>` becomes `#/all?f=<id>` on arrival, as `#/app/<id>` becomes a
   list with the app open; an ability this catalog has no app for is "Not
   found". With a hash, the hash decides.
+- An address without a hash that the host has no page for is "Not found" with
+  the service worker as without it, also where the same words behind `#/` lead
+  on: a source's category or a region's id under `/cat/`, an app whose id can
+  have no page, `/phone` in a build without package readings (`pageless` in
+  `router/browser.ts`). The bar then shows the whole address as one name
+  behind the `#`, so loading it again says the same.
 - Share, at the top of an app's details and at their end, Copy link and the QR
   code hand out `/app/<id>`. Links with a hash
   keep working.
@@ -652,9 +658,9 @@ page's.
 Explore, Search, Saved and About are the bottom-bar destinations. Settings is
 reached from About and belongs to it.
 
-A category address of a build before this taxonomy (a source's category id,
-or the `<region>/<slug>` of source categories once merged by name) is not
-"Not found": it is replaced on arrival by the category that took it in, or by
+A category address behind the `#` of a build before this taxonomy (a source's
+category id, or the `<region>/<slug>` of source categories once merged by
+name) is not "Not found": it is replaced on arrival by the category that took it in, or by
 its region when no single category did (a catch-all, a merged name whose
 parts went different ways). With `?app=` it leads to that app's own category
 with the sheet open. A stored pin is read the same way: a part that names an
@@ -785,7 +791,7 @@ The list's filter panel stays the way to a precise choice.
   the drawing: a place would be under 44 px high. `#/phone` then shows the list
   of all apps, whose own question leads to the same choices. The address and
   the choices stay, so the phone is back when the window is.
-- **A build without package readings** has no door, and the address leads on
+- **A build without package readings** has no door, and `#/phone` leads on
   to all apps.
 
 The proportions come from `platform/frameworks/base`, read on 2026-12-24 in

@@ -476,8 +476,10 @@ test("an address nothing stands at answers 404 with the way back to the map", as
 test("an address of no app says so with the same way back without a service worker, and with one online and offline", async ({ browser, baseURL }) => {
   const context = await browser.newContext({ baseURL, serviceWorkers: "allow" });
   const page = await context.newPage();
-  const visit = async (): Promise<{ status: number | undefined; worker: boolean | undefined }> => {
-    const response = await page.goto("/app/unknown.app");
+  /* A region's id under cat/ and a source's category lead on behind the '#'; no page stands at either. */
+  const pageless = [`/cat/${[...APP.regions][0]}`, `/cat/${encodeURIComponent(APP.listings[0]?.category ?? "")}`];
+  const visit = async (address = "/app/unknown.app"): Promise<{ status: number | undefined; worker: boolean | undefined }> => {
+    const response = await page.goto(address);
     await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toHaveText("Not found");
     const seen = { status: response?.status(), worker: response?.fromServiceWorker() };
     await expect(page).toHaveTitle("Not found · Droid Atlas");
@@ -487,12 +489,17 @@ test("an address of no app says so with the same way back without a service work
     await expect(page.getByRole("heading", { level: 1, name: "Droid Atlas" })).toBeVisible();
     return seen;
   };
+  for (const address of pageless) expect((await page.request.get(address)).status(), address).toBe(404);
   expect(await visit()).toEqual({ status: 404, worker: false });
   await page.evaluate(async () => {
     await navigator.serviceWorker.ready;
     if (!navigator.serviceWorker.controller) await new Promise((resolve) => navigator.serviceWorker.addEventListener("controllerchange", resolve, { once: true }));
   });
-  expect(await visit()).toEqual({ status: 200, worker: true });
+  for (const address of ["/app/unknown.app", ...pageless]) expect(await visit(address), address).toEqual({ status: 200, worker: true });
+  await page.goto(pageless[0] ?? "");
+  await ready(page);
+  await page.reload();
+  await expect(page.getByRole("main").getByRole("heading", { level: 1 }), "loaded again").toHaveText("Not found");
   await context.setOffline(true);
   expect(await visit()).toEqual({ status: 200, worker: true });
   await context.close();
