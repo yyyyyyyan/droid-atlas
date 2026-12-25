@@ -50,12 +50,13 @@ function inStore(type: "fdroid" | "izzy", pkg: string, more: Partial<App> = {}):
   return app({ id: pkg, name: pkg, packages: [pkg], repo: null, github: null, channels: [channel(type, pkg)], ...more } as Parameters<typeof app>[0]);
 }
 
-/** Saves every app in turn, the last first in the list, and exports. */
-function exported(apps: App[], extra: SavedItem[] = [], redirects: Record<string, string> = {}) {
+const savedInTurn = (apps: App[]): SavedItem[] => apps.map((one, at) => ({ id: one.id, packages: one.packages, repo: null, savedAt: 1000 - at }));
+
+/** Exports what is stored: every app of the catalog, saved in turn with the first most recent, unless a test names the items. */
+function exported(apps: App[], items: SavedItem[] = savedInTurn(apps), redirects: Record<string, string> = {}) {
   const model = buildModel(catalog({ apps, redirects }), 0);
   const store = createSavedStore(null);
-  const items = apps.map((one, at): SavedItem => ({ id: one.id, packages: one.packages, repo: null, savedAt: 1000 - at }));
-  store.update(() => ({ v: 1, items: [...items.filter((item) => !extra.some((other) => other.id === item.id)), ...extra] }));
+  store.update(() => ({ v: 1, items }));
   const saved = createSaved(model, store);
   const result = obtainiumExport(saved.view.value);
   return { ...result, model, apps: importAsObtainium(result.text), left: result.left.map(({ why, name }) => [why, name]) };
