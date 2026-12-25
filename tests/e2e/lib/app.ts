@@ -81,6 +81,12 @@ export async function launch(page: Page, hash = ""): Promise<void> {
   await ready(page);
 }
 
+/** `launch` after another view of the app: an address that differs behind the "#" alone keeps the document, which shows the earlier view for a moment. */
+export async function launchAnew(page: Page, hash: string): Promise<void> {
+  await page.goto("about:blank");
+  await launch(page, hash);
+}
+
 export async function snapshot(page: Page): Promise<HistorySnapshot> {
   return page.evaluate(() => ({
     length: history.length,

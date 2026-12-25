@@ -6,7 +6,7 @@
 
 import AxeBuilder from "@axe-core/playwright";
 import type { Locator, Page } from "@playwright/test";
-import { appRows, back, countStatus, entryOf, hashOf, isWide, launch, ready, renderedRowIds, sheet, snapshot } from "../lib/app.ts";
+import { appRows, back, countStatus, entryOf, hashOf, isWide, launch, launchAnew, ready, renderedRowIds, sheet, snapshot } from "../lib/app.ts";
 import { hasAbility, isLink, packagesOf } from "../lib/catalog.ts";
 import { expect, test } from "../lib/fixtures.ts";
 import { build, needs, SYNTHETIC } from "../lib/pick.ts";
@@ -491,7 +491,7 @@ test("a chosen button says so with a sign beside its color, at every width", asy
     for (const [name, tokens] of Object.entries(PLACES) as [PlaceName, Record<string, string>][]) {
       const possible = Object.entries(tokens).filter(([token]) => holding(token).length > 0);
       if (possible.length === 0) continue;
-      await launch(page, `#/phone?f=${possible.map(([token]) => token).join(",")}`);
+      await launchAnew(page, `#/phone?f=${possible.map(([token]) => token).join(",")}`);
       await place(page, name).click({ position: { x: 20, y: 12 } });
       for (const [, label] of possible) {
         const button = choice(open(page, name), label);
@@ -735,7 +735,7 @@ for (const scheme of ["dark", "light"] as const) {
     const checked = new Set<PlaceName>();
     /* With nothing chosen every place has apps; with choices some have none, and the ones chosen in are filled. */
     for (const hash of ["#/phone", "#/phone?f=photo,no-camera", "#/phone?f=wallpaper,keyboard"]) {
-      await launch(page, hash);
+      await launchAnew(page, hash);
       await check(`${hash}, closed`);
       for (const name of NAMES) {
         if (await place(page, name).isDisabled()) {
