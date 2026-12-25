@@ -864,8 +864,16 @@ with `sitemap.xml`, `robots.txt` and `404.html`, and
 
 - **What a page is.** The app's index page with a title, a description, a
   canonical address, Open Graph and X card tags and a readable text: name,
-  category and region, the text of one source with its credit and license,
-  and plain links. The page's own links climb one level (`../`).
+  category and region, what to be careful about, the text of one source with
+  its credit and license, and plain links. The page's own links climb one
+  level (`../`). The text ends with one line on what the script adds; only
+  the start page says that it needs the script.
+- **Cautions.** An app's page states every caution its details state, in the
+  same words and before the links: the labels, the sentence on privileged
+  access, and each fact with who states it (`catalog/cautions.ts`). They are
+  taken by tone from the functions the details are drawn from, so a new
+  caution is on both. The reason an index gives for an anti-feature is that
+  index's text, and is left to the app.
 - **One source per page.** The text is the index's summary (F-Droid's, else
   IzzyOnDroid's), else awesome-shizuku's description, else there is none and
   the page gives facts only (`LICENSING.md` Â§2.C). GitHub's descriptions are
@@ -908,7 +916,10 @@ with `sitemap.xml`, `robots.txt` and `404.html`, and
   case are two pages on a file system that tells case apart, as the build's
   and the host's do. `index`, a name of dots and one ending in `.html` mean
   something else to the host, and one longer than 250 characters is no file
-  name. They get no page; the build names each it leaves out.
+  name. They get no page and no place in the sitemap, and are opened, shared
+  and loaded again by their `#/app/<id>` address alone; a retired id whose
+  successor is one of them has no page either. The build names each it leaves
+  out.
 - **The site's address** is an argument (`--site-url`, from `SITE_URL`).
   Without it the pages have relative links and no canonical address, no
   preview picture and no sitemap, and the site check says so.
@@ -954,8 +965,9 @@ the machine. A letter the fonts lack is drawn as one that looks the same ("DAVxâ
 as "DAVx5"), and a last part in brackets that they lack is left out. A name that
 still has such a letter is left off its card, and the category stands in its
 place. A card is named by the hash of its bytes,
-so a changed card has a new address and no chat app shows an old one. 1,369
-cards take 13 seconds and 27 MB. Nearly all of that is the image library's
+so a changed card has a new address, and a page fetched again never leads to
+the old picture. When a chat app fetches a page again is its own decision:
+until then it can show the preview it stored. 1,369 cards take 13 seconds and 27 MB. Nearly all of that is the image library's
 work, so with `--card-store` a picture is kept from one run to the next and
 found again by its drawing, the options and the library's versions. Anything
 that would change the picture changes one of the three. A kept file is used
@@ -1123,9 +1135,11 @@ by a direct tap. Actions are not rendered when the app is framed
    either form of its address (rule 3). `/app/<id>.html`, which the host
    redirects to `/app/<id>`, opens the app too. The worker cannot tell an
    address nothing stands at without asking the site, so to a returning
-   visitor it answers one with the app and status 200, and the app says "Not
-   found". The host answers 404 to everybody else, crawlers and chat apps
-   included.
+   visitor it answers one with the app and status 200, online and offline.
+   The host answers 404 to everybody else. This stays so, because only
+   machines read the status, and crawlers and chat apps have no worker. A
+   person reads "Not found" with "Back to the map" in every case; the app,
+   which can read the address, adds the id it looked for and a search.
 
 ### Origin
 
