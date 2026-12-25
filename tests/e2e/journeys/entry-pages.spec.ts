@@ -335,6 +335,7 @@ test("where the browser has no share sheet, the control at the top of the detail
   await page.addInitScript(() => Object.defineProperty(navigator, "share", { configurable: true, value: undefined }));
   await launch(page, sheetHash(APP));
   await sheet(page).getByRole("button", { name: "Copy link to this app", exact: true }).click();
+  await expect(sheet(page).getByText("Copied", { exact: true })).toBeVisible();
   await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(`${baseURL?.replace(/\/$/, "")}${PAGE}`);
 });
 
