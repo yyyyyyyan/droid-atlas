@@ -11,6 +11,8 @@
   gap: 14px;
   height: var(--ph-h);
   margin: 10px 0 2px var(--gutter);
+  --ph-fs: clamp(15px, var(--ph-h) * 0.0235, 22px);
+  --ph-fs-beside: clamp(14px, var(--ph-h) * 0.0235, 22px);
 }
 .ph {
   position: relative;
@@ -45,28 +47,30 @@
  * a place is one surface, from its sign to the arrow at its end.
  */
 .ph-screen { display: grid; grid-template-rows: 1fr 1fr 1fr minmax(98px, 1.5fr) 1fr 1fr; gap: calc(var(--ph-h) * 0.012); height: 100%; padding: calc(var(--ph-h) * 0.05) calc(var(--ph-h) * 0.014) calc(var(--ph-h) * 0.016); }
-.ph-at { position: relative; min-width: 0; min-height: 0; }
+.ph-at { --ph-ico: clamp(34px, var(--ph-h) * 0.058, 60px); position: relative; min-width: 0; min-height: 0; }
 .ph-at > button:first-child { position: absolute; inset: 0; z-index: 1; padding: 0; border: 0; background: none; cursor: pointer; }
 .ph-at > button:disabled { cursor: default; }
 .ph-at > button:focus-visible { outline: 3px solid var(--p-accent); outline-offset: -4px; border-radius: 14px; }
-.ph-draw { display: block; height: 100%; color: var(--p-on); font: 600 15px/1.2 var(--font-ui); }
+.ph-draw { display: block; height: 100%; color: var(--p-on); font: 600 var(--ph-fs)/1.2 var(--font-ui); }
 .ph-screen .ph-draw { border-radius: calc(var(--ph-h) * 0.026); background: var(--p-container-hi); }
 .ph-screen > :last-child .ph-draw { border-radius: calc(var(--ph-h) * 0.026) calc(var(--ph-h) * 0.026) calc(var(--ph-h) * 0.04) calc(var(--ph-h) * 0.04); }
 .ph-screen .is-none .ph-draw { background: none; color: var(--p-on-2); }
 .ph-line { display: flex; align-items: center; gap: 7px; height: 100%; padding: 0 10px 0 13px; }
-.ph-line > .icon { flex: none; }
-.ph-line > .icon:last-child { margin-left: -3px; stroke-width: 2.4; }
+.ph-line > .icon { flex: none; width: 1.33em; height: 1.33em; }
+.ph-line > .icon:last-child { width: 1.2em; height: 1.2em; margin-left: -3px; stroke-width: 2.4; }
 .ph-label { flex: none; margin-right: auto; white-space: nowrap; }
 .ph-label small { display: block; margin-top: 2px; color: var(--p-on-2); font-size: max(12px, 0.82em); font-weight: 500; font-variant-numeric: tabular-nums; }
 /* As many of them as the name leaves room for: the others wrap out of sight. */
-.ph-apps { display: flex; flex: 1; flex-wrap: wrap; justify-content: flex-end; gap: 6px; min-width: 0; height: var(--ph-ico, 34px); overflow: hidden; }
+.ph-apps { display: flex; flex: 1; flex-wrap: wrap; justify-content: flex-end; gap: 6px; min-width: 0; height: var(--ph-ico); overflow: hidden; }
 .ph-at .place { display: block; }
-.ph-at .ico { --ico: var(--ph-ico, 34px) !important; }
+.ph-at .ico { --ico: var(--ph-ico) !important; }
+.ph-on .icon { width: 1.2em; height: 1.2em; }
 .ph-on { display: inline-flex; align-items: center; gap: 4px; padding: 5px 7px; border-radius: 14px; background: var(--p-accent); color: var(--p-on-accent); }
 
 /* Permissions has one answer that is chosen here, under the strip that opens the place. */
-.is-permissions .ph-line { height: calc(100% - 54px); min-height: 44px; }
-.ph-choice.is-direct { position: absolute; z-index: 2; inset: auto 6px 6px; min-height: 44px; padding: 0 12px; border-radius: calc(var(--ph-h) * 0.02); background: var(--p-dim); }
+.ph-at.is-permissions { --ph-answer: max(44px, var(--ph-h) * 0.062); }
+.is-permissions .ph-line { height: calc(100% - var(--ph-answer) - 10px); min-height: 44px; }
+.ph-choice.is-direct { position: absolute; z-index: 2; inset: auto 6px 6px; min-height: var(--ph-answer); padding: 0 12px; border-radius: calc(var(--ph-h) * 0.02); background: var(--p-dim); font-size: max(14px, var(--ph-h) * 0.021); }
 .ph-choice.is-direct[aria-pressed="true"] { background: var(--p-accent); }
 .ph-tick { display: grid; place-items: center; flex: none !important; width: 20px; height: 20px; border: 2px solid; border-radius: 6px; }
 
@@ -112,11 +116,20 @@
   .ph-lens { display: none; }
   .ph-draw { line-height: 1.1; }
 }
-/* What stands beside the phone, whole: drawn in units of the strip it has, 260 across. */
-.ph-beside { flex: 1; min-width: 0; height: 100%; margin-right: 10px; container-type: inline-size; }
-.ph-at.is-tv-and-car { --dp: calc(100cqw / 260); --ph-ico: calc(100 * var(--dp)); height: 100%; }
-.is-tv-and-car .ph-draw { display: flex; flex-direction: column; justify-content: center; gap: calc(150 * var(--dp)); color: var(--text); font-size: 14px; }
-.ph-at .ph-tv, .ph-at .ph-car { position: relative; display: block; width: 100%; }
+/*
+ * What stands beside the phone, whole: drawn in units of the room it has, 260
+ * across. The two and the gap between them are 566 high and their labels are
+ * words, so in a low window the height sets the unit. In a room broader than
+ * high they stand side by side.
+ */
+.ph-beside { flex: 1; min-width: 0; height: 100%; margin-right: 10px; container-type: size; }
+.ph-at.is-tv-and-car { --ph-words: calc(10px + 2.2 * var(--ph-fs-beside)); --ph-gap: 150; --dp: min(100cqw / 260, (100cqh - 2 * var(--ph-words)) / (416 + var(--ph-gap))); --ph-ico: calc(100 * var(--dp)); height: 100%; }
+.is-tv-and-car .ph-draw { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(var(--ph-gap) * var(--dp)); color: var(--text); font-size: var(--ph-fs-beside); }
+.ph-at .ph-tv, .ph-at .ph-car { position: relative; display: block; flex: none; width: calc(260 * var(--dp)); }
+@container (min-aspect-ratio: 1/1) {
+  .ph-at.is-tv-and-car { --dp: min(100cqw / 580, (100cqh - var(--ph-words)) / 246); }
+  .is-tv-and-car .ph-draw { flex-direction: row; align-items: end; gap: calc(60 * var(--dp)); }
+}
 .is-tv-and-car .ph-line { justify-content: center; gap: 6px; height: auto; margin-top: 8px; padding: 0; }
 .is-tv-and-car .ph-label { margin: 0; text-align: center; }
 .is-tv-and-car .ph-label small { color: var(--text-2); }
@@ -154,6 +167,13 @@
 .ph-show { position: fixed; z-index: 19; inset: auto 0 calc(var(--nav-h) + var(--safe-b)); padding: 6px var(--gutter); background: var(--bg); }
 .ph-show .btn { width: 100%; min-height: 48px; }
 .ph-show::before { content: ""; position: absolute; inset: auto 0 100%; height: 8px; background: linear-gradient(transparent, var(--bg)); pointer-events: none; }
+/* Lower in a low window, where the last place ends just above it. */
+@media (max-height: 639.98px) {
+  .ph-show { padding-block: 4px; }
+  .ph-show .btn { min-height: 44px; }
+  .ph-show::before { height: 4px; }
+  .ph-beside { height: calc(100% - 4px); }
+}
 .view-phone .list { outline: none; }
 /* Long enough for its sentence to reach the top of the screen, however few its apps. */
 @media (max-width: 1023.98px) {
@@ -304,7 +324,9 @@ button.ph-all { cursor: pointer; font-weight: 700; }
   .ph:has(> .ph-open) + .ph-beside { display: none; }
 }
 @media (max-width: 359.98px) {
-  .ph-open.is-permissions .ph-menu .icon { display: none; }
+  .ph-open.is-permissions .ph-menu { grid-template-columns: 1fr 1.35fr; }
+  .ph-open.is-permissions .ph-menu [aria-pressed="false"] .icon { display: none; }
+  .ph-open.is-permissions .ph-menu .icon { width: 16px; height: 16px; }
 }
 @media (max-width: 1023.98px) and (max-height: 699.98px), (max-height: 639.98px) {
   .ph-open { gap: 5px; padding-bottom: 12px; }
@@ -324,18 +346,17 @@ button.ph-all { cursor: pointer; font-weight: 700; }
   /* The list beside it keeps 400 px: 164px are the rail and the margins, and 0.822 of its height is the phone's width with what stands beside it. */
   .stage { --ph-h: min(100vh - 150px, 1000px, (100vw - 164px - 400px) / 0.822); position: sticky; top: 16px; margin: 18px 0; }
   .ph-beside { flex: none; width: calc(0.35 * var(--ph-h)); margin: 0 8px; }
-  .ph-screen .ph-at { --ph-ico: clamp(26px, var(--ph-h) * 0.058, 54px); }
-  .ph-draw, .is-tv-and-car .ph-draw { font-size: clamp(13.5px, var(--ph-h) * 0.0235, 18px); }
-  .is-tv-and-car .ph-draw { justify-content: space-evenly; gap: 0; }
-  .ph-at.is-tv-and-car { --ph-ico: calc(56 * var(--dp)); }
+  .stage { --ph-fs: clamp(13.5px, var(--ph-h) * 0.0235, 22px); --ph-fs-beside: var(--ph-fs); }
+  .ph-screen .ph-at { --ph-ico: clamp(26px, var(--ph-h) * 0.058, 60px); }
+  .ph-draw { font-size: var(--ph-fs); }
+  .is-tv-and-car .ph-draw { justify-content: space-evenly; }
+  .ph-at.is-tv-and-car { --ph-gap: 0; --ph-ico: calc(56 * var(--dp)); }
   .is-tv-and-car .ph-car { --ph-ico: calc(42 * var(--dp)); }
   /* In a tall window the television and the car stand under the phone, which then has their width. */
   @media (max-aspect-ratio: 1/1) {
     .stage { --ph-h: min(100vh - 402px, 1000px, (100vw - 164px - 400px) * 2.12); flex-direction: column; height: auto; }
     .ph { height: var(--ph-h); align-self: start; }
     .ph-beside { width: calc(var(--ph-h) / 2.12); height: max(230px, var(--ph-h) * 0.27); margin: 0; }
-    .ph-at.is-tv-and-car { --dp: calc(100cqw / 580); }
-    .is-tv-and-car .ph-draw { flex-direction: row; align-items: end; gap: calc(60 * var(--dp)); }
   }
   /* An app's details take the room of what stands beside the phone; where that is not enough, of the phone. */
   .main.has-panel .ph-beside { display: none; }
