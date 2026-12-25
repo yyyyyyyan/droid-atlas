@@ -21,7 +21,7 @@ const PLACES = {
   "In the quick settings": { tile: "A switch" },
   Automation: { tasker: "Works with Tasker" },
   "On the home screen": { widget: "A widget", shortcuts: "Shortcuts when you hold its icon", home: "Replaces the home screen", wallpaper: "A live wallpaper" },
-  Permissions: { "no-location": "Don’t allow location", "no-camera": "Don’t allow camera", "no-microphone": "Don’t allow microphone", "no-contacts": "Don’t allow contacts", "no-internet": "No internet", "no-permissions": "No permissions" },
+  Permissions: { "no-location": "Don’t allow location", "no-camera": "Don’t allow camera", "no-microphone": "Don’t allow microphone", "no-contacts": "Don’t allow contacts", "no-internet": "No internet", "no-permissions": "No permissions but its own" },
   "When you share": { photo: "Accepts photos", text: "Accepts text", video: "Accepts videos", sound: "Accepts sound files", document: "Accepts PDFs" },
   "When you type": { selection: "Acts on text you select", passwords: "Fills in your passwords", keyboard: "Its own keyboard" },
   "On a TV or in a car": { tv: "TV", car: "Android Auto" },
@@ -63,7 +63,7 @@ test("the drawing says in words that its places are pressed, and how many apps e
   await expect(main(page).getByText("Press a place, then choose what the app does there", { exact: true })).toBeInViewport({ ratio: 1 });
   for (const [name, tokens] of Object.entries(PLACES)) {
     if (name === "On a TV or in a car") {
-      for (const one of ["tv", "car"]) if (holding(one).length > 0) await expect(picture(page, name).getByText(holding(one).length.toLocaleString("en"), { exact: true })).toBeVisible();
+      for (const one of ["tv", "car"]) if (holding(one).length > 0) await expect(picture(page, name).locator(`.ph-${one}`).getByText(holding(one).length.toLocaleString("en"), { exact: true })).toBeVisible();
       continue;
     }
     const count = inAny(Object.keys(tokens));
@@ -302,7 +302,7 @@ test("with one app in the list, the way to it still goes once the sentence is at
 test("the choices that have no button in Android's dialog are worded as in the list", async ({ page }) => {
   await launch(page, "#/phone");
   await place(page, "Permissions").click();
-  for (const words of ["No internet", "No permissions"]) await expect(open(page, "Permissions").getByText(words, { exact: true })).toBeVisible();
+  for (const words of ["No internet", "No permissions but its own"]) await expect(open(page, "Permissions").getByText(words, { exact: true })).toBeVisible();
 });
 
 test("a place that holds more apps than it shows says how many, and leads to all of them where the list holds just those", async ({ page }) => {
