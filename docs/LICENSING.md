@@ -61,7 +61,8 @@ data/c/<hash>/icons.json                        one attribution record per shipp
 data/icons/<content-hash>.webp                  icons (license per record in icons.json)
 app/<id>.html                                   an app's page: facts, and the text of one source with its credit and license (§2.C)
 cat/<id>.html, region/<id>.html                 names and counts, with the names of the catalogs that list them
-cards/<content-hash>.png                        preview pictures: a name, a category and a region, drawn by Droid Atlas (GPL-3.0-or-later, as the code)
+can/<id>.html, phone.html                       what an app can do in Droid Atlas's own words, names and counts (§2.C, §2.M)
+cards/<content-hash>.png                        preview pictures: a name with its category and region, or what an app can do, drawn by Droid Atlas (GPL-3.0-or-later, as the code)
 data/upstream/android-foss/<commit>.md          README snapshot used for the build (GPL source, see §2.A)
 data/upstream/awesome-shizuku/<commit>/…        README + pages snapshot (not required; cheap, aids audit)
 licenses/<SPDX-id>.txt                          full text of every license referenced by manifest.json or icons.json
@@ -549,8 +550,10 @@ ellipsis where it is cut, is the page's description and preview text. The rest
 of the page is facts: names, the category and region Droid Atlas files the app
 under, the author an index names, links, and the icon's credit. GitHub's
 descriptions are not used (§2.F), and neither are the names a list gives its
-further links and an app's variants, which are that list's wording. A page of a category or region
-holds names and counts and no source's text.
+further links and an app's variants, which are that list's wording. A page of a category, a region
+or an ability and the drawn phone's page hold names and counts and no source's
+text. Which apps an ability's page names follows from `sources/packages.json`
+(§2.M), and the page says whose word that is.
 
 **Notices.** Each file carries its own header (§1.2). `manifest.json` lists
 each file's SPDX license. The Sources page shows one block per source (§2.H).

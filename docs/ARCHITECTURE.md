@@ -592,21 +592,29 @@ sees a hash, so the path in front of it says the one thing they need to know:
 
 - While an app's details are open, the address bar shows `/app/<id>` followed
   by the hash. While a category or region is on screen it shows `/cat/<id>` or
-  `/region/<id>`, otherwise the site's root. A query string stays as it
-  arrived.
-- An address of the form `/app/<id>`, `/cat/<id>` or `/region/<id>` with no
-  hash opens what `#/app/<id>`, `#/cat/<id>` or `#/region/<id>` opens. With a
-  hash, the hash decides.
+  `/region/<id>`. While one ability is all that `#/all` or `#/phone` is asked
+  for, it shows `/can/<id>`, and with nothing asked on `#/phone` it shows
+  `/phone`. A second choice, another filter, a search or a sort is no page's
+  subject. There and everywhere else it shows the site's root. A query string
+  stays as it arrived.
+- An address of the form `/app/<id>`, `/cat/<id>`, `/region/<id>`, `/phone` or
+  `/can/<id>` with no hash opens what the same words behind `#/` open.
+  `#/can/<id>` becomes `#/all?f=<id>` on arrival, as `#/app/<id>` becomes a
+  list with the app open; an ability this catalog has no app for is "Not
+  found". With a hash, the hash decides.
 - Share, Copy link and the QR code hand out `/app/<id>`. Links with a hash
   keep working.
 - A path is shown or handed out only where a page stands. An app whose id can
   have no page (§ Entry pages, Ids) keeps the root in the bar and is handed
-  out as `#/app/<id>`; an id, category or region the catalog does not have
-  shows the root. `servable` in `router/address.ts` decides about ids for the
+  out as `#/app/<id>`; an id, category or region the catalog does not have,
+  an ability no app has, and the drawn phone in a build without package
+  readings show the root. `servable` in `router/address.ts` decides about ids for the
   page writer and the app alike.
 - An address with both a path and a hash is only as lasting as its path. When
   a later catalog retires the app without a successor, or empties the
-  category, the host answers 404 and the hash is never read. A visitor with
+  category, the host answers 404 and the hash is never read. So it is with
+  `/can/<id>` and `/phone` on a day the build has no package readings. A
+  visitor with
   the service worker still gets the app.
 - The last place is resumed only at the site's root.
 
@@ -814,7 +822,9 @@ filters (`storedQueryName`).
 
 Each app, each category that holds apps and each region has a page of its own,
 written at build time from the built catalog: `app/<id>.html`,
-`cat/<id>.html`, `region/<id>.html`. `app/build/entry-pages.ts` writes them,
+`cat/<id>.html`, `region/<id>.html`. In a build with the packages part so has
+each ability some app has (§ Abilities), `can/<id>.html`, and the drawn phone,
+`phone.html`. `app/build/entry-pages.ts` writes them,
 with `sitemap.xml`, `robots.txt` and `404.html`, and
 `scripts/assemble-site.mjs` runs it and checks the result.
 
@@ -825,17 +835,26 @@ with `sitemap.xml`, `robots.txt` and `404.html`, and
 - **One source per page.** The text is the index's summary (F-Droid's, else
   IzzyOnDroid's), else awesome-shizuku's description, else there is none and
   the page gives facts only (`LICENSING.md` §2.C). GitHub's descriptions are
-  not used. The page of a category or region holds names and counts. What a
+  not used. The page of a category, region or ability and the drawn phone's
+  hold names and counts. What a
   catalog calls a further link or a store's variant is its wording and is left
   off, whichever source the text is from; a variant is told by its package.
   The author is the one the text's own index names, where it names one.
-- **Structured data** is the way down to the page (region, category, app) and
+- **An ability's page** is called what the sentence over the list says, "Apps
+  that put a switch in the quick settings", and so is the app's window while
+  that address is shown. It has the number of apps, the line that says whose
+  word it is and how many apps have no answer (`abilityNote`), and the apps'
+  names. It asks the app's own model and filters, so it cannot count
+  otherwise than the list it opens. The drawn phone's page lists the places
+  and in each the choices, with their numbers, as links to those pages.
+- **Structured data** is the way down to the page (region, category, app; or the
+  drawn phone, ability) and
   nothing else. A `SoftwareApplication` record would need a price or a rating,
   which no source states.
 - **The table.** `ENTRY_PAGES` has one row per kind of page. To add one, name
   its address in `ENTRY_PATHS` (`router/address.ts`) and add its row; the type
   checker asks for the second once the first is there. An address ending in
-  `/*` has a page per id. The service worker, `_headers`, the sitemap, the
+  `/*` has a page per id, any other is one page. The service worker, `_headers`, the sitemap, the
   site check and the local servers follow the table.
 - **Retired ids.** An app id with a successor (`Catalog.redirects`) has its
   successor's page, and a renamed category (`RENAMED_CATEGORIES`) that of the
@@ -869,7 +888,7 @@ where the app's details will: in the half-height sheet on a phone, in the
 panel on a wide screen, under the category's header in its place. Without
 script it is a page to read. When the hash asks for another place than the
 page is about, `theme.js` removes the text and the ordinary loading frame
-shows. A category read down to some app stays at that app. On a slow line (2 s latency, 400 kbit/s, a processor slowed four times, 1,306
+shows. A category or an ability read down to some app stays at that app. On a slow line (2 s latency, 400 kbit/s, a processor slowed four times, 1,306
 invented apps) an app's name is on screen after 6.9 seconds instead of 17.4,
 and the app itself is ready at the same time as before.
 
@@ -1103,7 +1122,7 @@ higher for the same file (79.46 against 78.67 kB on 2026-11-17).
 
 | | Budget |
 |---|---|
-| App JavaScript | 97 kB |
+| App JavaScript | 98 kB |
 | `catalog.json` | 450 kB |
 | One details shard | 40 kB |
 | One icon | list size (192 px) 13 kB at most, 2.5 kB median; large size (384 px) 37 kB at most, 4.3 kB median; fetched as viewed, never prefetched |

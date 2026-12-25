@@ -25,7 +25,9 @@
     link.href = link.href;
   });
   /* An entry page's own text waits for the app only when the hash is about the same entry. Deferred scripts run after this event, so the app finds it gone. */
-  var own = location.pathname.replace(/\/$/, "").split("/").slice(-2).join("/") + "/";
+  var place = location.pathname.replace(/\/$/, "").split("/").slice(-2);
+  /* An ability is a filter behind the '#', and the drawn phone's address is one name, whatever the site's own path. */
+  var own = (place[0] === "can" ? "f/" + place[1] : /^(app|cat|region)$/.test(place[0]) ? place.join("/") : place[1]) + "/";
   if (location.hash.length > 1 && (location.hash.replace(/[?&=]/g, "/") + "/").indexOf("/" + own) === -1) {
     root.dataset.elsewhere = "";
     document.addEventListener("readystatechange", function () {

@@ -114,7 +114,7 @@ public/data/          written by the pipeline; gitignored
 build/
   site-files.ts       pure: the web app manifest, the _headers file, the CSP, the shell file list
   shell.ts            the Vite plugins that write them and bundle the service worker in a second pass
-  entry-pages.ts      the page of every app, category and region: `ENTRY_PAGES`, the table of them, the tags, the text of
+  entry-pages.ts      the page of every app, category, region and ability and of the drawn phone: `ENTRY_PAGES`, the table of them, the tags, the text of
                       one source with its credit, the sitemap, robots.txt and the page for an unknown address
   cards.ts            the preview picture of a shared link, drawn from the site's own fonts and the regions' colors
   static-host.ts      which file answers an address, as the host decides it; the local servers follow it
@@ -295,11 +295,13 @@ UI helpers worth knowing before changing a screen:
 | `#/about/notices`, `#/about/license/<SPDX id>` | The third-party notices and the text of one license, as pages of the app |
 | `…?app=<id>` on any list route | That list with the app sheet open |
 | `#/app/<id>` | Share form, normalized on arrival |
+| `#/can/<ability>` | The same for an ability: `#/all?f=<ability>` |
 
 In front of the hash, the address bar shows `/app/<id>` while that app's
 details are open, `/cat/<id>` or `/region/<id>` while that list is on screen,
-and the site's root otherwise. `/app/<id>`, `/cat/<id>` and
-`/region/<id>` without a hash open the route of the same name
+`/can/<ability>` while that is all `#/all` or `#/phone` is asked for, `/phone`
+with nothing chosen on the drawn phone, and the site's root otherwise. Each of
+these addresses without a hash opens the route of the same name
 (`docs/ARCHITECTURE.md` § The path in front of the hash).
 
 ## Data flow
@@ -749,7 +751,7 @@ phrase of the sentence over a list reads its words followed by ", remove".
 | `ui/plate.test.ts` | which icons stand on the other plate: a white or black glyph on transparency, and every icon that covers its plate or keeps its shape on both |
 | `styles/contrast.test.ts` | WCAG contrast of every text/surface token pair, per region tone and theme; hue spacing |
 | `build/site-files.test.ts` | the manifest (fixed id, relative URLs, icons exist at their stated sizes), the icon source, the page template, `_headers`, the shell file list and version, what blocks a release build |
-| `build/entry-pages.test.ts` | the table of pages, retired ids, ids the host cannot serve, one source per page with its credit, hostile and right-to-left names and texts, 600 characters, sub-paths, no address, the sitemap, the region tones in the stylesheet |
+| `build/entry-pages.test.ts` | the table of pages, retired ids, ids the host cannot serve, an ability's page with its apps and those with no answer, the drawn phone's, and neither without the part, one source per page with its credit, hostile and right-to-left names and texts, 600 characters, sub-paths, no address, the sitemap, the region tones in the stylesheet |
 | `build/cards.test.ts` | a card's size and colors, the same bytes for the same text, letters the fonts lack, long names |
 | `build/static-host.test.ts` | the host's answers as `wrangler dev` gave them, and nothing outside the site |
 | `build/site-version.test.ts` | the site's version: nothing stated without git and `GITHUB_SHA`, a local HEAD with its date and a modified tree, `GITHUB_SHA` in Actions, and a link to the commit only when `PROJECT_URL` names the repository the workflow ran in |

@@ -21,9 +21,12 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node
 import { dirname, join } from "node:path";
 import { joinCatalog, SOURCE_PRIORITY } from "../../schema/join.ts";
 import type { App, Catalog, Category, Region } from "../../schema/catalog.ts";
-import type { AtlasPart, GithubPart, IconRecord, IndexPart, Manifest, SourcePart } from "../../schema/parts.ts";
+import type { AtlasPart, GithubPart, IconRecord, IndexPart, Manifest, PackagesPart, SourcePart } from "../../schema/parts.ts";
+import { ABILITIES, abilityTitle, choiceLabel, PLACE_LABELS, QUESTION, readPackages, type AbilityId } from "../src/catalog/abilities.ts";
 import { RENAMED_CATEGORIES } from "../src/catalog/former.ts";
 import { iconOwner, iconSourceWords } from "../src/catalog/credits.ts";
+import { abilityNote, buildVocabulary, EMPTY_QUERY, offeredAbilities, runQuery } from "../src/catalog/filters.ts";
+import { buildModel } from "../src/catalog/model.ts";
 import { compareText, fold, licenseName, monogram, plural } from "../src/lib/format.ts";
 import { actionsFor, isResource, LINK_FORMS, safeWebUrl } from "../src/links.ts";
 import { PRODUCT_DESCRIPTION, PRODUCT_NAME } from "../src/product.ts";
@@ -36,6 +39,8 @@ export interface EntrySource {
   /** Each catalog's credit line, from the header its part opens with. */
   attribution: Readonly<Record<string, string>>;
   icons: ReadonlyMap<string, IconRecord>;
+  /** What the apps' packages declare; null in a build that does not say. */
+  packages: PackagesPart["apps"] | null;
   /** Whether the site ships the text of a license. */
   hasLicenseText(id: string): boolean;
 }
@@ -93,9 +98,9 @@ const MARK = readFileSync(new URL("../icons/d1-mark-dark.svg", import.meta.url),
   .replace(/^[\s\S]*?<svg[^>]*>|<\/svg>\s*$/g, "").replace(/ fill="[^"]*"/g, "");
 const TO_MAP = `<a class="icon-btn" href="./#/" aria-label="${escape(PRODUCT_NAME)}, the map"><span class="mark" aria-hidden="true"><svg viewBox="136 104 256 304" focusable="false">${MARK}</svg></span></a>`;
 
-/** The page in the app's own frame: the colored header of a category or region where the app draws it, then `content`. */
-function view(region: string, over: string | null, name: string, sub: string | null, content: string): string {
-  return `<main id="entry" class="main entry"><div class="view view-list place has-region" data-tone="${escape(region)}">
+/** The page in the app's own frame: the header where the app draws it, in the color of a category's or region's place, then `content`. */
+function view(region: string | null, over: string | null, name: string, sub: string | null, content: string): string {
+  return `<main id="entry" class="main entry"><div class="view view-list place${region === null ? "" : ` has-region" data-tone="${escape(region)}`}">
 <header class="place-head">${TO_MAP}<div class="head-main">${over ? `<p class="overline">${over}</p>` : ""}${name}</div>${sub ? `<p class="head-sub">${sub}</p>` : ""}</header>
 ${content}
 </div></main>`;
@@ -140,9 +145,24 @@ interface Places {
   categories: Map<string, Category>;
   /** The apps of each category that has any, by name. */
   held: Map<string, App[]>;
+  /** The abilities some app has, in the app's order, each with its apps by name and the line the app shows over them. */
+  abilities: Map<AbilityId, { apps: App[]; note: string }>;
 }
 
-function placesOf(catalog: Catalog): Places {
+/** Asked of the app's own model and filters, so that a page counts and says what the list it opens does. */
+function abilitiesOf({ catalog, packages }: EntrySource): Places["abilities"] {
+  if (packages === null) return new Map();
+  const model = buildModel(catalog, 0, packages);
+  const vocabulary = buildVocabulary(model);
+  const scope = model.entries.filter((entry) => !entry.resource);
+  return new Map(offeredAbilities(model, vocabulary).map((id) => {
+    const query = { ...EMPTY_QUERY, filters: [id] };
+    return [id, { apps: runQuery(vocabulary, scope, query).map((entry) => entry.app), note: abilityNote(vocabulary, scope, query) ?? "" }];
+  }));
+}
+
+function placesOf(source: EntrySource): Places {
+  const { catalog } = source;
   const held = new Map<string, App[]>();
   const named = catalog.apps.map((app) => ({ app, key: fold(app.name) })).sort((a, b) => compareText(a.key, b.key) || compareText(a.app.id, b.app.id));
   for (const { app } of named) held.set(app.category, [...(held.get(app.category) ?? []), app]);
@@ -150,6 +170,7 @@ function placesOf(catalog: Catalog): Places {
     regions: new Map(catalog.regions.map((region) => [region.id, region])),
     categories: new Map(catalog.categories.map((category) => [category.id, category])),
     held,
+    abilities: abilitiesOf(source),
   };
 }
 
@@ -214,19 +235,23 @@ function listedBy(catalog: Catalog, apps: readonly App[]): string {
     .map((id) => escape(catalog.sources.find((source) => source.id === id)?.name ?? id)).join(" · ");
 }
 
+/** The names of apps, each a link to its page where its id can have one. */
+function nameList(apps: readonly App[]): string {
+  return `<ul class="entry-list">${apps.map((app) => `<li dir="auto">${servable(app.id) ? link(`./${appPath(app.id)}`, app.name) : escape(app.name)}</li>`).join("")}</ul>`;
+}
+
 function categoryPages({ catalog }: EntrySource, places: Places): EntryPage[] {
   return catalog.categories.flatMap((category) => {
     const apps = places.held.get(category.id);
     if (!apps) return [];
     const region = places.regions.get(category.region);
-    const rows = apps.map((app) => `<li dir="auto">${servable(app.id) ? link(`./${appPath(app.id)}`, app.name) : escape(app.name)}</li>`).join("");
     return [{
       path: categoryPath(category.id),
       title: titled(category.name),
       description: [counted(apps), region?.name].filter(Boolean).join(" · "),
       card: { over: region?.name ?? null, title: category.name, corner: null, region: category.region },
       trail: [...(region ? [{ name: region.name, path: regionPath(region.id) }] : []), { name: category.name, path: categoryPath(category.id) }],
-      body: view(category.region, region ? link(`./${regionPath(region.id)}`, region.name) : null, `<h1>${escape(category.name)}</h1>`, listedBy(catalog, apps), `<ul class="entry-list">${rows}</ul>`),
+      body: view(category.region, region ? link(`./${regionPath(region.id)}`, region.name) : null, `<h1>${escape(category.name)}</h1>`, listedBy(catalog, apps), nameList(apps)),
     }];
   });
 }
@@ -249,11 +274,48 @@ function regionPages({ catalog }: EntrySource, places: Places): EntryPage[] {
   });
 }
 
+const PHONE_PATH = "phone" satisfies EntryPath;
+const abilityPath = (id: AbilityId): string => `can/${id}`;
+
+/** The drawn phone in words: its places, and in each what can be chosen, as links to the choices' own pages. */
+function phonePages(_: EntrySource, { abilities }: Places): EntryPage[] {
+  if (abilities.size === 0) return [];
+  const offered = ABILITIES.filter(({ id }) => abilities.has(id));
+  const shown = [...new Set(offered.map(({ place }) => place))];
+  const sections = shown.map((place) => `<h2 class="overline">${escape(PLACE_LABELS[place])}</h2><ul class="entry-list">${offered.filter((ability) => ability.place === place)
+    .map(({ id }) => `<li>${link(`./${abilityPath(id)}`, choiceLabel(id))} <span>${(abilities.get(id)?.apps.length ?? 0).toLocaleString("en")}</span></li>`).join("")}</ul>`);
+  return [{
+    path: PHONE_PATH,
+    title: titled(QUESTION),
+    description: shown.map((place) => PLACE_LABELS[place]).join(" · "),
+    card: { over: null, title: QUESTION, corner: null, region: null },
+    trail: [{ name: QUESTION, path: PHONE_PATH }],
+    body: view(null, null, `<h1>${escape(QUESTION)}</h1>`, null, sections.join("\n")),
+  }];
+}
+
+function abilityPages(_: EntrySource, { abilities }: Places): EntryPage[] {
+  return [...abilities].map(([id, { apps, note }]) => {
+    const title = abilityTitle(id);
+    const place = ABILITIES.find((ability) => ability.id === id)?.place;
+    return {
+      path: abilityPath(id),
+      title: titled(title),
+      description: `${counted(apps)} · ${note}`,
+      card: { over: place ? PLACE_LABELS[place] : null, title, corner: null, region: null },
+      trail: [{ name: QUESTION, path: PHONE_PATH }, { name: title, path: abilityPath(id) }],
+      body: view(null, link(`./${PHONE_PATH}`, QUESTION), `<h1>${escape(title)}</h1>`, counted(apps), `<p class="credit">${escape(note)}</p>\n${nameList(apps)}`),
+    };
+  });
+}
+
 /** The table of entry pages: who writes the pages of each address. */
 export const ENTRY_PAGES: Readonly<Record<EntryPath, (source: EntrySource, places: Places) => EntryPage[]>> = {
   "app/*": appPages,
   "cat/*": categoryPages,
   "region/*": regionPages,
+  phone: phonePages,
+  "can/*": abilityPages,
 };
 
 /**
@@ -270,7 +332,7 @@ function renamedPages({ catalog }: EntrySource, written: ReadonlyMap<string, Ent
 }
 
 export function entryPages(source: EntrySource): EntryPage[] {
-  const places = placesOf(source.catalog);
+  const places = placesOf(source);
   const pages = Object.values(ENTRY_PAGES).flatMap((write) => write(source, places));
   return [...pages, ...renamedPages(source, new Map(pages.map((page) => [page.path, page])))];
 }
@@ -381,9 +443,11 @@ export function readSource(data: string): EntrySource {
   const [credits] = parts<{ icons: IconRecord[] }>("icons");
   if (!atlas || !github) throw new Error(`${manifestPath} lists no atlas or no GitHub part`);
   const sources = parts<SourcePart>("source");
+  const [packages] = parts<unknown>("packages");
   return {
     catalog: joinCatalog({ atlas, github, sources, indexes: parts<IndexPart>("index") }),
     attribution: Object.fromEntries(sources.map((part) => [part.info.id, part.header.attribution])),
+    packages: packages === undefined ? null : readPackages(packages),
     icons: new Map((credits?.icons ?? []).map((record) => [record.file, record])),
     hasLicenseText: (id) => /^[A-Za-z0-9.+-]+$/.test(id) && existsSync(join(data, "licenses", `${id}.txt`)),
   };
@@ -417,8 +481,8 @@ export async function writeEntryPages(root: string, address: string | null, card
   const source = readSource(join(root, "data"));
   const template = readFileSync(join(root, "index.html"), "utf8");
   const pages = entryPages(source);
-  const directories = new Set(Object.keys(ENTRY_PAGES).filter((path) => path.endsWith("/*")).map((path) => path.slice(0, -2)));
-  for (const directory of [...directories, CARDS]) rmSync(join(root, directory), { recursive: true, force: true });
+  const earlier = Object.keys(ENTRY_PAGES).map((path) => (path.endsWith("/*") ? path.slice(0, -2) : `${path}.html`));
+  for (const path of [...earlier, CARDS]) rmSync(join(root, path), { recursive: true, force: true });
   rmSync(join(root, "sitemap.xml"), { force: true });
 
   const report: EntryReport = { pages: 0, pageBytes: 0, cards: 0, cardBytes: 0, reused: 0, skipped: source.catalog.apps.map((app) => app.id).filter((id) => !servable(id)), milliseconds: 0 };

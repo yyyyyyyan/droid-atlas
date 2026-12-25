@@ -25,6 +25,7 @@ function source(apps: App[], more: Partial<Catalog> = {}): EntrySource {
     catalog: catalog({ apps, sources: [SHIZUKU], ...more }),
     attribution: { "awesome-shizuku": "awesome-shizuku by timschneeb and contributors" },
     icons: new Map(),
+    packages: null,
     hasLicenseText: (id) => id !== "Custom",
   };
 }
@@ -77,6 +78,51 @@ describe("the table of entry pages", () => {
     const from = source(["org.App", "org.app", every, "index", "Index", "..", "x.html"].map((id) => make({ id, name: id })));
     expect(entryPages(from).map((page) => page.path).filter((path) => path.startsWith("app/"))).toEqual(["app/org.App", "app/org.app", `app/${every}`]);
     expect(servable("a".repeat(251))).toBe(false);
+  });
+});
+
+describe("what an app should do", () => {
+  const read = { version: "1", from: "fdroid", on: "2026-11-01" } as const;
+  const from: EntrySource = {
+    ...source([
+      make({ id: "org.b", name: "Beta <b>", summary: { value: "Text of the index.", origin: "fdroid" }, index: [index("fdroid", "org.b")] }),
+      make({ id: "org.a", name: "Alpha" }), make({ id: "org.c", name: "Gamma" }), make({ id: "org.d", name: "Unread" }),
+      make({ id: "guide", name: "Guide", listings: [listing({ kind: "resource" })] }),
+    ]),
+    packages: {
+      "org.b": { yes: ["tile", "no-camera"], unknown: [], read }, "org.a": { yes: ["tile"], unknown: ["photo"], read },
+      "org.c": { yes: [], unknown: ["photo"], read }, guide: { yes: ["widget"], unknown: [] },
+    },
+  };
+  const asked = (all: EntryPage[]): string[] => all.map((page) => page.path).filter((path) => /^(phone|can\/)/.test(path));
+
+  test("a page for each ability some app has and one for the drawn phone, and none in a build that does not say", () => {
+    expect(asked(entryPages(from))).toEqual(["phone", "can/tile", "can/no-camera"]);
+    expect(asked(entryPages({ ...from, packages: null }))).toEqual([]);
+    expect(asked(entryPages({ ...from, packages: {} }))).toEqual([]);
+    expect(sitemap(entryPages(from), SITE)).toContain("<loc>https://atlas.example/can/tile</loc>");
+  });
+
+  test("an ability's page has its sentence, the number and names of its apps, whose word it is and how many have no answer, and no source's text", () => {
+    const page = pageOf(from, "can/tile");
+    expect(page.title).toBe("Apps that put a switch in the quick settings · Droid Atlas");
+    expect(page.description).toBe("2 apps · The apps’ packages state this, so 1 app with no answer is left out.");
+    expect(page.card).toEqual({ over: "In the quick settings", title: "Apps that put a switch in the quick settings", corner: null, region: null });
+    const html = render(from, "can/tile");
+    expect(html).toContain("<h1>Apps that put a switch in the quick settings</h1>");
+    expect(html).toContain('<ul class="entry-list"><li dir="auto"><a href="../app/org.a">Alpha</a></li><li dir="auto"><a href="../app/org.b">Beta &lt;b&gt;</a></li></ul>');
+    expect(html).toContain("The apps’ packages state this, so 1 app with no answer is left out.</p>");
+    expect(html).not.toContain("Text of the index.");
+    expect(html).toContain('<a href="../phone">What should the app do?</a>');
+    expect(pageOf(from, "can/no-camera").description).toMatch(/^1 app · F-Droid, IzzyOnDroid and the apps’ packages state this/);
+  });
+
+  test("the drawn phone's page has its places and in each what can be chosen, as links from the site's root", () => {
+    const html = render(from, "phone");
+    expect(html).toContain('<link rel="canonical" href="https://atlas.example/phone"');
+    expect(html).toContain('<h2 class="overline">In the quick settings</h2><ul class="entry-list"><li><a href="./can/tile">A switch</a> <span>2</span></li></ul>');
+    expect(html).toContain('<h2 class="overline">Permissions</h2><ul class="entry-list"><li><a href="./can/no-camera">No camera</a> <span>1</span></li></ul>');
+    expect(html).not.toMatch(/When you share|On the home screen/);
   });
 });
 

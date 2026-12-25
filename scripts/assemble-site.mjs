@@ -26,7 +26,7 @@
  *   `data/licenses/`, the manifest, `icons.json`, `third-party-licenses.txt`;
  * - nothing that must never be published is present (build reports outside
  *   `data/`, environment files, editor or VCS metadata, symbolic links);
- * - every app, category and region the catalog holds has its entry page, each
+ * - every page of the table in `app/build/entry-pages.ts` is there, each
  *   page names its canonical address and an existing card, and the sitemap
  *   lists exactly the pages that are their own canonical address. A site built
  *   without its address has none of these three: that is said, and is a
@@ -51,7 +51,7 @@ const LICENSE_ID_RE = /^[A-Za-z0-9.+-]+$/;
  * nowhere else in code; the document states the same number and a test
  * holds the two together.
  */
-export const APP_JAVASCRIPT_BUDGET_KB = 97;
+export const APP_JAVASCRIPT_BUDGET_KB = 98;
 
 /** Files one version of a Worker may have on Cloudflare's Free plan (docs/RELEASE.md §2.1). */
 export const HOST_FILE_LIMIT = 20_000;

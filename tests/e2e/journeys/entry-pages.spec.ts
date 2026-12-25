@@ -14,8 +14,8 @@ import { join } from "node:path";
 import { servable } from "../../../app/src/router/address.ts";
 import { expect, test } from "../lib/fixtures.ts";
 import { back, closeSheetButton, launch, ready, resultList, rowOf, sheet, snapshot, typeHash } from "../lib/app.ts";
-import { sheetHash } from "../lib/catalog.ts";
-import { appsInCategory, build, featuredApp, regionName, TALL_LIST } from "../lib/pick.ts";
+import { ABILITY_TOKENS, hasAbility, packagesOf, sheetHash } from "../lib/catalog.ts";
+import { appsInCategory, build, featuredApp, regionName, requireShape, TALL_LIST } from "../lib/pick.ts";
 import { siteDir } from "../site.ts";
 
 const APP = featuredApp();
@@ -24,6 +24,12 @@ const CATEGORIES = [...build.categories.values()];
 const SITEMAP = join(siteDir(), "sitemap.xml");
 const LISTED = existsSync(SITEMAP) ? [...readFileSync(SITEMAP, "utf8").matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1] ?? "") : [];
 const SITE = LISTED[0] ?? null;
+const ANSWERS = packagesOf(build);
+const REAL_APPS = build.apps.filter((app) => app.listings.some((listing) => listing.kind === "app"));
+/** The abilities some app has, each with its apps: the ones with a page. */
+const ABLE = ANSWERS === null ? [] : ABILITY_TOKENS.map((id) => ({ id, apps: REAL_APPS.filter((app) => hasAbility(app, id)) })).filter(({ apps }) => apps.length > 0);
+const CHOICE = ABLE.find(({ id }) => id === "tile") ?? ABLE[0];
+const OTHER_CHOICE = ABLE.find((ability) => ability !== CHOICE);
 
 const path = (page: Page): string => new URL(page.url()).pathname;
 const shown = (page: Page): string => {
@@ -70,7 +76,7 @@ test.describe("without script", () => {
   for (const width of [360, 1280]) {
     test(`nothing is wider than a window of ${width} px, and every link of the page itself answers`, async ({ page, request }) => {
       await page.setViewportSize({ width, height: 800 });
-      for (const address of [PAGE, `/cat/${APP.atlas.category}`]) {
+      for (const address of [PAGE, `/cat/${APP.atlas.category}`, ...(CHOICE ? ["/phone", `/can/${CHOICE.id}`] : [])]) {
         await page.goto(address);
         const { overflow, links } = await page.locator("html").evaluate((root) => ({
           overflow: root.scrollWidth - root.clientWidth,
@@ -96,7 +102,7 @@ test.describe("without script", () => {
         expect(css).toMatch(/\(scripting: ?enabled\)/);
         await route.fulfill({ response, body: layout === "enabled" ? css : css.replace(/\(scripting: ?enabled\)/g, "(scripting: none)") });
       });
-      for (const address of [PAGE, `/cat/${APP.atlas.category}`, "/region/" + (CATEGORIES.find((entry) => entry.id === APP.atlas.category)?.region ?? ""), "/app/none"]) {
+      for (const address of [PAGE, `/cat/${APP.atlas.category}`, "/region/" + (CATEGORIES.find((entry) => entry.id === APP.atlas.category)?.region ?? ""), ...(CHOICE ? ["/phone", `/can/${CHOICE.id}`] : []), "/app/none"]) {
         await page.goto(address);
         const { violations } = await new AxeBuilder({ page }).analyze();
         expect(violations.filter((found) => found.impact === "serious" || found.impact === "critical").map((found) => `${found.id}: ${found.nodes[0]?.html}`), address).toEqual([]);
@@ -108,12 +114,35 @@ test.describe("without script", () => {
 
 test("every category, region and app whose id can have one has a page of its own that answers 200", async ({ request }) => {
   const held = CATEGORIES.filter((category) => appsInCategory(category.id).length > 0);
-  const addresses = [...build.apps.filter((app) => servable(app.id)).map((app) => `/app/${app.id}`), ...held.map((category) => `/cat/${category.id}`), ...new Set(held.map((category) => `/region/${category.region}`))];
+  const addresses = [...build.apps.filter((app) => servable(app.id)).map((app) => `/app/${app.id}`), ...held.map((category) => `/cat/${category.id}`), ...new Set(held.map((category) => `/region/${category.region}`)), ...ABLE.map(({ id }) => `/can/${id}`), ...(ABLE.length > 0 ? ["/phone"] : [])];
   await inTurns(addresses, async (address) => {
     const response = await request.get(address, { maxRedirects: 0 });
     expect(response.status(), address).toBe(200);
     expect(await response.text(), address).toContain('<main id="entry"');
   });
+});
+
+test("an ability's page names every app that has it and says how many have no answer; the drawn phone's leads to each; neither stands in a build that does not say", async ({ request }) => {
+  if (ANSWERS === null) {
+    for (const address of ["/phone", "/can/no-internet", "/can/tile"]) expect((await request.get(address)).status(), address).toBe(404);
+    expect(LISTED.filter((address) => /\/(phone|can\/.*)$/.test(address))).toEqual([]);
+    return;
+  }
+  expect(ABLE.length).toBeGreaterThan(0);
+  const phone = await html(request, "/phone");
+  for (const { id, apps } of ABLE) {
+    const text = await html(request, `/can/${id}`);
+    const linked = [...text.matchAll(/<li dir="auto"><a href="\.\.\/app\/([^"]+)">/g)].map((match) => match[1]);
+    expect(linked.sort(), id).toEqual(apps.filter((app) => servable(app.id)).map((app) => app.id).sort());
+    expect(attribute(text, /<p class="head-sub">([^<]+)<\/p>/), id).toBe(`${apps.length.toLocaleString("en")} ${apps.length === 1 ? "app" : "apps"}`);
+    const silent = REAL_APPS.filter((app) => ANSWERS[app.id]?.unknown.includes(id) ?? !(id === "no-internet" && app.atlas.facets.noInternet !== null)).length;
+    const note = attribute(text, /<p class="credit">([^<]+)<\/p>/) ?? "";
+    expect(note, id).toMatch(/packages state this/);
+    if (silent > 0) expect(note, id).toContain(`so ${silent.toLocaleString("en")} ${silent === 1 ? "app" : "apps"} with no answer`);
+    else expect(note, id).not.toContain("no answer");
+    expect(phone, id).toContain(`href="./can/${id}"`);
+  }
+  expect((await request.get("/can/none")).status()).toBe(404);
 });
 
 test("every address in the sitemap answers 200, names itself as canonical and names a picture the site has", async ({ request }) => {
@@ -167,6 +196,49 @@ test("a category's or region's address opens it and stays while it is on screen,
     await expect.poll(() => shown(page)).toBe("/#/search");
     await back(page);
     await expect.poll(() => shown(page)).toBe(`/${place}#/${place}?sort=stars`);
+  }
+});
+
+test("an ability's address opens the list of every app that has it, the drawn phone's opens the phone, and the path follows what is asked", async ({ page }) => {
+  requireShape(ANSWERS === null || Boolean(CHOICE && OTHER_CHOICE), "two abilities some app has");
+  test.skip(ANSWERS === null, "the build does not say what apps do");
+  if (!CHOICE || !OTHER_CHOICE) return;
+  const { id, apps } = CHOICE;
+  await page.goto(`/can/${id}`);
+  const title = await page.title();
+  await ready(page);
+  expect(shown(page)).toBe(`/can/${id}#/all?f=${id}`);
+  await expect(page.locator(".list > .say > [role=status]")).toHaveText(`${apps.length.toLocaleString("en")} ${apps.length === 1 ? "app" : "apps"}`);
+  await expect(page, "a browser's own Share hands out the title the page has").toHaveTitle(title);
+  if (SITE !== null) await expect(page.locator("link[rel=canonical]")).toHaveAttribute("href", `${SITE}can/${id}`);
+  await page.reload();
+  await ready(page);
+  expect(shown(page)).toBe(`/can/${id}#/all?f=${id}`);
+
+  await page.getByRole("link", { name: "Show on a phone" }).click();
+  await expect.poll(() => shown(page)).toBe(`/can/${id}#/phone?f=${id}`);
+  await page.locator(".view-phone .list > .say [role=button]").first().click();
+  await expect.poll(() => shown(page)).toBe("/phone#/phone");
+  if (SITE !== null) await expect(page.locator("link[rel=canonical]")).toHaveAttribute("href", `${SITE}phone`);
+
+  for (const [hash, address] of [[`#/all?f=${id},${OTHER_CHOICE.id}`, "/"], [`#/all?q=a&f=${id}`, "/"], [`#/all?f=${id}&sort=stars`, "/"], ["#/all", "/"], [`#/search?f=${id}`, "/"], [`#/all?f=${id}`, `/can/${id}`]] as const) {
+    await launch(page, hash);
+    expect(path(page), hash).toBe(address);
+  }
+  await page.goto("/phone");
+  await ready(page);
+  expect(shown(page)).toBe("/phone#/phone");
+  await expect(page.locator(".view-phone")).toBeVisible();
+});
+
+test("an ability's text stays until its list draws, and goes at once when the '#' asks for more than that choice", async ({ page }) => {
+  test.skip(!CHOICE || !OTHER_CHOICE, "no two abilities some app has");
+  await page.route("**/data/version.json", () => undefined);
+  for (const [address, stays] of [[`/can/${CHOICE?.id}`, true], [`/can/${CHOICE?.id}#/all?f=${CHOICE?.id}`, true], ["/phone#/phone", true], [`/can/${CHOICE?.id}#/all?f=${CHOICE?.id},${OTHER_CHOICE?.id}`, false], ["/phone#/about", false]] as const) {
+    await page.goto("about:blank");
+    await page.goto(address, { waitUntil: "commit" });
+    await expect(page.getByRole("navigation", { name: "Primary" })).toBeVisible();
+    await expect(page.locator("#entry"), address).toHaveCount(stays ? 1 : 0);
   }
 });
 

@@ -7,13 +7,13 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef } from "preact/hooks";
 import { buildHash, destinationOf, destinationRoot, levelKey, placeOf, sheetOf, type Destination, type Route } from "./router/route.ts";
+import { abilityTitle, isAbility, QUESTION } from "./catalog/abilities.ts";
 import { nameInId } from "./lib/format.ts";
 import { PRODUCT_NAME } from "./product.ts";
 import { canonicalPath } from "./router/address.ts";
 import { announce, announcement, isWide, prefersReducedMotion, useServices, type Services } from "./services.ts";
 import { Icon, Mark, type IconName } from "./ui/Icon.tsx";
 import { asksForKeyboardHelp, KeyboardHelp, openKeyboardHelp } from "./ui/KeyboardHelp.tsx";
-import { QUESTION } from "./ui/Lead.tsx";
 import { isPlainClick } from "./ui/Link.tsx";
 import { watchKeyboard } from "./ui/keyboard.ts";
 import { PullToRefresh } from "./ui/PullToRefresh.tsx";
@@ -162,10 +162,12 @@ export function App() {
     }
     const app = sheetOf(nav.route);
     const appName = app ? model.resolve(app)?.app.name ?? null : null;
-    document.title = [appName, resolved.title, PRODUCT_NAME].filter(Boolean).join(" · ");
-    /* A browser's own Share hands out the canonical address, so it follows the place on screen. */
+    /* A browser's own Share hands out the title with the canonical address: where that is an ability's page, the title is the page's. */
+    const canonicalTo = canonicalPath(nav.route, places);
+    const ability = canonicalTo.replace(/^can\//, "");
+    document.title = [appName, ability !== canonicalTo && isAbility(ability) ? abilityTitle(ability) : resolved.title, PRODUCT_NAME].filter(Boolean).join(" · ");
     const canonical = document.querySelector<HTMLLinkElement>("link[data-site]");
-    if (canonical) canonical.href = canonical.dataset.site + canonicalPath(nav.route, places.exists);
+    if (canonical) canonical.href = canonical.dataset.site + canonicalTo;
   }, [nav.seq]);
 
   /* "/" goes to the search field from anywhere and "?" shows the keyboard shortcuts, unless something is being typed or a dialog is open. */

@@ -288,6 +288,14 @@ function abilityDefs(model: Model): FactSpec[] {
   });
 }
 
+/** The abilities the lists of all apps can be narrowed by: those some app has, none in a build without the part. */
+export function offeredAbilities(model: Model, vocabulary: Vocabulary): AbilityId[] {
+  return ABILITIES.map(({ id }) => id).filter((id) => {
+    const def = vocabulary.def(id);
+    return def?.ability !== undefined && model.entries.some((entry) => !entry.resource && def.test(entry));
+  });
+}
+
 /** Facts are offered only when at least one entry carries them, so no filter exists for a claim the data never makes. */
 export function buildVocabulary(model: Model): Vocabulary {
   const defs: FilterDef[] = [];

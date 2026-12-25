@@ -864,9 +864,18 @@ try {
     await window.launch("/");
     await open(`app/${never}.html`, opened(never));
     check(true, "an address with .html behind it, which the host would redirect, opens the app");
+    const packages = join(dist, "data/c", liveDir, "sources/packages.json");
+    if (existsSync(packages)) {
+      const answers = Object.values((JSON.parse(readFileSync(packages, "utf8")) as { apps: Record<string, { yes: string[] }> }).apps);
+      const ability = answers.flatMap((answer) => answer.yes)[0] ?? "";
+      await open(`can/${ability}`, `location.pathname === '/can/${ability}' && location.hash === '#/all?f=${ability}' && ${ROWS} > 0`);
+      check(true, "offline, an ability's address opens the list of its apps");
+      await open("phone", "location.pathname === '/phone' && location.hash === '#/phone' && Boolean(document.querySelector('.view-phone'))");
+      check(await window.evaluate("getComputedStyle(document.querySelector('.nav')).position") === "fixed", "offline, the drawn phone's address opens it, with its styles");
+    }
     await open("app/org.example.none", "document.title.startsWith('Not found')");
     check(await window.evaluate("performance.getEntriesByType('navigation')[0].responseStatus") === 200, "an address nothing stands at is answered with the app, which says Not found");
-    const stored = await window.evaluate("caches.keys().then((names) => Promise.all(names.map((name) => caches.open(name).then((cache) => cache.keys())))).then((all) => all.flat().map((request) => new URL(request.url).pathname).filter((path) => /^\\/(app|cat|region|cards)\\//.test(path)))");
+    const stored = await window.evaluate("caches.keys().then((names) => Promise.all(names.map((name) => caches.open(name).then((cache) => cache.keys())))).then((all) => all.flat().map((request) => new URL(request.url).pathname).filter((path) => /^\\/(phone$|(app|cat|region|can|cards)\\/)/.test(path)))");
     check((stored as string[]).length === 0, "no entry page and no card is stored", stored);
   });
 } finally {

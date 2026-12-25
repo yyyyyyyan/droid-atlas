@@ -538,6 +538,8 @@ html.has-keyboard .undo-bar { bottom: 10px; }
 .entry .sheet-section { margin: 0 var(--gutter); }
 .entry .sheet-section > .entry-list { margin-inline: calc(var(--gutter) * -1); }
 .entry article > .credit { margin: 14px var(--gutter) 0; }
+.entry .view > .credit { margin: 12px var(--gutter) 0; }
+.entry .view > .overline { margin: 18px var(--gutter) 0; }
 .entry-place { font: 700 22px/1.12 var(--font-display); letter-spacing: -0.015em; text-wrap: balance; }
 /* The region's link above reaches down over this line; the category's own link lies on top of it. */
 .entry-place a { position: relative; z-index: 2; text-decoration: none; }

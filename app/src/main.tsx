@@ -54,7 +54,7 @@ const entry = document.getElementById("entry");
 /** Where the reader has scrolled to in a category's text, as the place in the app's list that shows the same app. */
 function readTo(): ScrollPlan | null {
   if (!entry?.isConnected || window.scrollY < 1) return null;
-  const row = [...entry.querySelectorAll<HTMLAnchorElement>("li a")].find((link) => link.getBoundingClientRect().top >= 0);
+  const row = [...entry.querySelectorAll<HTMLAnchorElement>("li a:not([href*='can/'])")].find((link) => link.getBoundingClientRect().top >= 0);
   return row ? { kind: "restore", memo: { y: window.scrollY, anchor: { key: row.pathname.split("/").pop() ?? "", offset: row.getBoundingClientRect().top } } } : null;
 }
 

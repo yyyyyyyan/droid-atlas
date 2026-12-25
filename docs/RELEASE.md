@@ -319,6 +319,7 @@ cards and unknown addresses on 2026-12-24:
 | `/assets/…`, `/data/c/…` | 200 | `public, max-age=31536000, immutable` |
 | `/cards/…` | 200 | `public, max-age=86400` |
 | `/app/<id>`, `/cat/<id>`, `/region/<id>`, with or without a query | 200 | `no-cache` |
+| `/can/<id>`, `/phone` (not measured; expected, by the same rules) | 200 | `no-cache` |
 | the same with a slash behind it, with `.html`, or with `%2E` for a dot | 307 to the address without | `no-cache` |
 | `/app/<unknown id>`, or an id in other letter case | 404 with `404.html` | `no-cache` |
 | `/index.html` | 307 to `/` | `no-cache` |

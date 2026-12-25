@@ -11,11 +11,8 @@
  */
 
 import type { ComponentChildren } from "preact";
-import type { SentencePart } from "../catalog/abilities.ts";
+import { QUESTION, type SentencePart } from "../catalog/abilities.ts";
 import { Icon } from "./Icon.tsx";
-
-/** What leads to the choices, in the words that stand over them. */
-export const QUESTION = "What should the app do?";
 
 interface SentenceProps {
   parts: readonly SentencePart[];

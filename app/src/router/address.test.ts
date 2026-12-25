@@ -1,8 +1,9 @@
 import { describe, expect, test } from "vitest";
-import { appPath, canonicalPath, climb, hashAt, isEntryPath, pathFor, servable } from "./address.ts";
+import { appPath, canonicalPath, climb, hashAt, isEntryPath, pathFor, servable, type Standing } from "./address.ts";
 import { parseHash } from "./route.ts";
 
-const every = (): boolean => true;
+const every: Standing = { exists: () => true, abilities: new Set(["tile", "photo", "no-camera"]) };
+const nothing: Standing = { exists: () => false, abilities: new Set() };
 
 describe("which hash an address stands for", () => {
   test.each([
@@ -13,6 +14,11 @@ describe("which hash an address stands for", () => {
     ["app/org.fdroid.fdroid.html", "#/app/a.html", "#/app/a.html"],
     ["cat/browsers", "", "#/cat/browsers"],
     ["region/media", "", "#/region/media"],
+    ["phone", "", "#/phone"],
+    ["phone/", "", "#/phone"],
+    ["phone.html", "", "#/phone"],
+    ["can/no-camera", "", "#/can/no-camera"],
+    ["can/tile.html", "#/phone?f=tile", "#/phone?f=tile"],
     ["app/org.example", "#/cat/browsers?app=org.example", "#/cat/browsers?app=org.example"],
     ["app/org.example", "#/", "#/"],
     ["", "", ""],
@@ -44,11 +50,24 @@ describe("which path stands in front of a hash", () => {
     expect(pathFor("#/region/media", every)).toBe("region/media");
   });
 
+  test("an ability's own while it is all that is asked of a list of every app, as a list or on the drawn phone", () => {
+    for (const hash of ["#/all?f=photo", "#/phone?f=photo"]) expect(pathFor(hash, every)).toBe("can/photo");
+    expect(pathFor("#/phone", every)).toBe("phone");
+    expect(pathFor("#/all?f=photo&app=org.a", every)).toBe("app/org.a");
+  });
+
+  test("the root once anything else is asked too, elsewhere, and for what has no page in this build", () => {
+    for (const hash of ["#/all?f=photo,tile", "#/phone?f=photo,no-camera", "#/all?f=photo,root", "#/all?q=a&f=photo", "#/all?f=photo&sort=stars", "#/phone?q=a", "#/phone?sort=stars", "#/all?f=root", "#/all?f=video", "#/search?f=photo", "#/lens/no-camera"]) {
+      expect(pathFor(hash, every), hash).toBe("");
+    }
+    for (const hash of ["#/phone", "#/all?f=photo"]) expect(pathFor(hash, { ...every, abilities: new Set() }), `${hash}, a build without package readings`).toBe("");
+  });
+
   test("the root for any other place, and for an app, category or region the catalog does not have", () => {
     for (const hash of ["", "#/", "#/lens/new", "#/search?q=a", "#/all", "#/about/health"]) expect(pathFor(hash, every)).toBe("");
-    for (const hash of ["#/cat/gone", "#/region/gone"]) expect(pathFor(hash, () => false)).toBe("");
-    expect(pathFor("#/cat/browsers?app=gone", () => false)).toBe("");
-    expect(pathFor("#/app/gone", () => false)).toBe("");
+    for (const hash of ["#/cat/gone", "#/region/gone"]) expect(pathFor(hash, nothing)).toBe("");
+    expect(pathFor("#/cat/browsers?app=gone", nothing)).toBe("");
+    expect(pathFor("#/app/gone", nothing)).toBe("");
   });
 
   test("an id that can have no page keeps the form behind the '#', and cannot leave its segment", () => {
@@ -67,12 +86,12 @@ test("the page a route is known by: the app's, the category's, the region's, els
   expect(canonicalPath(parseHash("#/cat/browsers?f=root&sort=stars"), every)).toBe("cat/browsers");
   expect(canonicalPath(parseHash("#/region/media"), every)).toBe("region/media");
   for (const hash of ["", "#/", "#/search?q=a", "#/lens/new", "#/app/gone"]) expect(canonicalPath(parseHash(hash), every)).toBe("");
-  expect(canonicalPath(parseHash("#/cat/browsers?app=gone"), () => false)).toBe("");
+  expect(canonicalPath(parseHash("#/cat/browsers?app=gone"), nothing)).toBe("");
 });
 
 test("entry addresses are the listed ones and nothing beneath or beside them", () => {
-  expect(["app/a", "app/a.b.c/", "cat/x", "region/x"].every(isEntryPath)).toBe(true);
-  expect(["", "app", "app/", "app//", "app/a/b", "application/a", "data/c", "assets/x.js", "phone"].some(isEntryPath)).toBe(false);
+  expect(["app/a", "app/a.b.c/", "cat/x", "region/x", "phone", "phone/", "phone.html", "can/tile"].every(isEntryPath)).toBe(true);
+  expect(["", "app", "app/", "app//", "app/a/b", "application/a", "data/c", "assets/x.js", "phones", "phone/a", "phone.htmlx", "can", "can/"].some(isEntryPath)).toBe(false);
 });
 
 test("a page's links climb as many levels as its address is deep", () => {

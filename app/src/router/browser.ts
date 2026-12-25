@@ -1,12 +1,12 @@
 /** The router's environment in a real browser, and the catalog-aware answers it asks for. */
 
-import type { Vocabulary } from "../catalog/filters.ts";
+import { offeredAbilities, type Vocabulary } from "../catalog/filters.ts";
 import { formerCategory } from "../catalog/former.ts";
 import type { Model } from "../catalog/model.ts";
 import { SITE_ROOT } from "../site.ts";
 import { hashAt, pathFor } from "./address.ts";
 import type { HistoryLike, LoadType, PlaceResolver, RouterEnv, ScrollMemo } from "./router.ts";
-import { categoryRoute, placeOf, regionRoute, sheetOf, withParams, type Route } from "./route.ts";
+import { ALL_APPS, categoryRoute, placeOf, regionRoute, sheetOf, withParams, type Route } from "./route.ts";
 
 /** How the router's questions about places are answered from the catalog. */
 export function catalogPlaces(model: Model, vocabulary: Vocabulary): PlaceResolver {
@@ -17,7 +17,9 @@ export function catalogPlaces(model: Model, vocabulary: Vocabulary): PlaceResolv
     const appId = sheetOf(route);
     return appId ? model.resolve(appId)?.app.region ?? null : null;
   };
+  const abilities: ReadonlySet<string> = new Set(offeredAbilities(model, vocabulary));
   return {
+    abilities,
     normalize(route) {
       const place = placeOf(route);
       if (place.kind === "share") {
@@ -27,6 +29,7 @@ export function catalogPlaces(model: Model, vocabulary: Vocabulary): PlaceResolv
       }
       const appId = sheetOf(route);
       const [head, a, b, more] = route.path;
+      if (head === "can" && a && b === undefined && abilities.has(a)) return withParams(ALL_APPS, { ...route.params, f: a });
       if (head === "cat" && a && more === undefined && (b !== undefined || !model.categoryById.has(a))) {
         const entry = appId ? model.resolve(appId) : null;
         if (entry?.category) return withParams(categoryRoute(entry.category.id), { app: entry.app.id });
@@ -106,7 +109,7 @@ export function currentHash(): string {
 /** The browser's history, with the path in front of each hash the router writes. */
 function addressedHistory(places: PlaceResolver): HistoryLike {
   const { history, location } = window;
-  const at = (hash: string): string => SITE_ROOT + pathFor(hash, places.exists) + location.search + hash;
+  const at = (hash: string): string => SITE_ROOT + pathFor(hash, places) + location.search + hash;
   return {
     get state() { return history.state as unknown; },
     get scrollRestoration() { return history.scrollRestoration; },

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Writes the entry pages of a built site in place: a page for every app,
- * category and region, the preview cards, `sitemap.xml`, `robots.txt` and
+ * category, region and ability and for the drawn phone, the preview cards, `sitemap.xml`, `robots.txt` and
  * `404.html` (`app/build/entry-pages.ts`).
  *
  *   node scripts/entry-pages.mjs --site <built site> [--site-url https://…/] [--card-store <directory>]
