@@ -132,6 +132,15 @@ test("a place is put away by a press outside it, and is no step for Back", async
   expect(hashOf(page)).toBe("#/");
 });
 
+test("on a wide screen, a press on the television or the car opens it at once while another place is open", async ({ page }) => {
+  test.skip(!isWide(page), "on a phone an open place covers them");
+  await launch(page, "#/phone");
+  await place(page, "On the home screen").click();
+  await place(page, "On a TV or in a car").click();
+  await expect(open(page, "On a TV or in a car")).toBeVisible();
+  await expect(open(page, "On the home screen")).toHaveCount(0);
+});
+
 test("an app in a place opens its details, and closing them leaves the place open", async ({ page }) => {
   await launch(page, "#/phone?f=photo");
   await place(page, "When you share").click();
