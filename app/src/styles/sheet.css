@@ -222,6 +222,8 @@ html.has-keyboard .sheet-meta { display: none; }
 .note-edit label { color: inherit; }
 
 .sheet-desc { margin-top: 14px; }
+/* As tall as a long description that is shown in part, with "Read more" and its credit. */
+.desc-room { display: flow-root; min-height: 220px; }
 /* The description is reading text: the size and contrast of the summary above it, in paragraphs and lists. */
 .sheet-desc .desc { font-size: 15.5px; line-height: 1.5; color: var(--text); }
 .desc-blocks { white-space: normal; }
@@ -383,7 +385,8 @@ html.has-keyboard .sheet-meta { display: none; }
 .can .fact-link { padding-block: 12px; font: 600 15px/20px var(--font-ui); color: var(--p-text); text-underline-offset: 3px; }
 .can .fact-detail { margin: 0; }
 .fact-link:focus-visible { outline-offset: 1px; border-radius: 4px; }
-.fact-n { display: inline-block; margin-left: 2px; font-size: 12.5px; font-weight: 500; color: var(--text-3); font-variant-numeric: tabular-nums; }
+/* The space stands in the count, which has no underline. */
+.fact-n { display: inline-block; margin-left: 2px; white-space: pre; font-size: 12.5px; font-weight: 500; color: var(--text-3); font-variant-numeric: tabular-nums; }
 .fact-others { margin-top: 3px; }
 .fact-others a { color: var(--p-text); text-underline-offset: 2px; }
 
