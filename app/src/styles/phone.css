@@ -324,7 +324,7 @@ button.ph-all { cursor: pointer; font-weight: 700; }
   .ph:has(> .ph-open) + .ph-beside { display: none; }
 }
 @media (max-width: 359.98px) {
-  .ph-open.is-permissions .ph-menu { grid-template-columns: 1fr 1.35fr; }
+  .ph-open.is-permissions .ph-menu .ph-choice { gap: 5px; padding: 0 8px; font-size: 12.5px; }
   .ph-open.is-permissions .ph-menu [aria-pressed="false"] .icon { display: none; }
   .ph-open.is-permissions .ph-menu .icon { width: 16px; height: 16px; }
 }
