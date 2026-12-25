@@ -328,6 +328,13 @@ button.ph-all { cursor: pointer; font-weight: 700; }
   .ph-open.is-permissions .ph-menu { display: grid; grid-template-columns: 1fr 1fr; }
   .ph-open.is-permissions .ph-menu .ph-choice { gap: 8px; padding: 0 10px; font-size: 13px; }
 }
+@media (min-width: 1024px) and (max-height: 719.98px) {
+  .ph:has(> .ph-open) { width: calc(var(--ph-h) * 0.82); }
+  .ph:has(> .ph-open) + .ph-beside { display: none; }
+}
+@media (max-width: 359.98px) {
+  .ph-open.is-permissions .ph-menu .icon { display: none; }
+}
 @media (max-width: 1023.98px) and (max-height: 679.98px), (max-height: 639.98px) {
   .ph-open { gap: 6px; padding-bottom: 12px; }
   .ph-open .ph-dialog { padding-block: 4px; }
