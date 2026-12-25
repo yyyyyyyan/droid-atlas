@@ -200,7 +200,7 @@ function AbilitiesBlock({ entry }: { entry: Entry }) {
 function ListLink({ link, words = link.label }: { link: FactLink; words?: string }) {
   return (
     <RouteLink route={filterRoute(link.key)} class="fact-link" aria-label={factLinkName(link, words)}>
-      {words}{" "}<span class="fact-n">{link.count.toLocaleString("en")}</span>
+      {words}<span class="fact-n"> {link.count.toLocaleString("en")}</span>
     </RouteLink>
   );
 }
