@@ -711,11 +711,13 @@ the documents leave open:
 - **A widget needs both of what Android asks for**: a receiver of
   `APPWIDGET_UPDATE` and the file its `meta-data` names. Shortcuts likewise
   need a launcher activity. A half declaration shows nothing on a phone.
-- **The internet facet keeps the index's rule.** It counts a declaration capped
-  at an old Android version as asking; the ability does not. The report names
-  the facet's figure by its source, beside the table of answers.
-- **Not read:** whether `<application>` itself is disabled, and the
-  `requiredFeature` attributes of a permission.
+- **A declaration capped at an old Android version counts as asking**, in the
+  internet facet and in the abilities alike: "never" means on any version. The
+  report names the facet's figure by its source, beside the table of answers.
+- **A disabled `<application>` answers for nothing.** Its flag is read
+  (`applicationEnabled`), and every ability is unknown unless it is absent or
+  true. A reading of format 1 does not hold it and is taken as enabled.
+- **Not read:** the `requiredFeature` attributes of a permission.
 
 The report has a table of yes, no and unknown per ability. The real-build test
 does not use readings; `scripts/test/packages-part.test.mjs` runs the whole
