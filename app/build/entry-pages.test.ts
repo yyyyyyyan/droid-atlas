@@ -90,7 +90,7 @@ describe("one source per page", () => {
       licenses: [{ value: "MIT", origin: "github" }, { value: "GPL-3.0-only", origin: "fdroid" }],
     });
     expect(text?.text).toBe("Text of the index.");
-    expect(text?.credit).toBe('From <a href="https://f-droid.org/packages/org.a/" rel="noopener">F-Droid</a> · App: <a href="./data/licenses/GPL-3.0-only.txt" rel="noopener">GPL-3.0</a> · F-Droid data: <a href="./data/licenses/AGPL-3.0-only.txt" rel="noopener">AGPL-3.0</a>');
+    expect(text?.credit).toBe('From <a href="https://f-droid.org/packages/org.a/" target="_blank" rel="noopener">F-Droid</a> · App: <a href="./data/licenses/GPL-3.0-only.txt">GPL-3.0</a> · F-Droid data: <a href="./data/licenses/AGPL-3.0-only.txt">AGPL-3.0</a>');
     const izzy = statement({ summary: { value: "Izzy.", origin: "izzy" }, index: [index("izzy", "org.a")], licenses: [] });
     expect(izzy?.credit).toContain("no license stated · IzzyOnDroid data: ");
     expect(izzy?.credit).toContain("AGPL-3.0 or later");
@@ -99,7 +99,7 @@ describe("one source per page", () => {
   test("then awesome-shizuku's description, credited to its authors under its license, and marked where it is an excerpt", () => {
     const text = statement({ summary: { value: "Text of the list.", origin: "awesome-shizuku" } });
     expect(text?.text).toBe("Text of the list.");
-    expect(text?.credit).toBe('From <a href="https://github.com/timschneeb/awesome-shizuku" rel="noopener">awesome-shizuku by timschneeb and contributors</a> · <a href="https://creativecommons.org/licenses/by-sa/3.0/" rel="noopener">CC BY-SA 3.0</a>');
+    expect(text?.credit).toBe('From <a href="https://github.com/timschneeb/awesome-shizuku" target="_blank" rel="noopener">awesome-shizuku by timschneeb and contributors</a> · <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA 3.0</a>');
     expect(statement({ summary: null, listings: [listing({ source: "awesome-shizuku", description: "Cut…" })] })?.credit).toMatch(/ · Excerpt$/);
   });
 
@@ -193,6 +193,16 @@ describe("addresses", () => {
     for (const href of local) expect(href.startsWith("https://atlas.example/some/path/")).toBe(true);
     expect(html).toContain('<link rel="canonical" href="https://atlas.example/some/path/app/org.a"');
     expect(html).toContain(`content="https://atlas.example/some/path/${CARD}"`);
+  });
+
+  test("a link to another site opens beside the page without a way back into it, and the page's own links stay in the window", () => {
+    const html = render(source([make({
+      id: "org.a", name: "A", website: "https://example.org/", repo: { host: "github", url: "https://github.com/a/a", slug: "a/a" },
+      summary: { value: "Text.", origin: "fdroid" }, index: [index("fdroid", "org.a")], licenses: [{ value: "MIT", origin: "fdroid" }], channels: [{ type: "fdroid", pkg: "org.a", variant: null, listed: true }],
+    })]), "app/org.a");
+    const links = [...html.slice(html.indexOf('id="entry"')).matchAll(/<a [^>]*href="([^"]*)"[^>]*>/g)].map(([tag, href = ""]) => ({ tag, away: /^\w+:/.test(href) }));
+    expect(links.filter((link) => link.away)).toHaveLength(5);
+    for (const { tag, away } of links) expect(tag.includes(' target="_blank" rel="noopener"'), tag).toBe(away);
   });
 
   test("without the site's address there is no absolute one: no canonical, no preview picture, no structured data", () => {

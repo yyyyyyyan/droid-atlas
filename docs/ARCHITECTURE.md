@@ -633,6 +633,15 @@ with `sitemap.xml`, `robots.txt` and `404.html`, and
   category that replaced it or of its region. Such a page names the
   successor's canonical address and is not in the sitemap. An app id without
   a successor has no page, and answers 404.
+- **Links.** A link to another site follows § External links: a new tab, with
+  `rel="noopener"`. The page offers no hand-off, because those depend on the
+  platform and a written page cannot ask for it.
+- **Framing.** The app offers no action inside another page's frame, which
+  takes script to find out. A page read without script relies on the host:
+  `_headers` sends `frame-ancestors 'none'` with every file, and a browser
+  then refuses to show it in a frame. A policy in a `<meta>` tag cannot say
+  this, so a host that reads no `_headers` file (GitHub Pages) does not
+  prevent it.
 - **Ids.** Each page is one file named by the id, so ids that differ only in
   case are two pages on a file system that tells case apart, as the build's
   and the host's do. `index`, a name of dots and one ending in `.html` mean

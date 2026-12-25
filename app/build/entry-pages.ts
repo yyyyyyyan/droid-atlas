@@ -86,7 +86,8 @@ export function clip(text: string, length: number = DESCRIPTION_LENGTH): string 
 }
 
 const link = (href: string, text: string): string => `<a href="${escape(href)}">${escape(text)}</a>`;
-const outside = (href: string | null, text: string): string => (href ? `<a href="${escape(href)}" rel="noopener">${escape(text)}</a>` : escape(text));
+/** An ordinary web page, opened as the app opens one (docs/ARCHITECTURE.md § External links). A page holds no hand-off: the platform its links are built for has none. */
+const outside = (href: string | null, text: string): string => (href ? `<a href="${escape(href)}" target="_blank" rel="noopener">${escape(text)}</a>` : escape(text));
 
 const MARK = readFileSync(new URL("../icons/d1-mark-dark.svg", import.meta.url), "utf8")
   .replace(/^[\s\S]*?<svg[^>]*>|<\/svg>\s*$/g, "").replace(/ fill="[^"]*"/g, "");
@@ -112,7 +113,7 @@ interface Statement {
  * description, else none. GitHub's repository descriptions are not used.
  */
 export function statementOf(app: App, source: Pick<EntrySource, "catalog" | "attribution" | "hasLicenseText">): Statement | null {
-  const license = (id: string): string => outside(source.hasLicenseText(id) ? `./data/licenses/${id}.txt` : null, licenseName(id));
+  const license = (id: string): string => (source.hasLicenseText(id) ? link(`./data/licenses/${id}.txt`, licenseName(id)) : escape(licenseName(id)));
   const { summary } = app;
   if (summary && (summary.origin === "fdroid" || summary.origin === "izzy")) {
     const form = LINK_FORMS[summary.origin];
