@@ -25,6 +25,7 @@ export type Place =
   | { kind: "category"; id: string }
   | { kind: "lens"; id: string }
   | { kind: "all" }
+  | { kind: "phone" }
   | { kind: "search" }
   | { kind: "saved" }
   | { kind: "settings" }
@@ -39,6 +40,9 @@ export const EXPLORE: Route = { path: [], params: {} };
 
 /** Every app, narrowed by nothing. */
 export const ALL_APPS: Route = { path: ["all"], params: {} };
+
+/** Every app, chosen by pressing the place on a drawn phone where it should show. */
+export const PHONE: Route = { path: ["phone"], params: {} };
 
 function safeDecode(text: string): string {
   try {
@@ -94,7 +98,7 @@ export function placeOf(route: Route): Place {
   }
   if (head === "about" && a === "license" && b && rest.length === 0) return { kind: "license", id: b };
   if (a !== undefined) return { kind: "unknown" };
-  if (head === "all" || head === "search" || head === "saved" || head === "settings") return { kind: head };
+  if (head === "all" || head === "phone" || head === "search" || head === "saved" || head === "settings") return { kind: head };
   return { kind: "unknown" };
 }
 

@@ -193,6 +193,9 @@ number.
   order F-Droid, IzzyOnDroid, the packages: apps the list holds, and apps left
   out on a stated no. Where nobody does, the line only gives the number.
 
+- On the drawn phone a place or a choice that no app is known to have says "Not
+  known" while some app of the list has no answer. "No apps" and 0 are said only
+  where every one has answered no.
 - The number is of apps with no answer, not of apps that answer no: nobody
   states anything of them, or what is stated leaves it open.
 - An app that answers no to one choice is not counted, whatever is unknown of
@@ -209,6 +212,9 @@ number.
 - Errors and empty states that say what to do next, in one sentence.
 - "How to use it" in About: at most six lines, each saying only what a person
   cannot learn by looking at the screen.
+- One line over the drawn phone, "Press a place, then choose what it does
+  there". A drawing has no sign of its own that it is a control, so here rule 6
+  gives way.
 - Notices a license requires (credit, license, changes made). They are not
   copy and are not trimmed; they live on *Sources and licenses* and in a
   sheet's *Sources and credits*, both behind a tap.

@@ -122,6 +122,7 @@ function frameColumn(place: Place): string | null {
     case "category":
     case "lens":
     case "all":
+    case "phone":
     case "share":
     case "search":
     case "saved":

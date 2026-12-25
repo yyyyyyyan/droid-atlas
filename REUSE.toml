@@ -48,6 +48,31 @@ SPDX-FileCopyrightText = [
 ]
 SPDX-License-Identifier = "GPL-3.0-or-later AND GPL-3.0-only AND AGPL-3.0-only"
 
+# README screenshot of the drawn phone, narrowed to entries of Android FOSS
+# (GPL-3.0-only) under the GPL. It shows the icons of twelve, without a name or
+# a text of theirs, each as an index carries it and under the app's license:
+# GPL-3.0-or-later for Pixel Wheels and KeePassDX, GPL-3.0-only for the others.
+[[annotations]]
+path = "docs/images/phone-*.webp"
+precedence = "aggregate"
+SPDX-FileCopyrightText = [
+  "2026 Droid Atlas contributors",
+  "Android FOSS contributors <https://github.com/offa/android-foss>",
+  "Aurélien Gâteau (Pixel Wheels) <https://github.com/agateau/pixelwheels>",
+  "Alinson Xavier (Loop Habit Tracker) <https://github.com/iSoron/uhabits>",
+  "Alexander Capehart (Auxio) <https://github.com/OxygenCobalt/Auxio>",
+  "sosauce (CuteMusic) <https://github.com/sosauce/Chocola>",
+  "Kunzisoft (KeePassDX) <https://github.com/Kunzisoft/KeePassDX>",
+  "Helium314 (HeliBoard) <https://github.com/HeliBorg/HeliBoard>",
+  "Beem Development (Aegis) <https://github.com/beemdevelopment/Aegis>",
+  "Darkempire78 (OpenCalc) <https://github.com/clementwzk/OpenCalc>",
+  "Matthieu Bacconnier (KISS) <https://github.com/Neamar/KISS>",
+  "quik-sms (Quik) <https://github.com/quik-sms/quik>",
+  "Fossify (Fossify Gallery) <https://github.com/FossifyOrg/Gallery>",
+  "olie.xdev (openScale) <https://github.com/oliexdev/openScale>",
+]
+SPDX-License-Identifier = "GPL-3.0-or-later AND GPL-3.0-only"
+
 # Configuration and Droid Atlas's own data: workspace and package manifests,
 # compiler and tool settings, workflows, and the pipeline's hand-maintained
 # decisions (accepted baseline, icon policy, identity overrides, category

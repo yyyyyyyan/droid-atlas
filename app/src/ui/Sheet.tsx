@@ -29,10 +29,11 @@ import { ActionLink, SheetContent, actionGlyph, primaryParts } from "./SheetCont
 /**
  * Returns focus to the list when the sheet goes away: to the row of the app it
  * last showed, or to the page itself when that row is no longer rendered, so
- * focus is never left on nothing.
+ * focus is never left on nothing. An app opened from a place on the drawn
+ * phone that is still open has its link there.
  */
 function focusRow(appId: string | null): void {
-  const row = appId ? document.querySelector<HTMLElement>(`[data-row="${CSS.escape(appId)}"] .row-link`) : null;
+  const row = appId ? document.querySelector<HTMLElement>(`.ph-open [data-app="${CSS.escape(appId)}"] a`) ?? document.querySelector<HTMLElement>(`[data-row="${CSS.escape(appId)}"] .row-link`) : null;
   (row ?? document.getElementById("main"))?.focus(quietFocus());
 }
 
@@ -183,7 +184,7 @@ function PhoneSheet({ appId }: { appId: string | null }) {
 }
 
 /** The part of `CloseWatcher` used here; the DOM typings this project compiles against do not include it. */
-interface CloseWatcherLike {
+export interface CloseWatcherLike {
   onclose: (() => void) | null;
   destroy(): void;
 }
@@ -217,7 +218,7 @@ function PanelSheet({ appId }: { appId: string }) {
     }
     if (watcher) watcher.onclose = close;
     const onKey = (event: KeyboardEvent): void => {
-      if (event.key !== "Escape" || event.defaultPrevented || document.querySelector("dialog[open]")) return;
+      if (event.key !== "Escape" || event.defaultPrevented || document.querySelector("dialog[open]") || document.activeElement?.closest(".ph-open")) return;
       event.preventDefault();
       close();
     };

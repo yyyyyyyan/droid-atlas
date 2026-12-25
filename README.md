@@ -20,15 +20,19 @@
 <p align="center">
   <a href="https://droidatlas.app/"><picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/explore-dark.webp">
-    <img src="docs/images/explore-light.webp" width="31%" alt="The Explore screen: the question What should the app do? above a map of regions such as Productivity, Media and Games, each tile sized by its number of apps.">
+    <img src="docs/images/explore-light.webp" width="23.5%" alt="The Explore screen: the question What should the app do? above a map of regions such as Productivity, Media and Games, each tile sized by its number of apps.">
+  </picture></a>
+  <a href="https://droidatlas.app/"><picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/phone-dark.webp">
+    <img src="docs/images/phone-light.webp" width="23.5%" alt="The question What should the app do? on a drawn phone with a television and a car's screen beside it: each place shows how many apps it holds, and No internet is chosen.">
   </picture></a>
   <a href="https://droidatlas.app/"><picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/category-dark.webp">
-    <img src="docs/images/category-light.webp" width="31%" alt="The Music Players category: a list of apps, each with its icon, a one-line summary and labels such as No internet.">
+    <img src="docs/images/category-light.webp" width="23.5%" alt="The Music Players category: a list of apps, each with its icon, a one-line summary and labels such as No internet.">
   </picture></a>
   <a href="https://droidatlas.app/"><picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/app-dark.webp">
-    <img src="docs/images/app-light.webp" width="31%" alt="An app's details: its description credited to F-Droid, a Save button and a View on F-Droid button.">
+    <img src="docs/images/app-light.webp" width="23.5%" alt="An app's details: its description credited to F-Droid, a Save button and a View on F-Droid button.">
   </picture></a>
 </p>
 
@@ -71,7 +75,8 @@ names its source, and every app links to its own pages there.
   or works with Shizuku, and pin a search to keep it.
 - **Say what the app should do.** Choose from what shows on a phone: a switch in
   the quick settings, a widget, a photo it accepts when you share one, a camera
-  it never asks for. A sentence with a live count answers.
+  it never asks for. Press the place on a drawn phone, or pick from a list. A
+  sentence with a live count answers.
 - **Check an app before you get it.** An app's details show its description,
   statistics and who lists it, each with its source. They also show the
   permissions its index lists, grouped by how Android grants them, and the

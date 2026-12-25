@@ -3,10 +3,11 @@
  * declare: the question that leads to the choices, or, once one is made, the
  * sentence the choices add up to. Each choice in the sentence is the control
  * that takes it away, laid out as words so that the sentence wraps like text,
- * and in the list one more control adds to them. The
- * filter sheet, where the choices themselves are at hand, opens with the same
- * sentence; the choice its page stands for is text there, because the sheet
- * holds only what the page can change.
+ * and in the list one more control adds to them. The filter sheet, where the
+ * choices themselves are at hand, opens with the same sentence; the choice its
+ * page stands for is text there, because the sheet holds only what the page
+ * can change. Beside the drawn phone (`onAsk` left out) the phone is the
+ * question and the way to add, so only the sentence stands there.
  */
 
 import type { ComponentChildren } from "preact";
@@ -46,7 +47,7 @@ function Sentence({ parts, fixed = [], onRemove, children }: SentenceProps) {
     requestAnimationFrame(() => {
       const lead = document.querySelector<HTMLElement>(inSheet ? "dialog[open] .say" : ".list > .say");
       const controls = lead?.matches("button") ? [lead] : [...lead?.querySelectorAll<HTMLElement>("button, [role=button]") ?? []];
-      (controls[Math.min(at, controls.length - 1)] ?? document.getElementById("filter-title"))?.focus({ preventScroll: true });
+      (controls[Math.min(at, controls.length - 1)] ?? document.querySelector<HTMLElement>(inSheet ? "#filter-title" : ".list .bar-filter"))?.focus({ preventScroll: true });
     });
   };
   const [count, ...rest] = parts;
@@ -69,21 +70,25 @@ function Sentence({ parts, fixed = [], onRemove, children }: SentenceProps) {
   );
 }
 
-export function Lead({ parts, onAsk, onRemove }: { parts: readonly SentencePart[] | null; onAsk(): void; onRemove(key: string): void }) {
+export function Lead({ parts, onAsk, onRemove }: { parts: readonly SentencePart[] | null; onAsk?(): void; onRemove(key: string): void }) {
   if (!parts) {
-    return (
+    return onAsk ? (
       <button type="button" class="say say-ask" aria-haspopup="dialog" onClick={onAsk}>
         <span>{QUESTION}</span><Icon name="next" size={20} />
       </button>
-    );
+    ) : null;
   }
   return (
     <p class="say">
       <Sentence parts={parts} onRemove={onRemove}>
-        {" "}
-        <button type="button" class="say-more" aria-haspopup="dialog" aria-label="Add to what the app should do" onClick={onAsk}>
-          <span>Add</span>
-        </button>
+        {onAsk && (
+          <>
+            {" "}
+            <button type="button" class="say-more" aria-haspopup="dialog" aria-label="Add to what the app should do" onClick={onAsk}>
+              <span>Add</span>
+            </button>
+          </>
+        )}
       </Sentence>
     </p>
   );

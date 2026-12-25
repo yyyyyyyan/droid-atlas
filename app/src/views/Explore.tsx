@@ -18,14 +18,14 @@ import { formatDay, licenseName, parseTime, plural, timeAgo } from "../lib/forma
 import { safeWebUrl } from "../links.ts";
 import { offlineStatus } from "../offline/client.ts";
 import { PRODUCT_NAME } from "../product.ts";
-import { ALL_APPS, aboutRoute, lensRoute, regionRoute, sheetOf } from "../router/route.ts";
+import { ALL_APPS, PHONE, aboutRoute, lensRoute, regionRoute, sheetOf } from "../router/route.ts";
 import { useServices } from "../services.ts";
 import { Icon, Mark } from "../ui/Icon.tsx";
+import { QUESTION } from "../ui/Lead.tsx";
 import { LensGlyph } from "../ui/LevelHead.tsx";
 import { RouteLink } from "../ui/Link.tsx";
-import { QUESTION } from "../ui/Lead.tsx";
 import { Mosaic } from "../ui/Mosaic.tsx";
-import { openFiltersOnArrival } from "../ui/AppList.tsx";
+import { PhoneMark } from "../ui/PhoneMark.tsx";
 import { resultSet } from "../ui/results.ts";
 import { Row } from "../ui/Row.tsx";
 
@@ -87,7 +87,8 @@ export function Explore() {
       )}
 
       {model.abilities && (
-        <RouteLink route={ALL_APPS} class="guides-line find-line" onFollow={openFiltersOnArrival}>
+        <RouteLink route={PHONE} class="guides-line find-line">
+          <PhoneMark />
           <span class="guides-name">
             {QUESTION}{" "}
             {EXAMPLE_ASKS.every((id) => vocabulary.def(id)) && <span class="find-such">“Accepts shared photos, never asks for the internet”</span>}

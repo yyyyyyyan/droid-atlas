@@ -4,14 +4,15 @@
  * their edge (336 px is Firefox on the reference phone; 320 px is the
  * narrowest the layout is held to); persistent chrome under a fifth of
  * 688 px (ARCHITECTURE.md § Budgets); where the first result sits on list
- * views.
+ * views; and, in windows of every shape, names with room to be read and
+ * nothing cut or covered.
  */
 
 import type { Page } from "@playwright/test";
 import { expect, test } from "../lib/fixtures.ts";
-import { sheetHash } from "../lib/catalog.ts";
-import { TALL_LIST, biggestLens, build, categoriesIn, commonNameWord, featuredApp, level, regionsBySize, requireShape, resourceRegion } from "../lib/pick.ts";
-import { COMPACT_ROWS, launch, openFilters, ready, resultList, seedStorage, sheet, sortButton, sortSheet } from "../lib/app.ts";
+import { hasAbility, isLink, packagesOf, sheetHash } from "../lib/catalog.ts";
+import { TALL_LIST, biggestLens, build, categoriesIn, commonNameWord, featuredApp, level, needs, regionsBySize, requireShape, resourceRegion } from "../lib/pick.ts";
+import { COMPACT_ROWS, launch, launchAnew, openFilters, ready, resultList, seedStorage, sheet, sortButton, sortSheet } from "../lib/app.ts";
 
 const L = level();
 const LENS = biggestLens();
@@ -19,12 +20,18 @@ const APP = featuredApp();
 const WORD = commonNameWord();
 const GUIDES = resourceRegion();
 
+/** The lists a build that says what the packages declare has beside the others: asked in a sentence, and on the drawn phone. */
+const ASKED = packagesOf(build) && build.apps.some((app) => !isLink(app) && hasAbility(app, "no-camera"))
+  ? [{ name: "a list with a sentence", hash: "#/all?f=no-camera" }, { name: "the drawn phone", hash: "#/phone" }, { name: "the drawn phone with a choice", hash: "#/phone?f=no-camera" }]
+  : [];
+
 const VIEWS: { name: string; hash: string; sheet?: boolean }[] = [
   { name: "Explore", hash: "#/" },
   { name: "a region", hash: `#/region/${L.regionId}` },
   { name: "a category", hash: `#/cat/${L.category.id}` },
   { name: "a lens", hash: `#/lens/${LENS.key}` },
   { name: "all apps", hash: "#/all" },
+  ...ASKED,
   { name: "Search, idle", hash: "#/search" },
   { name: "Search with text and a filter", hash: `#/search?q=${WORD}&f=${LENS.key}` },
   { name: "Saved, empty", hash: "#/saved" },
@@ -429,3 +436,145 @@ test("on a phone a region's categories that do not fit open from a first chip in
   const tops = await links.evaluateAll((items) => new Set(items.map((item) => Math.round(item.getBoundingClientRect().top))).size);
   expect(tops, "one line again").toBe(1);
 });
+
+/** What a person cannot read or reach in the list: a name with too little room for its own words, or a row that something lies over or cuts. */
+async function crampedRows(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const rows = [...document.querySelectorAll<HTMLElement>("main [data-row]")].slice(0, 12);
+    if (rows.length === 0) return ["no row"];
+    return rows.flatMap((row) => {
+      const name = row.querySelector<HTMLElement>(".row-name");
+      const box = row.getBoundingClientRect();
+      const out: string[] = [];
+      if (!name) return [`${row.dataset.row}: no name`];
+      const text = document.createRange();
+      text.selectNodeContents(name);
+      const wanted = Math.min(150, text.getBoundingClientRect().width);
+      const room = name.closest(".row-body")?.getBoundingClientRect().width ?? 0;
+      if (room < Math.max(150, wanted) || name.getBoundingClientRect().width < 1) out.push(`${row.dataset.row}: ${Math.round(room)} px for the name`);
+      if (box.left < -0.5 || box.right > innerWidth + 0.5) out.push(`${row.dataset.row}: outside the window`);
+      const drawing = document.querySelector(".stage")?.getBoundingClientRect();
+      if (drawing && box.left < drawing.right - 1 && box.right > drawing.left + 1 && box.top < drawing.bottom - 1 && box.bottom > drawing.top + 1) out.push(`${row.dataset.row}: under the drawn phone`);
+      return out;
+    }).slice(0, 5);
+  });
+}
+
+/** Words broken in two, cut at the edge of the box that holds them, or running out of it, inside `root`. Names of apps have two lines by design and are left out, and so are the initials that stand for an icon in a closed place, which is shown whole or not at all (`phone.spec.ts`). */
+async function cutWords(page: Page, root: string): Promise<string[]> {
+  return page.evaluate((selector) => {
+    const out: string[] = [];
+    const walker = document.createTreeWalker(document.querySelector(selector) ?? document.createElement("p"), NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const holder = node.parentElement;
+      if (!holder || !node.textContent?.trim() || holder.closest(".sr, .ph-name, .ph-apps, .tip, svg")) continue;
+      const words = document.createRange();
+      words.selectNodeContents(node);
+      const box = words.getBoundingClientRect();
+      if (box.width === 0) continue;
+      for (const word of node.textContent.matchAll(/[^\s·-]+/g)) {
+        words.setStart(node, word.index);
+        words.setEnd(node, word.index + word[0].length);
+        if (new Set([...words.getClientRects()].map((part) => Math.round(part.top))).size > 1) out.push(`“${word[0]}” is broken in two`);
+      }
+      for (let around: HTMLElement | null = holder; around && around !== document.body; around = around.parentElement) {
+        const style = getComputedStyle(around);
+        const edge = around.getBoundingClientRect();
+        const scrolls = /auto|scroll/.test(style.overflowY);
+        if (style.overflowX !== "visible" && (box.right > edge.right + 1 || box.left < edge.left - 1)) out.push(`“${node.textContent.trim()}” is cut at the side`);
+        if (style.overflowY !== "visible" && !scrolls && (box.bottom > edge.bottom + 2 || box.top < edge.top - 2)) out.push(`“${node.textContent.trim()}” is cut above or below`);
+        if (scrolls) break;
+      }
+    }
+    return [...new Set(out)].slice(0, 6);
+  }, root);
+}
+
+/**
+ * What is wrong with the drawn phone while every place is closed: a drawing
+ * that reaches past the button it is pressed by, a control past the page's
+ * edges or under what is fixed at them, or a control with less than 44 px of
+ * its own once what lies over it is taken off.
+ */
+async function drawingFaults(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const out: string[] = [];
+    const nav = document.querySelector(".nav")?.getBoundingClientRect();
+    const head = document.querySelector(".place-head")?.getBoundingClientRect();
+    const top = head?.bottom ?? 0;
+    const bottom = Math.min(nav && nav.width > nav.height ? nav.top : innerHeight, document.querySelector(".ph-show")?.getBoundingClientRect().top ?? Infinity);
+    for (const place of document.querySelectorAll<HTMLElement>(".stage .ph-at")) {
+      const [button, ...others] = [...place.querySelectorAll("button")];
+      if (!button) return ["a place without a button"];
+      const box = button.getBoundingClientRect();
+      const name = button.getAttribute("aria-label") ?? "";
+      for (const part of place.querySelectorAll<HTMLElement>(".ph-draw, .ph-label, .ph-tv, .ph-car, .ph-glass, .ph-draw svg, .ph-choice")) {
+        const shown = part.getBoundingClientRect();
+        if (shown.width === 0) continue;
+        const past = Math.max(box.top - shown.top, shown.bottom - box.bottom, box.left - shown.left, shown.right - box.right);
+        if (past > 1) out.push(`${name}: ${part.getAttribute("class") ?? part.tagName} reaches ${Math.round(past)} px past the button`);
+      }
+      const own = others.length > 0 ? Math.min(...others.map((other) => other.getBoundingClientRect().top)) - box.top : box.height;
+      const sizes = [[name, Math.min(box.width, own)] as const, ...others.map((other) => [other.textContent ?? "", Math.min(other.getBoundingClientRect().width, other.getBoundingClientRect().height)] as const)];
+      for (const [control, size] of sizes) if (size < 44 - 0.5) out.push(`${control}: ${Math.round(size)} px`);
+      if (box.top < top - 0.5 || box.bottom > bottom + 0.5 || box.left < 0 || box.right > innerWidth) out.push(`${name}: from ${Math.round(box.top)} to ${Math.round(box.bottom)}, where ${Math.round(top)} to ${Math.round(bottom)} is free`);
+    }
+    return out;
+  });
+}
+
+const WINDOWS = [
+  ["phone", 320, 568], ["phone", 320, 640], ["phone", 384, 688], ["phone", 390, 844], ["phone", 844, 390], ["phone", 640, 360],
+  ["phone", 600, 960], ["phone", 768, 1024], ["phone", 800, 600], ["phone", 820, 1180],
+  ["desktop", 1024, 600], ["desktop", 1024, 768], ["desktop", 1024, 1200], ["desktop", 1100, 500], ["desktop", 1200, 1600], ["desktop", 1280, 800], ["desktop", 1440, 900], ["desktop", 1920, 1080],
+] as const;
+
+for (const [project, width, height] of WINDOWS) {
+  test(`in a window of ${width} × ${height}, names have room to be read and no word of the question is cut, on the list and on the drawn phone`, async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== project, "the other project's window");
+    needs(ASKED.length > 0, "app that never asks for the camera");
+    test.setTimeout(180_000);
+    await page.setViewportSize({ width, height });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    /* The two choices that share a row in the open permission place, each with its check mark. */
+    const never = build.apps.some((app) => !isLink(app) && hasAbility(app, "no-internet") && hasAbility(app, "no-permissions"));
+    const both = width < 400 && never ? [{ name: "the drawn phone with two permissions chosen", hash: "#/phone?f=no-internet,no-permissions" }] : [];
+    for (const view of [{ name: "all apps", hash: "#/all" }, ...ASKED, ...both]) {
+      await launchAnew(page, view.hash);
+      await expect(resultList(page).getByRole("listitem").first()).toBeAttached();
+      expect(await crampedRows(page), view.name).toEqual([]);
+      expect(await cutWords(page, ".say"), view.name).toEqual([]);
+      if (view.hash.startsWith("#/phone")) {
+        const drawn = page.getByRole("list", { name: /^Places/ }).getByRole("button", { name: / (apps?|not known)$/ });
+        const places = await drawn.count();
+        if (places === 0) {
+          await expect(page.getByRole("main").getByRole("button", { name: /^(What should the app do\?|Add to what the app should do)$/ }), "the list asks where the drawing has no room").toBeInViewport();
+          continue;
+        }
+        expect(await cutWords(page, ".ph-screen"), `${view.name}, closed`).toEqual([]);
+        expect(await drawingFaults(page), `${view.name}, closed`).toEqual([]);
+        const parts = await page.locator(".ph, .ph-tv, .ph-car").evaluateAll((all) => all.map((part) => part.getBoundingClientRect()).map(({ left, right, top, bottom }) => ({ left, right, top, bottom })));
+        const [phone, ...beside] = parts;
+        for (const part of beside) {
+          const over = phone && part.left < phone.right - 1 && part.right > phone.left + 1 && part.top < phone.bottom - 1 && part.bottom > phone.top + 1;
+          expect(over, `${view.name}: what stands beside the phone is clear of it`).toBe(false);
+        }
+        for (const button of await drawn.all()) {
+          if (await button.isDisabled()) continue;
+          const name = (await button.getAttribute("aria-label")) ?? "";
+          const box = await button.boundingBox();
+          expect(Math.min(box?.width ?? 0, box?.height ?? 0), `${name}: a target of 44 px`).toBeGreaterThanOrEqual(44);
+          await button.click({ position: { x: 20, y: 12 } });
+          const open = page.locator(".ph-open");
+          await expect(open).toBeVisible();
+          expect(await cutWords(page, ".ph-open"), name).toEqual([]);
+          const shown = await open.getByRole("list", { name: "Apps" }).getByRole("link").count();
+          const [, count] = /, ([\d,]+) apps?$/.exec(name) ?? [];
+          if (count !== undefined && count !== "0") expect(shown, `${name}: some app is shown`).toBeGreaterThan(0);
+          await page.keyboard.press("Escape");
+          await expect(open).toHaveCount(0);
+        }
+      }
+    }
+  });
+}

@@ -1,0 +1,372 @@
+/*
+ * The drawn phone. Its outline, corners and gaps are parts of its height
+ * (`--ph-h`); words and targets are in the page's px, closed and open.
+ */
+
+.stage {
+  /* As tall as the screen leaves above the bottom bar and the way to the list over it, and as wide as leaves a strip for what stands beside it. */
+  --ph-h: min(calc(100svh - var(--nav-h) - var(--safe-b) - 160px), calc((100vw - min(116px, 27vw)) * 2.12));
+  position: relative;
+  display: flex;
+  gap: 14px;
+  height: var(--ph-h);
+  margin: 10px 0 2px var(--gutter);
+  --ph-fs: clamp(15px, var(--ph-h) * 0.0235, 22px);
+  --ph-fs-beside: clamp(14px, var(--ph-h) * 0.0235, 22px);
+}
+.ph {
+  position: relative;
+  flex: none;
+  height: 100%;
+  aspect-ratio: 1 / 2.12;
+  border: 3px solid var(--ph-edge);
+  border-radius: calc(var(--ph-h) * 0.058);
+  background: var(--p-dim);
+  overflow: hidden;
+  container-type: size;
+}
+.stage {
+  --ph-edge: oklch(0.45 0.012 85);
+  --ph-shade: var(--p-dim);
+  --ph-key: var(--p-container);
+}
+:root[data-theme="light"] .stage {
+  --ph-edge: oklch(0.3 0.012 85);
+  --ph-key: var(--bg);
+}
+/* The question and the line under it take two lines each here. */
+@media (max-width: 359.98px) and (min-height: 600px) {
+  .stage { --ph-h: min(calc(100svh - var(--nav-h) - var(--safe-b) - 180px), calc((100vw - min(116px, 27vw)) * 2.12)); }
+}
+/* Its volume and power buttons, and its camera. */
+.stage::before { content: ""; position: absolute; top: calc(var(--ph-h) * 0.24); left: calc(var(--ph-h) / 2.12); width: 3px; height: calc(var(--ph-h) * 0.1); border-radius: 0 2px 2px 0; background: var(--ph-edge); box-shadow: 0 calc(var(--ph-h) * 0.13) 0 var(--ph-edge); }
+.ph-lens { position: absolute; top: calc(var(--ph-h) * 0.014); left: 50%; width: calc(var(--ph-h) * 0.024); height: calc(var(--ph-h) * 0.024); border-radius: 50%; background: var(--ph-edge); translate: -50%; }
+
+/*
+ * The places closed. What is pressed has one tone, and nothing else has it:
+ * a place is one surface, from its sign to the arrow at its end.
+ */
+.ph-screen { display: grid; grid-template-rows: 1fr 1fr 1fr minmax(98px, 1.5fr) 1fr 1fr; gap: calc(var(--ph-h) * 0.012); height: 100%; padding: calc(var(--ph-h) * 0.05) calc(var(--ph-h) * 0.014) calc(var(--ph-h) * 0.016); }
+.ph-at { --ph-ico: clamp(34px, var(--ph-h) * 0.058, 60px); position: relative; min-width: 0; min-height: 0; }
+.ph-at > button:first-child { position: absolute; inset: 0; z-index: 1; padding: 0; border: 0; background: none; cursor: pointer; }
+.ph-at > button:disabled { cursor: default; }
+.ph-at > button:focus-visible { outline: 3px solid var(--p-accent); outline-offset: -4px; border-radius: 14px; }
+.ph-draw { display: block; height: 100%; color: var(--p-on); font: 600 var(--ph-fs)/1.2 var(--font-ui); }
+.ph-screen .ph-draw { border-radius: calc(var(--ph-h) * 0.026); background: var(--p-container-hi); }
+.ph-screen > :last-child .ph-draw { border-radius: calc(var(--ph-h) * 0.026) calc(var(--ph-h) * 0.026) calc(var(--ph-h) * 0.04) calc(var(--ph-h) * 0.04); }
+.ph-screen .is-none .ph-draw { background: none; color: var(--p-on-2); box-shadow: inset 0 0 0 1.5px color-mix(in oklch, var(--p-on-2) 30%, transparent); }
+.ph-line { display: flex; align-items: center; gap: 7px; height: 100%; padding: 0 10px 0 13px; }
+.ph-line > .icon { flex: none; width: 1.33em; height: 1.33em; }
+.ph-line > .icon:last-child { width: 1.2em; height: 1.2em; margin-left: -3px; stroke-width: 2.4; }
+.ph-label { flex: none; margin-right: auto; white-space: nowrap; }
+.ph-label small { display: block; margin-top: 2px; color: var(--p-on-2); font-size: max(12px, 0.82em); font-weight: 500; font-variant-numeric: tabular-nums; }
+/* As many of them as the name leaves room for: the others wrap out of sight. */
+.ph-apps { display: flex; flex: 1; flex-wrap: wrap; justify-content: flex-end; gap: 6px; min-width: 0; height: var(--ph-ico); overflow: hidden; }
+.ph-at .place { display: block; }
+.ph-at .ico { --ico: var(--ph-ico) !important; }
+.ph-on .icon { width: 1.2em; height: 1.2em; }
+.ph-on { display: inline-flex; align-items: center; gap: 4px; padding: 5px 7px; border-radius: 14px; background: var(--p-accent); color: var(--p-on-accent); }
+
+/* Permissions has one answer that is chosen here, under the strip that opens the place. */
+.ph-at.is-permissions { --ph-answer: max(44px, var(--ph-h) * 0.062); }
+.is-permissions .ph-line { height: calc(100% - var(--ph-answer) - 10px); min-height: 44px; }
+.ph-choice.is-direct { position: absolute; z-index: 2; inset: auto 6px 6px; min-height: var(--ph-answer); padding: 0 12px; border-radius: calc(var(--ph-h) * 0.02); background: var(--p-dim); font-size: max(14px, var(--ph-h) * 0.021); }
+.ph-choice.is-direct[aria-pressed="true"] { background: var(--p-accent); }
+.ph-tick { display: grid; place-items: center; flex: none !important; width: 20px; height: 20px; border: 2px solid; border-radius: 6px; }
+
+/*
+ * Where the phone is tall enough each place also has the outline it has
+ * there: the shade from the top edge, a notification, a dialog, the sheet
+ * with its handle, the keyboard along the bottom edge.
+ */
+@container (min-height: 540px) {
+  .ph-screen { grid-template-rows: 108fr 72fr 94fr minmax(98px, 120fr) 94fr 94fr; padding: 0; }
+  .ph-screen > .ph-at { --ph-side: calc(var(--ph-h) * 0.014); margin-inline: var(--ph-side); }
+  /* Signs and arrows stand in one line each, however far a place is set in. */
+  .ph-screen .ph-line { padding-inline: calc(var(--ph-h) * 0.04 - var(--ph-side)) calc(var(--ph-h) * 0.034 - var(--ph-side)); }
+  .ph-screen > :is(.is-quick-settings, .is-typing) { --ph-side: 0px; }
+  .is-quick-settings .ph-draw { padding-top: calc(var(--ph-h) * 0.036); border-radius: 0 0 calc(var(--ph-h) * 0.04) calc(var(--ph-h) * 0.04); }
+  .is-automation .ph-draw { border-radius: 100px; }
+  .ph-screen > .is-permissions { --ph-side: calc(var(--ph-h) * 0.024); }
+  .is-permissions .ph-draw { border-radius: calc(var(--ph-h) * 0.038); }
+  .ph-choice.is-direct { border-radius: calc(var(--ph-h) * 0.03); }
+  .is-share-sheet .ph-draw { border-radius: calc(var(--ph-h) * 0.04) calc(var(--ph-h) * 0.04) 8px 8px; }
+  .is-share-sheet .ph-draw::before { content: ""; position: absolute; top: 7px; left: calc(50% - 14px); width: 28px; height: 3px; border-radius: 2px; background: currentColor; opacity: 0.4; }
+  .ph-screen > .is-typing .ph-draw { border-radius: 8px 8px 0 0; }
+}
+
+@container (max-width: 250px) {
+  .ph-draw { font-size: 13.5px; }
+  .ph-at { --ph-ico: 26px; }
+  .ph-line { gap: 5px; padding: 0 5px 0 10px; }
+  .ph-choice.is-direct { gap: 7px; padding: 0 8px; }
+}
+@container (max-width: 225px) {
+  .ph-screen .ph-line > .icon:first-child { display: none; }
+}
+@container (max-width: 180px) {
+  .ph-draw { font-size: 12.5px; }
+  .ph-screen .ph-at { --ph-ico: 24px; }
+  .ph-screen .ph-line { padding-left: 8px; }
+  .ph-choice.is-direct { gap: 6px; padding: 0 7px; font-size: 12.5px; }
+}
+/* The lowest windows the drawing is used in: every place keeps its 44px. */
+@media (max-height: 639.98px) {
+  .ph-screen { grid-template-rows: 1fr 1fr 1fr minmax(94px, 1.5fr) 1fr 1fr; gap: 3px; padding-top: 4px; padding-bottom: 4px; }
+  .ph-lens { display: none; }
+  .ph-draw { line-height: 1.1; }
+}
+/*
+ * What stands beside the phone, whole: drawn in units of the room it has, 260
+ * across. The two and the gap between them are 566 high and their labels are
+ * words, so in a low window the height sets the unit. In a room broader than
+ * high they stand side by side.
+ */
+.ph-beside { flex: 1; min-width: 0; height: 100%; margin-right: 10px; container-type: size; }
+.ph-at.is-tv-and-car { --ph-words: calc(10px + 2.2 * var(--ph-fs-beside)); --ph-gap: 150; --dp: min(100cqw / 260, (100cqh - 2 * var(--ph-words)) / (416 + var(--ph-gap))); --ph-ico: calc(100 * var(--dp)); height: 100%; }
+.is-tv-and-car .ph-draw { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(var(--ph-gap) * var(--dp)); color: var(--text); font-size: var(--ph-fs-beside); }
+.ph-at .ph-tv, .ph-at .ph-car { position: relative; display: block; flex: none; width: calc(260 * var(--dp)); }
+@container (min-aspect-ratio: 1/1) {
+  .ph-at.is-tv-and-car { --dp: min(100cqw / 580, (100cqh - var(--ph-words)) / 246); }
+  .is-tv-and-car .ph-draw { flex-direction: row; align-items: end; gap: calc(60 * var(--dp)); }
+}
+.is-tv-and-car .ph-line { justify-content: center; gap: 6px; height: auto; margin-top: 8px; padding: 0; }
+.is-tv-and-car .ph-label { margin: 0; text-align: center; }
+.is-tv-and-car .ph-label small { color: var(--text-2); }
+.ph-glass .ph-apps { flex: none; }
+.ph-glass { display: flex; align-items: center; justify-content: center; border: 3px solid var(--ph-edge); border-radius: 9px; background: var(--p-container-hi); color: var(--p-on); }
+.ph-at .ph-tv .ph-glass { height: calc(170 * var(--dp)); }
+.ph-at .ph-tv .ph-glass::after { content: ""; position: absolute; top: calc(170 * var(--dp)); left: 30%; width: 40%; height: 4px; border-radius: 0 0 2px 2px; background: var(--ph-edge); }
+/* The car's screen stands on the dashboard, the wheel before it. */
+.ph-at .ph-car .ph-glass { width: 68%; height: calc(150 * var(--dp)); margin-left: 32%; border-bottom: 0; border-radius: 9px 9px 0 0; }
+.ph-car svg:not(.icon) { position: relative; display: block; width: 100%; margin-top: calc(-42 * var(--dp)); fill: var(--bg); stroke: color-mix(in oklch, var(--ph-edge) 65%, var(--bg)); stroke-width: 2px; stroke-linejoin: round; }
+.ph-car svg:not(.icon) path { vector-effect: non-scaling-stroke; }
+.is-tv-and-car .is-none .ph-glass { background: none; }
+.is-tv-and-car .is-none .ph-label { color: var(--text-2); }
+@media (max-width: 1023.98px) {
+  .is-tv-and-car .ph-apps > :nth-child(n + 2) { display: none; }
+  .is-tv-and-car .ph-on { padding: 3px 4px; gap: 2px; }
+  .is-tv-and-car .ph-on .icon { width: 15px; height: 15px; }
+}
+
+/* The keyboard drawn in its open place. */
+.ph-keys { display: grid; gap: calc(6 * var(--dp)); }
+.ph-keys > span { display: flex; justify-content: center; gap: calc(5 * var(--dp)); }
+.ph-keys i, .ph-bottom i { display: grid; place-items: center; width: calc(35 * var(--dp)); height: calc(34 * var(--dp)); border-radius: calc(6 * var(--dp)); background: var(--ph-key); font: 500 calc(18 * var(--dp))/1 var(--font-ui); }
+.ph-keys i.is-side { width: calc(54 * var(--dp)); background: var(--p-container-hi); }
+.ph-bottom { display: flex; justify-content: center; gap: calc(6 * var(--dp)); margin-top: calc(6 * var(--dp)); }
+.ph-bottom i { flex: none; width: 38px; height: 44px; border-radius: 19px; background: var(--p-container-hi); font-size: 11px; }
+.ph-handle { display: block; width: 32px; height: 4px; margin: 0 auto; border-radius: 2px; background: currentColor; opacity: 0.5; }
+
+/* On a phone the sentence starts below the button that leads to it, so it is never seen in part. 146px: the header, the stage's margin and the button. */
+@media (max-width: 1023.98px) {
+  .stage:has(+ .list > p.say) { margin-bottom: max(2px, calc(100svh - var(--nav-h) - var(--safe-b) - 146px - var(--ph-h))); }
+}
+
+/* The way to the list, over the bottom bar. */
+.ph-show { position: fixed; z-index: 19; inset: auto 0 calc(var(--nav-h) + var(--safe-b)); padding: 6px var(--gutter); background: var(--bg); }
+.ph-show .btn { width: 100%; min-height: 48px; }
+.ph-show::before { content: ""; position: absolute; inset: auto 0 100%; height: 8px; background: linear-gradient(transparent, var(--bg)); pointer-events: none; }
+/* Lower in a low window, where the last place ends just above it. */
+@media (max-height: 639.98px) {
+  .ph-show { padding-block: 4px; }
+  .ph-show .btn { min-height: 44px; }
+  .ph-show::before { height: 4px; }
+  .ph-beside { height: calc(100% - 4px); }
+}
+.view-phone .list { outline: none; }
+/* Long enough for its sentence to reach the top of the screen, however few its apps. */
+@media (max-width: 1023.98px) {
+  .view-phone .list { min-height: calc(100svh - var(--nav-h) - var(--safe-b)); }
+}
+
+/* ---------- A place open ---------- */
+
+.ph-open {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 6px 12px 16px;
+  background: var(--ph-shade);
+  color: var(--p-on);
+  overflow: hidden auto;
+  outline: none;
+}
+.ph-head { display: flex; align-items: center; justify-content: space-between; flex: none; }
+.ph-head h2 { font: 700 17px/1.15 var(--font-display); }
+.ph-head .icon-btn { margin-right: -8px; }
+.ph-open.is-quick-settings, .ph-open.is-automation { animation: ph-down 0.22s cubic-bezier(0.2, 0.9, 0.3, 1); }
+.ph-open.is-share-sheet, .ph-open.is-typing { animation: ph-up 0.22s cubic-bezier(0.2, 0.9, 0.3, 1); }
+.ph-open.is-home-screen, .ph-open.is-permissions { animation: fade-in 0.14s; background: var(--p-container); }
+.ph-open.is-tv-and-car { animation: ph-in 0.22s cubic-bezier(0.2, 0.9, 0.3, 1); }
+@keyframes ph-down { from { transform: translateY(-100%); } }
+@keyframes ph-up { from { transform: translateY(100%); } }
+@keyframes ph-in { from { transform: translateX(40%); opacity: 0; } }
+
+.ph-choice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: none;
+  min-width: 0;
+  min-height: 48px;
+  padding: 0 14px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: 600 14px/1.2 var(--font-ui);
+  text-align: left;
+  cursor: pointer;
+}
+.ph-choice > span:not(.ph-n) { flex: 1; min-width: 0; }
+.ph-choice[aria-disabled="true"] { cursor: default; opacity: 0.55; }
+.ph-choice[aria-pressed="true"] { background: var(--p-accent); color: var(--p-on-accent); }
+.ph-choice:focus-visible, .ph-app:focus-visible { outline: 2px solid var(--p-on); outline-offset: -3px; }
+.ph-n { font-variant-numeric: tabular-nums; font-weight: 500; }
+.ph-choice.is-tile { min-height: 60px; border-radius: 30px; background: var(--p-container-hi); font-size: 16px; }
+.ph-choice.is-tile[aria-pressed="true"] { border-radius: 20px; background: var(--p-accent); }
+
+.ph-fill { display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); grid-auto-rows: var(--row); gap: 6px; flex: 1 1 0; min-height: var(--row); margin: 0; padding: 0; overflow: hidden; list-style: none; }
+.ph-app { display: flex; align-items: center; gap: 9px; height: 100%; color: inherit; font: 500 13px/1.15 var(--font-ui); text-decoration: none; }
+.ph-name { display: -webkit-box; min-width: 0; max-width: 100%; overflow: hidden; overflow-wrap: anywhere; hyphens: auto; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
+.ph-all { width: 100%; padding: 0; border: 0; background: none; text-align: left; }
+button.ph-all { cursor: pointer; font-weight: 700; }
+.ph-all-sign { display: grid; place-items: center; flex: none; width: 30px; height: 30px; border-radius: 50%; background: var(--p-accent); color: var(--p-on-accent); }
+.is-grid .ph-all-sign { width: 46px; height: 46px; }
+.is-grid span.ph-all { justify-content: center; }
+.is-tiles .ph-app { gap: 7px; padding: 0 8px 0 10px; border-radius: 28px; background: var(--p-container); }
+.is-grid .ph-app { flex-direction: column; justify-content: flex-start; gap: 5px; padding-top: 4px; font-size: 12px; text-align: center; }
+
+.ph-note { padding: 14px; border-radius: 28px; background: var(--p-container); }
+.ph-time { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; font: 700 34px/1 var(--font-display); }
+.ph-note .ph-choice, .ph-open.is-tv-and-car > .ph-choice { width: 100%; border-radius: 24px; background: var(--p-container-hi); }
+.ph-note .ph-choice[aria-pressed="true"], .ph-open.is-tv-and-car > .ph-choice[aria-pressed="true"] { background: var(--p-accent); }
+
+.ph-fill.is-widget { flex: 0 1 104px; grid-auto-rows: 100%; min-height: 64px; }
+.is-widget .ph-app { justify-content: center; padding: 0 20px; border-radius: 28px; background: var(--ph-shade); font: 700 19px/1.15 var(--font-display); }
+.ph-menu { flex: none; border-radius: 24px; background: var(--ph-shade); overflow: hidden; }
+.ph-menu .ph-choice { width: 100%; }
+
+.ph-open .ph-dialog { background: var(--ph-shade); flex: none; padding: 8px 10px 8px 14px; border-radius: 28px; }
+.ph-ask { display: flex; align-items: center; gap: 7px; min-height: 52px; font: 600 13.5px/1.2 var(--font-ui); }
+.ph-ask > .icon { color: var(--p-accent); }
+.ph-ask > span { flex: 1; min-width: 0; }
+.ph-choice.is-deny { gap: 6px; min-height: 44px; padding: 0 10px; border-radius: 14px; background: var(--p-container-hi); font-size: 13px; }
+.ph-choice.is-deny[aria-pressed="true"] { background: var(--p-accent); }
+
+.ph:has(> .ph-open) > .ph-screen { opacity: 0.35; }
+.ph-beside[inert]:has(+ .ph-open) { visibility: hidden; }
+.ph-open.is-share-sheet { inset: max(26px, var(--ph-h) * 0.048) 0 0; border-radius: 28px 28px 0 0; }
+@container (max-width: 270px) {
+  .ph-open { padding-inline: 9px; }
+  .ph-open .ph-dialog { padding: 4px 8px 4px 12px; }
+  .ph-ask { min-height: 48px; font-size: 12.5px; }
+  .ph-ask > .icon { display: none; }
+  .is-tiles .ph-app { gap: 6px; padding: 0 4px 0 8px; font-size: 12px; }
+  .ph-things { gap: 1px !important; }
+  .ph-choice.is-thing { border-radius: 10px !important; }
+  .ph-choice { gap: 9px; padding: 0 11px; font-size: 13px; }
+}
+@container (max-width: 236px) {
+  .ph-open { gap: 5px; padding-bottom: 12px; }
+  .ph-head h2 { font-size: 15px; }
+  .ph-ask { min-height: 50px; }
+  .ph-choice.is-deny { flex-direction: column; justify-content: center; gap: 2px; padding: 0 8px; font-size: 12px; line-height: 1; }
+  .ph-choice.is-deny > span:not(.ph-n) { flex: none; }
+  .ph-things { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 4px !important; }
+  .ph-choice.is-thing { min-height: 62px !important; }
+  .ph-fill.is-grid .ico { --ico: 42px !important; }
+}
+.ph-things { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; flex: none; }
+.ph-choice.is-thing { flex-direction: column; justify-content: center; gap: 4px; min-height: 84px; padding: 0; border-radius: 14px; background: var(--p-container); font-size: 12px; }
+.ph-choice.is-thing > span:not(.ph-n) { flex: none; }
+.ph-choice.is-thing[aria-pressed="true"] { background: var(--p-accent); }
+
+.ph-choice.is-toolbar { align-self: center; max-width: 100%; border-radius: 24px; background: var(--p-container-hi); }
+.ph-choice.is-toolbar[aria-pressed="true"] { background: var(--p-accent); }
+.ph-field { flex: none; margin: 0; padding: 12px 14px; border: 2px solid var(--p-accent); border-radius: 14px; font: 500 18px/1.3 var(--font-ui); }
+.ph-field mark { background: color-mix(in oklch, var(--p-accent) 40%, transparent); color: inherit; }
+.ph-field span { position: relative; display: inline-block; }
+.ph-field span::before, .ph-field span::after { content: ""; position: absolute; top: 100%; width: 11px; height: 11px; border-radius: 50%; background: var(--p-accent); }
+.ph-field span::before { right: 100%; border-top-right-radius: 0; }
+.ph-field span::after { left: 100%; border-top-left-radius: 0; }
+.ph-board { --dp: calc(100cqw / 412); flex: none; margin: 0 -12px -12px; padding: 4px 4px 10px; background: var(--p-dim); }
+.ph-open.is-typing { background: var(--p-container); }
+.ph-board > .ph-choice { width: 100%; }
+.ph-choice.is-space { flex: 1; width: auto !important; min-height: 44px; border-radius: 22px; background: var(--ph-key); }
+.ph-choice.is-space[aria-pressed="true"] { background: var(--p-accent); }
+
+.ph-open.is-tv-and-car { z-index: 3; inset: 0 var(--gutter) 0 0; background: var(--bg); padding: 0; color: var(--text); }
+.ph-open .ph-glass { padding: 10px; }
+.ph-open .ph-tv { flex: 5 0 84px; min-height: 0; }
+.ph-open .ph-car { flex: 4 0 108px; min-height: 0; }
+.ph-open .ph-glass { height: 100%; }
+.ph-open .ph-car .ph-glass { border: 3px solid var(--ph-edge); border-radius: 22px; }
+.ph-open .ph-fill { align-self: stretch; }
+.is-tv-and-car .ph-fill, .is-permissions .ph-fill, .is-typing .ph-fill { align-content: center; }
+.ph-car .ico { border-radius: 50%; }
+.ph-open .ph-tv .ph-glass { border-radius: 10px; }
+.is-banners .ph-app { flex-direction: column; justify-content: center; gap: 3px; padding: 0 4px; border-radius: 6px; background: var(--p-dim); font-size: 11.5px; text-align: center; }
+
+/* Where the phone is small, a place opens over all the room the drawing has, not only the phone's. */
+@media (max-width: 599.98px), (max-height: 719.98px) {
+  .ph:has(> .ph-open) { z-index: 1; width: min(100% - 12px, 420px); aspect-ratio: auto; }
+  .ph:has(> .ph-open) > .ph-screen, .ph:has(> .ph-open) + .ph-beside { visibility: hidden; }
+  .ph > .ph-open { inset: 0; border-radius: 0; }
+  .ph-open.is-permissions .ph-menu { display: grid; grid-template-columns: 1fr 1fr; }
+  .ph-open.is-permissions .ph-menu .ph-choice { gap: 8px; padding: 0 10px; font-size: 13px; }
+}
+@media (min-width: 1024px) and (max-height: 719.98px) {
+  .ph:has(> .ph-open) { width: calc(var(--ph-h) * 0.82); }
+  .ph:has(> .ph-open) + .ph-beside { display: none; }
+}
+@media (max-width: 359.98px) {
+  .ph-open.is-permissions .ph-menu .ph-choice { gap: 5px; padding: 0 8px; font-size: 12.5px; }
+  .ph-open.is-permissions .ph-menu [aria-pressed="false"] .icon { display: none; }
+  .ph-open.is-permissions .ph-menu .icon { width: 16px; height: 16px; }
+}
+@media (max-width: 1023.98px) and (max-height: 699.98px), (max-height: 639.98px) {
+  .ph-open { gap: 5px; padding-bottom: 12px; }
+  .ph-open .ph-dialog { padding-block: 4px; }
+  .ph-ask { min-height: 48px; }
+  .ph-open .ph-field { display: none; }
+  .ph-fill.is-widget { flex-basis: 64px; }
+}
+@media (max-width: 359.98px) {
+  .ph-ask { min-height: 45px; }
+  .ph-fill.is-widget { flex-basis: 44px; min-height: 44px; }
+  .is-widget .ico { --ico: 34px !important; }
+}
+
+@media (min-width: 1024px) {
+  .ph-split { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 12px; align-items: start; }
+  /* The list beside it keeps 400 px: 164px are the rail and the margins, and 0.822 of its height is the phone's width with what stands beside it. */
+  .stage { --ph-h: min(100vh - 150px, 1000px, (100vw - 164px - 400px) / 0.822); position: sticky; top: 16px; margin: 18px 0; }
+  .ph-beside { flex: none; width: calc(0.35 * var(--ph-h)); margin: 0 8px; }
+  .stage { --ph-fs: clamp(13.5px, var(--ph-h) * 0.0235, 22px); --ph-fs-beside: var(--ph-fs); }
+  .ph-screen .ph-at { --ph-ico: clamp(26px, var(--ph-h) * 0.058, 60px); }
+  .ph-draw { font-size: var(--ph-fs); }
+  .is-tv-and-car .ph-draw { justify-content: space-evenly; }
+  .ph-at.is-tv-and-car { --ph-gap: 0; --ph-ico: calc(56 * var(--dp)); }
+  .is-tv-and-car .ph-car { --ph-ico: calc(42 * var(--dp)); }
+  /* In a tall window the television and the car stand under the phone, which then has their width. */
+  @media (max-aspect-ratio: 1/1) {
+    .stage { --ph-h: min(100vh - 402px, 1000px, (100vw - 164px - 400px) * 2.12); flex-direction: column; height: auto; }
+    .ph { height: var(--ph-h); align-self: start; }
+    .ph-beside { width: calc(var(--ph-h) / 2.12); height: max(230px, var(--ph-h) * 0.27); margin: 0; }
+  }
+  /* An app's details take the room of what stands beside the phone; where that is not enough, of the phone. */
+  .main.has-panel .ph-beside { display: none; }
+  .main.has-panel .stage { --ph-h: min(100vh - 150px, 1000px, (100vw - var(--rail-w) - var(--panel-w) - 410px) * 2.12); }
+  @media (max-width: 1199.98px) {
+    .main.has-panel .stage { display: none; }
+    .main.has-panel .ph-split { display: block; }
+  }
+}
+/* The page is as wide as the window lets it be, so its header has no margin to reach into. */
+@media (min-width: 1200px) {
+  .view-phone .place-head { margin-inline: -24px; padding-left: 72px; }
+}

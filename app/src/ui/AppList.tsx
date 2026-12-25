@@ -105,6 +105,8 @@ interface Props {
   metaOf?(entry: Entry): string | undefined;
   /** Chips a row names before any other, where it returns some (Saved's marks). Return the same array for an unchanged entry: rows skip a render on equal props. */
   marksOf?(entry: Entry): readonly Chip[] | undefined;
+  /** Set where the question and its choices stand beside the list, so it opens with the sentence alone. */
+  asked?: boolean;
   /** Shown instead of the rows when the scope itself is empty. */
   whenEmpty?: ComponentChildren;
   /** Shown between the bar and the rows; scrolls away with them. */
@@ -116,19 +118,6 @@ const filterPanelRequest = signal(0);
 
 export function openFilters(): void {
   filterPanelRequest.value += 1;
-}
-
-/** Set by a link that leads to a list to choose from: the next list to appear opens its filter panel. */
-let askNext = false;
-
-export function openFiltersOnArrival(): void {
-  askNext = true;
-}
-
-function takeAsk(): boolean {
-  const asked = askNext;
-  askNext = false;
-  return asked;
 }
 
 export function useListQuery(implied: readonly string[] = []): { query: Query; apply(next: Query, options?: { settle?: boolean }): void } {
@@ -156,14 +145,14 @@ function sortApplies(sort: SortId, scope: readonly Entry[]): boolean {
 }
 
 export function AppList({
-  scope, natural: ownOrder, implied = [], within, hiddenGroups = [], mixed = false, noun = "entry", nounPlural = "entries", label, stripStart, quiet = false, metaOf, marksOf, whenEmpty, children,
+  scope, natural: ownOrder, implied = [], within, hiddenGroups = [], mixed = false, noun = "entry", nounPlural = "entries", label, stripStart, quiet = false, asked: askedBeside = false, metaOf, marksOf, whenEmpty, children,
 }: Props) {
   const { router, navigation, vocabulary, settings, model } = useServices();
   const route = navigation.value.route;
   const { query, apply } = useListQuery(implied);
   const density = settings.value.value.density;
   const height = rowHeight(density);
-  const [panelOpen, setPanelOpen] = useState(takeAsk);
+  const [panelOpen, setPanelOpen] = useState(false);
   const [sortOpen, setSortOpen] = useState(false);
   const sectionRef = useRef<HTMLElement>(null);
   const fitRef = useRef<HTMLDivElement>(null);
@@ -228,16 +217,18 @@ export function AppList({
     if (top < 0) window.scrollBy(0, top);
   }, [queryKey]);
 
+  /* Pressed on the drawn phone or in the panel, a choice is answered by the counts there. */
+  const answersFirst = panelOpen || askedBeside;
   const listed = useRef<ComponentChildren>(null);
   const listedFor = useRef(queryKey);
   const [, catchUp] = useReducer((count: number) => count + 1, 0);
   useEffect(() => {
-    if (!panelOpen || listedFor.current === queryKey) return undefined;
+    if (!answersFirst || listedFor.current === queryKey) return undefined;
     return afterFrame(() => {
       listedFor.current = queryKey;
       catchUp(0);
     });
-  }, [panelOpen, queryKey]);
+  }, [answersFirst, queryKey]);
 
   const offered = vocabulary.defs.filter((def) => !implied.includes(def.key) && !hiddenGroups.includes(def.group));
   const quickKeys = offered.filter((def) => (FACT_GROUPS.includes(def.group) || def.key === "clean" || def.key === "no-internet") && !def.antiFeature);
@@ -424,8 +415,8 @@ export function AppList({
     </div>
   );
 
-  /* Behind the open panel the rows follow a frame after its counts: a press is answered by the numbers, and the rows are the larger part of the work. */
-  const late = panelOpen && listedFor.current !== queryKey;
+  /* The rows then follow a frame after the counts, because they are the larger part of the work. */
+  const late = answersFirst && listedFor.current !== queryKey;
   const rows = results.length > 0 ? (
     <div class="rows-keys" onKeyDown={onRowKey}>
       <VirtualList
@@ -463,8 +454,8 @@ export function AppList({
   }
 
   return (
-    <section class="list" aria-label={label} ref={sectionRef}>
-      {model.abilities && !quiet && <Lead parts={lead} onAsk={() => setPanelOpen(true)} onRemove={removeChoice} />}
+    <section class="list" aria-label={label} tabIndex={askedBeside ? -1 : undefined} ref={sectionRef}>
+      {model.abilities && !quiet && <Lead parts={lead} onAsk={askedBeside ? undefined : () => setPanelOpen(true)} onRemove={removeChoice} />}
       <div class="bar" data-sticky-bar>
         {!quiet && tools}
         {active}

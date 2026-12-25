@@ -592,7 +592,8 @@ Hash routes, so the app runs from any static host and any sub-path.
 | `#/region/<id>` | A region: its categories and apps |
 | `#/cat/<id>` | One category |
 | `#/lens/<id>` | Apps sharing one verified fact |
-| `#/all` | Every app, by name, reached from the count on Explore and from "What should the app do?" there, which opens its choices on arrival; the guides and sites are links and are not in it |
+| `#/all` | Every app, by name, reached from the count on Explore; the guides and sites are links and are not in it |
+| `#/phone?f=` | The same apps, asked for on a drawn phone (§ The drawn phone), reached from "What should the app do?" on Explore |
 | `#/search?q=&f=&sort=` | Combinable filters, pins |
 | `#/saved` | Saved apps |
 | `#/about`, `#/about/<page>` | About; sources and licenses, icon credits, data health, third-party notices |
@@ -678,6 +679,89 @@ an index's, the Permissions row has a line for each. Permissions an app names
 under its own package id count in the figure, which is the source's, and not
 against `no-permissions`; the row then says they are the app's own.
 
+#### The drawn phone
+
+`#/phone` asks the question of `#/all` in another form: a drawn phone whose
+places are pressed. Everything under it is that
+list: the tokens in `f`, `runQuery` and `countOptions`, the sentence, the note
+on apps with no answer, the rows, the details. `catalog/phone.ts` only sorts
+the result into places. The two forms replace each other in history, as
+sibling categories do, and keep the choices. Explore asks the
+question once, and leads to the phone.
+The list's filter panel stays the way to a precise choice.
+
+- **A place** is a button named by place and count, and the drawing in it is
+  hidden from assistive technology. The drawing is one surface: a sign, the
+  place's name, how many apps it holds, two of them, and an arrow. All of the
+  surface is pressed, and it is the one tone of the closed phone. Nothing is
+  drawn that looks like a control and is none, such as a clock, a slider or
+  keys. Where the phone is at least 540 px high a place also has the outline it
+  has on a phone: the shade from the top edge, a notification, a dialog, a sheet
+  with its handle, the keyboard along the bottom edge.
+- **No internet** is a box to check in the closed permission dialog, a button of
+  its own that makes the choice without opening the place. The strip above it
+  that opens the place is 44 px high at least.
+- **The apps in a place** are apps of the current list that declare something
+  there: those with an icon first, then by stars, then by name. They are never
+  cut: where the name leaves room for one, one stands there. An app stands in
+  one closed place while the others have more to show, and the place with the
+  fewest chooses first (`shownOnce`); an open place keeps the order. A check
+  mark and a picture say what was chosen in it. With no app a place says "No
+  apps", or "Not known" while some app of the list has no answer for it, has its
+  outline and no surface, and is disabled unless it holds a choice.
+- **More than fit.** The last cell of an open place says "All 207 apps" and
+  leads to the list, where the list holds just those apps: a choice of the
+  place is in force, or the place has one choice, which the press makes (on the television and in
+  the car, the choice of that screen). The
+  apps of several choices together are no list a person can ask for, so the
+  cell then says how many more there are, and is no control.
+- **The way to the list.** On a phone the drawing fills the screen. While a
+  choice is in force and the list is out of view, "Show 207 apps" stands above
+  the bottom bar (`ui/ShowList.tsx`), and the sentence starts below it, so that
+  it is never seen in part. It brings the list, which opens with the
+  sentence, to the top and gives it the focus. It is no live region: the
+  sentence's count is one.
+- **An open place** has no address, so it is no history entry. It is not
+  modal: on a wide screen the list beside it stays in use. It closes by the
+  platform's close request (a `CloseWatcher`; else Escape and
+  `Router.holdBack`), its close control, or a press outside it. In a browser
+  without `CloseWatcher` it also closes when an app's details open.
+- **Not on the screen.** A television and a car's screen stand beside the
+  phone, whole at every size, with one app each on a phone. The room's width or
+  its height sets their size, whichever holds them whole. Where that room is
+  broader than high, as in a low window, the two stand side by side. In a wide
+  layout taller than broad they stand under the phone.
+- **Words and icons** of the closed phone grow with the drawing, from 15 px on a
+  phone to 22 px on a tablet.
+- **What is chosen** has a check mark beside its color at every width. Under
+  360 px the open permission dialog leaves out the signs of the others.
+- **Room.** In the wide layout the drawing is as large as leaves the list
+  beside it 400 px. Where the phone is small, on a phone and in a low window, a
+  place opens over all the room the drawing has. It shows whole rows of apps,
+  as many as fit and at least one. From 320 × 640 up it needs no scrolling; in
+  a smaller window, such as 320 × 568, the open place scrolls.
+- **A window under 560 px high**, such as a phone on its side, has no room for
+  the drawing: a place would be under 44 px high. `#/phone` then shows the list
+  of all apps, whose own question leads to the same choices. The address and
+  the choices stay, so the phone is back when the window is.
+- **A build without package readings** has no door, and the address leads on
+  to all apps.
+
+The proportions come from `platform/frameworks/base`, read on 2026-12-24 in
+the mirror `aosp-mirror/platform_frameworks_base`. An open place follows them;
+a closed one keeps the outline alone. No drawing or icon was copied.
+
+| Drawn | From |
+|---|---|
+| Tiles 72 dp high, four small ones to a row, a pill while off, a 24 dp corner while on | `packages/SystemUI/src/…/qs/panels/ui/compose/infinitegrid/CommonTile.kt`, `Tile.kt`; `quick_settings_infinite_grid_num_columns` in `packages/SystemUI/res/values/config.xml` |
+| 16 dp at the sides of the shade, 28 dp corners | `packages/SystemUI/res/values/dimens.xml` |
+| Share sheet: 28 dp corner, handle 4 dp high, 56 dp icons, four to a row | `core/res/res/values/dimens.xml` (`chooser_*`), `core/res/res/layout/chooser_grid.xml`, `config_chooser_max_targets_per_row` |
+| Permission groups and their names | `permgrouplab_*` in `core/res/res/values/strings.xml` |
+| Permission dialog: picture above, buttons stacked, "Allow" first | `res/layout/grant_permissions.xml` in the mirror `platform_packages_apps_packageinstaller` |
+
+"Don’t allow", in the open place, is the wording of current phones. The mirrored sources still
+say "Deny". The dialog drawn is the one for contacts, which has two buttons.
+
 #### Facts that lead to lists
 
 The filter panel holds the questions a person brings before they know any
@@ -747,7 +831,8 @@ dialog.** Levels and the app sheet have URLs. The filter panel, the sort menu,
 the mark legend and the sheet's half/full height do not: they are modal
 `<dialog>` elements or popovers, closed by the platform's close request (the
 Android Back gesture, Escape) and by a visible control. They never touch
-`history`.
+`history`. A place open on the drawn phone has no URL either and follows the
+same rule without being modal (§ The drawn phone).
 
 Every entry this app creates carries `{ id, idx, under }` in `history.state`:
 a random id (`crypto.randomUUID()`), its position in the app's own stack, and,
@@ -927,14 +1012,15 @@ parts.
   by the app, each would be a round trip of its own. A page the worker answered
   for asks for neither.
 - **Parts that come later** (`ui/later.ts`). Settings and the pages below About
-  are one part, with a script of its own. They are asked for when the page is
+  are one part, and the drawing of the phone with its styles is another, each
+  with files of its own. They are asked for when the page is
   idle after its first view, within three seconds, so that opening one waits
   for nothing. An address that opens one asks for it beside the catalog, and is
   drawn whole. The worker's install stores them with the shell. Where one
   cannot be had, the page says so and offers a reload, which also gets the
   shell of a newer deploy.
-- **A press is answered first.** While the filter panel is open, a choice
-  changes the counts in one frame and the rows behind the panel in the next.
+- **A press is answered first.** In the filter panel and on the drawn phone a
+  choice changes the counts in one frame and the rows of the list in the next.
 
 ### Budgets
 
@@ -951,8 +1037,8 @@ higher for the same file (79.46 against 78.67 kB on 2026-11-17).
 
 | | Budget |
 |---|---|
-| App JavaScript | 95 kB |
-| Of it, a first view | 84 kB |
+| App JavaScript | 102 kB |
+| Of it, a first view | 86 kB |
 | `catalog.json` | 450 kB |
 | One details shard | 40 kB |
 | One icon | list size (192 px) 13 kB at most, 2.5 kB median; large size (384 px) 37 kB at most, 4.3 kB median; fetched as viewed, never prefetched |

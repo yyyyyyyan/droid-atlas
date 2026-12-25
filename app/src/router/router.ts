@@ -51,7 +51,7 @@ export interface StorageLike {
 export interface PlaceResolver {
   /** Rewrites a route into the form the app shows: the share form becomes a list with the sheet open, retired app ids become their successors. */
   normalize(route: Route): Route;
-  /** False when the route names a region, category, lens or app the catalog does not have. */
+  /** False when the route names a region, category, lens or app the catalog does not have, or the drawn phone where it does not say what apps do. */
   exists(route: Route): boolean;
   /** The region a place belongs to, stored beside the last place so a vanished place can fall back to it. */
   fallback(route: Route): Route | null;
@@ -202,7 +202,7 @@ export class Router {
   private onLayerEntry = false;
   /** The router asked to leave the layer's entry; the pop that answers is not a navigation. */
   private droppingLayer = false;
-  /** A push that arrived while that pop was on its way, made once it has landed. */
+  /** What arrived while that pop was on its way (a push, a traversal, another layer), done once it has landed. */
   private afterDrop: (() => void) | null = null;
 
   constructor(env: RouterEnv) {
@@ -335,7 +335,19 @@ export class Router {
    * which is what a browser that skips untouched entries asks for.
    */
   holdBack(close: () => void): () => void {
-    if (!this.env.layerEntries || this.layer || this.droppingLayer) return () => undefined;
+    if (!this.env.layerEntries || this.layer || this.afterDrop) return () => undefined;
+    if (this.droppingLayer) {
+      /* Another layer has just closed and its entry is on its way out; this one takes its own once that is gone. */
+      let release: (() => void) | null = null;
+      this.afterDrop = () => {
+        release = this.holdBack(close);
+      };
+      const queued = this.afterDrop;
+      return () => {
+        if (release) release();
+        else if (this.afterDrop === queued) this.afterDrop = null;
+      };
+    }
     this.settle();
     const layer = { close };
     this.layer = layer;
@@ -361,9 +373,13 @@ export class Router {
     return wasOn;
   }
 
-  /** A traversal by entries of the app's own stack, counting the layer's entry when the browser is on it. */
+  /** A traversal by entries of the app's own stack, which takes an open layer and its entry along. */
   private go(delta: number): void {
-    this.env.history.go(delta - (this.onLayerEntry ? 1 : 0));
+    if (this.droppingLayer) {
+      this.afterDrop = () => this.go(delta);
+      return;
+    }
+    this.env.history.go(delta - (this.leaveLayer() ? 1 : 0));
   }
 
   /** The back control in a level's header: Back when an entry of ours lies beneath, otherwise the parent takes this entry's place. */
