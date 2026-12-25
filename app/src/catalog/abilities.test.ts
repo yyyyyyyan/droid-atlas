@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { AbilityId } from "../../../schema/abilities.ts";
-import type { AppAbilities, PackagesPart } from "../../../schema/parts.ts";
+import type { AppAbilities, PackageAnswers } from "../../../schema/parts.ts";
 import { ABILITIES, abilityLabel, canBeAbout, choiceLabel, declaredWords, readPackages, rowWords, sentenceFor } from "./abilities.ts";
 import { abilitiesFor, factsFor, fitWords, rowChips, sheetChips } from "./facts.ts";
 import { abilityNote, antiFeatureNote, buildVocabulary, countOptions, describeQuery, parseQuery, queryParams, runQuery, toggleFilter } from "./filters.ts";
@@ -30,7 +30,7 @@ const APPS = [
   app({ id: "guide", name: "Guide", search: "guide", listings: [listing({ kind: "resource", name: "Guide" })] }),
 ];
 
-const PACKAGES: PackagesPart["apps"] = {
+const PACKAGES: PackageAnswers = {
   a: can(["tile", "photo", "no-internet", "no-camera"], [], { from: "fdroid", tiles: 9, types: { photo: "image/*" } }),
   b: can(["photo", "no-internet"], ["tile"], { types: { photo: "image/png" }, permissions: 4 }),
   c: can(["tile", "no-camera"], [], { tiles: 1 }),
@@ -200,7 +200,7 @@ describe("the line above the rows", () => {
       app({ id: "five", name: "five", search: "five silent", index: [facts({ antiFeatures: ["Ads"] })] }),
       app({ id: "known", name: "known", search: "known silent", category: "system-tools", region: "system", index: [facts()], facets: { noAntiFeatures: true } }),
     ];
-    const answered: PackagesPart["apps"] = { known: can(["tile", "no-internet"], [], { tiles: 1, permissions: 0 }), one: can(["no-internet"], ["tile"], { permissions: 0 }), three: can([], ["tile"], { permissions: 1 }) };
+    const answered: PackageAnswers = { known: can(["tile", "no-internet"], [], { tiles: 1, permissions: 0 }), one: can(["no-internet"], ["tile"], { permissions: 0 }), three: can([], ["tile"], { permissions: 1 }) };
     const made = buildModel(catalog({ apps }), NOW, answered);
     const words = buildVocabulary(made);
     /** The number the line gives, beside the one found by answering yes for every app without an answer and asking again. */
@@ -371,14 +371,15 @@ describe("a build that does not say what the packages declare", () => {
 
 describe("reading the part", () => {
   test("keeps what it knows and leaves out what it does not", () => {
+    const apps = ["good", "elsewhere", "bad", "worse"].map((id) => ({ id }));
     const read = readPackages({
-      apps: {
-        good: { yes: ["tile", "teleport", 4], unknown: ["photo"], read: { version: 7, from: "github", on: "2026-11-10", tiles: "many", types: { photo: 3, text: "text/*" }, tasker: "x" } },
-        elsewhere: { yes: ["tile"], unknown: [], read: { version: "1", from: "elsewhere", on: "2026-11-10" } },
-        bad: { yes: "tile" },
-        worse: null,
-      },
-    });
+      apps: [
+        { yes: ["tile", "teleport", 4], unknown: ["photo"], read: { version: 7, from: "github", on: "2026-11-10", tiles: "many", types: { photo: 3, text: "text/*" }, tasker: "x" } },
+        { yes: ["tile"], unknown: [], read: { version: "1", from: "elsewhere", on: "2026-11-10" } },
+        { yes: "tile" },
+        null,
+      ],
+    }, apps);
     expect(read).toEqual({
       good: { yes: ["tile"], unknown: ["photo"], read: { version: null, from: "github", on: "2026-11-10", types: { text: "text/*" }, tasker: [] } },
       elsewhere: { yes: ["tile"], unknown: [] },
@@ -386,6 +387,6 @@ describe("reading the part", () => {
   });
 
   test("a part in no known form is no part", () => {
-    for (const value of [null, [], "x", {}, { apps: [] }, { apps: "x" }]) expect(readPackages(value)).toBeNull();
+    for (const value of [null, [], "x", {}, { apps: {} }, { apps: [null] }, { apps: "x" }]) expect(readPackages(value, [{ id: "a" }, { id: "b" }]), "as many answers as the atlas has apps, or none").toBeNull();
   });
 });

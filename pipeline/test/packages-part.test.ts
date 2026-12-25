@@ -6,7 +6,7 @@ import { test } from "node:test";
 import type { App, IndexFacts } from "../../schema/catalog.ts";
 import type { PackageReading } from "../../schema/package-reading.ts";
 import { parseIndex } from "../enrich/index-v2.ts";
-import { packageStatements, packagesHeader, readingsByApp, readPackageStatements } from "../packages-part.ts";
+import { packageStatements, packagesHeader, packagesPart, readingsByApp, readPackageStatements } from "../packages-part.ts";
 import { earlierReading, reading } from "./readings.ts";
 
 const NO_DETAILS = { fdroid: {}, izzy: {} };
@@ -160,6 +160,12 @@ test("a store with hostile entries keeps the good ones, and nothing of the bad r
   assert.deepEqual(statements?.apps["a"]?.yes.slice(0, 1), ["tile"]);
   assert.deepEqual(report.answers.tile, { yes: 1, no: 0, unknown: 0 });
   assert.doesNotMatch(JSON.stringify({ statements, report }), /evil|<img/);
+});
+
+test("the published answers stand in the atlas's order, with null for an app nothing is known of", () => {
+  const statements = packageStatements([app("b", { index: [facts("fdroid", "org.example.app")] }), app("c")], [reading()], NO_DETAILS);
+  const part = packagesPart(statements, ["a", "b", "c"], { url: "https://example.org/", date: "2026-11-25" });
+  assert.deepEqual(part.apps, [null, statements.apps["b"], null]);
 });
 
 test("the header says who read the facts, from what, and under which license they are published", () => {

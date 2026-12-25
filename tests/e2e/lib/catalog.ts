@@ -280,7 +280,8 @@ export function packagesOf(build: Build): Record<string, PackageAnswers> | null 
   let apps = packagesByBuild.get(build);
   if (apps === undefined) {
     const file = build.manifest.files.find((f) => f.role === "packages");
-    apps = file ? readJson<{ apps: Record<string, PackageAnswers> }>(join(build.dir, file.path)).apps : null;
+    const answers = file ? readJson<{ apps: (PackageAnswers | null)[] }>(join(build.dir, file.path)).apps : null;
+    apps = answers && Object.fromEntries(build.atlas.apps.flatMap((app, at) => (answers[at] ? [[app.id, answers[at]]] : [])));
     packagesByBuild.set(build, apps);
   }
   return apps;

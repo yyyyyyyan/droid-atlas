@@ -69,7 +69,7 @@ export const loadCatalog: CatalogSource = async (dataRoot, versionFile, fetcher,
     Promise.all(ofRole("source").map((file) => get(file).then((value) => readSource(value, file)))),
     Promise.all(ofRole("index").map((file) => get(file).then((value) => readIndex(value, file)))),
     androidFile ? get(androidFile).then(readAndroidStatements) : null,
-    packagesFile ? get(packagesFile).then(readPackages) : null,
+    packagesFile ? get(packagesFile) : null,
   ]);
   const parts: CatalogParts = { atlas, sources, indexes, github };
   /* The join gets a task of its own, so it never adds to the task that parsed the last part to arrive. */
@@ -78,5 +78,5 @@ export const loadCatalog: CatalogSource = async (dataRoot, versionFile, fetcher,
   const catalog = joinCatalog(parts);
   performance.measure("atlas:join", { start, end: performance.now() });
   const order = build.manifest.files;
-  return { ...build, catalog, parts: loaded.sort((a, b) => order.indexOf(a.file) - order.indexOf(b.file)), android, packages };
+  return { ...build, catalog, parts: loaded.sort((a, b) => order.indexOf(a.file) - order.indexOf(b.file)), android, packages: readPackages(packages, atlas.apps) };
 };

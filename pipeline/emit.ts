@@ -35,7 +35,7 @@ import {
   type SourceInfo,
 } from "../schema/catalog.ts";
 import type { CatalogParts } from "../schema/join.ts";
-import type { AndroidPermissionsPart, IconsPart, Manifest, ManifestFile, PackagesPart, PartHeader } from "../schema/parts.ts";
+import type { AndroidPermissionsPart, IconsPart, Manifest, ManifestFile, PackageAnswers, PackagesPart, PartHeader } from "../schema/parts.ts";
 import { sha256, stableStringify } from "./lib/hash.ts";
 
 export interface CatalogFields {
@@ -63,7 +63,7 @@ export type AndroidStatements = Omit<AndroidPermissionsPart, "header">;
 /** The parts published beside the catalog that its hash covers, without their headers. */
 export interface BesideCatalog {
   android?: AndroidStatements;
-  packages?: Omit<PackagesPart, "header">;
+  packages?: { apps: PackageAnswers };
 }
 
 /**

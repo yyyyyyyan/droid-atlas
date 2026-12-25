@@ -148,9 +148,9 @@ describe("loading a build", () => {
   test("what the packages declare is loaded beside the catalog, and is null in a build without it or in no known form", async () => {
     const path = "sources/packages.json";
     const load = (body?: string) => loadCatalog(ROOT, "version.json", published(body === undefined ? {} : { replaced: { [path]: body } }).fetcher, sha256);
-    const part = { header: {}, apps: { example: { yes: ["tile"], unknown: ["widget"] } } };
+    const part = { header: {}, apps: [{ yes: ["tile"], unknown: ["widget"] }] };
     const loaded = await load(JSON.stringify(part));
-    expect(loaded.packages).toEqual(part.apps);
+    expect(loaded.packages).toEqual({ example: part.apps[0] });
     expect(loaded.parts.map((one) => one.file.path)).toContain(path);
     expect(loaded.catalog).toEqual((await load()).catalog);
     expect((await load()).packages).toBeNull();
