@@ -105,6 +105,7 @@ function readRead(value: unknown): PackageRead | undefined {
     version: typeof value.version === "string" ? value.version : null,
     from: value.from,
     on: value.on,
+    ...(typeof value.package === "string" ? { package: value.package } : {}),
     ...number("tiles"),
     ...number("widgets"),
     ...number("permissions"),

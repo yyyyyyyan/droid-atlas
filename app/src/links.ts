@@ -244,49 +244,48 @@ export interface ImportSource {
   url: string;
   via: string;
   author: string;
-  /** The package id of the APK the source gives, or null when the catalog leaves it in doubt. */
+  /** The package id a listing delivers; null for releases, whose APK only a reading of it names (`PackageRead.package`). */
   pkg: string | null;
 }
 
 /**
- * The id a repository's releases go by: the app's one verified id, or the bare
- * one beside its variants, which the pipeline labels on their channels (an id
- * that only starts like another is of another app). A fork's may be the id of
- * the app it came from.
+ * Whether a repository's releases probably go by the catalog's id: the app has
+ * one verified id, or the bare one beside its variants, which the pipeline
+ * labels on their channels (an id that only starts like another is of another
+ * app). A fork's may be the id of the app it came from.
  */
-function releasedPackage(app: App): string | null {
+function idIsPlain(app: App): boolean {
   const [first, ...rest] = app.packages;
   const isVariant = (pkg: string): boolean => {
     const channels = app.channels.filter((c) => c.pkg === pkg);
     return channels.length > 0 && channels.every((c) => c.variant !== null);
   };
-  return isValidPackage(first) && !app.github?.forkOf && !ONE_BUILD.test(first) && rest.every(isVariant) ? first : null;
+  return isValidPackage(first) && !app.github?.forkOf && !ONE_BUILD.test(first) && rest.every(isVariant);
+}
+
+/** A live F-Droid listing of the app itself, otherwise a live IzzyOnDroid one. */
+export function listingSource(app: App): ImportSource | null {
+  for (const type of ["fdroid", "izzy"] as const) {
+    const channel = app.channels.find((c) => c.type === type && c.variant === null && c.listed === true && isValidPackage(c.pkg));
+    const { name, href } = LINK_FORMS[type];
+    if (channel) return { url: href(channel.pkg).replace(/\/$/, ""), via: name, author: name, pkg: channel.pkg };
+  }
+  return null;
 }
 
 /**
  * The source Obtainium should track: GitHub releases when the latest release
- * is known to carry an APK and the catalog knows that APK's package id,
- * otherwise a live F-Droid listing, otherwise a live IzzyOnDroid listing,
- * which each name the id they deliver. With the id in doubt and no listing,
- * the releases are still the source, with no id. Returns null when none of
- * those is verified.
+ * is known to carry an APK, otherwise a confirmed store listing
+ * (`listingSource`). A listing comes first when the catalog leaves the APK's
+ * package id in doubt. Returns null when none of those is verified.
  *
  * @param shared the repository ships other apps too. Obtainium takes the
  * latest release whichever app it is of, so the id is in doubt.
  */
 export function importSource(app: App, shared: boolean): ImportSource | null {
-  const listing = (): ImportSource | null => {
-    for (const type of ["fdroid", "izzy"] as const) {
-      const channel = app.channels.find((c) => c.type === type && c.variant === null && c.listed === true && isValidPackage(c.pkg));
-      const { name, href } = LINK_FORMS[type];
-      if (channel) return { url: href(channel.pkg).replace(/\/$/, ""), via: name, author: name, pkg: channel.pkg };
-    }
-    return null;
-  };
   const slug = repoSlug(app);
-  if (app.repo?.host !== "github" || !slug || !app.github?.release?.hasApk) return listing();
-  const pkg = shared ? null : releasedPackage(app);
-  return (pkg === null ? listing() : null) ?? { url: LINK_FORMS.github.href(slug), via: "GitHub releases", author: slug.replace(/\/.*/, ""), pkg };
+  if (app.repo?.host !== "github" || !slug || !app.github?.release?.hasApk) return listingSource(app);
+  return (shared || !idIsPlain(app) ? listingSource(app) : null) ?? { url: LINK_FORMS.github.href(slug), via: "GitHub releases", author: slug.replace(/\/.*/, ""), pkg: null };
 }
 
 /**

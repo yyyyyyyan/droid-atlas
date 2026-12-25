@@ -390,7 +390,7 @@ const GITHUB_REPOS = {
   "fixture-org/fixture-store": githubRepo("fixture-org/fixture-store", { license: "GPL-3.0" }),
   "fixture-org/fixture-keys": githubRepo("fixture-org/fixture-keys", { stars: 2400, license: "Apache-2.0", release: RELEASE_WITH_DOWNLOADS }),
   "fixture-org/fixture-browser": githubRepo("fixture-org/fixture-browser"),
-  "fixture-org/fixture-old-notes": githubRepo("fixture-org/fixture-old-notes", { archived: true, release: null }),
+  "fixture-org/fixture-old-notes": githubRepo("fixture-org/fixture-old-notes", { archived: true }),
   "fixture-org/fixture-weather": githubRepo("fixture-org/fixture-weather", { forkOf: "fixture-upstream/weather" }),
   "fixture-org/fixture-eq": githubRepo("fixture-org/fixture-eq", { release: { ...RELEASE_WITH_DOWNLOADS, apkDownloads: 87 } }),
   "fixture-org/fixture-retired": githubRepo("fixture-org/fixture-retired", { archived: true, release: null }),

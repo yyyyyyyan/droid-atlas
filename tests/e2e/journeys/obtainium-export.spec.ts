@@ -8,15 +8,19 @@ import type { App, AtlasApp } from "../lib/catalog.ts";
 import { serveChanged } from "../lib/inject.ts";
 import { NO_FACTS, SOURCE_EXAMPLES } from "../lib/source-examples.ts";
 import { build, requireShape } from "../lib/pick.ts";
-import { obtainiumId, obtainiumLink, obtainiumSource } from "../lib/links-oracle.ts";
+import { obtainiumFile, obtainiumLink, obtainiumSource } from "../lib/links-oracle.ts";
 import { ANDROID_CHROME_UA, countStatus, FIREFOX_ANDROID_UA, launch, resultList, seedStorage, sheet } from "../lib/app.ts";
 
 const KEY = "droid-atlas:v1:saved";
-const goes = build.apps.filter((app) => typeof obtainiumId(app) === "object");
-const fromGithub = goes.find((app) => obtainiumSource(app)?.startsWith("https://github.com/"));
-const fromStore = goes.find((app) => !obtainiumSource(app)?.startsWith("https://github.com/"));
-const noId = build.apps.find((app) => obtainiumId(app) === "id");
-const noSource = build.apps.find((app) => obtainiumId(app) === "source");
+const addressOf = (app: App): string => {
+  const entry = obtainiumFile(app);
+  return typeof entry === "object" ? entry.url : "";
+};
+const goes = build.apps.filter((app) => addressOf(app) !== "");
+const fromGithub = goes.find((app) => addressOf(app).startsWith("https://github.com/"));
+const fromStore = goes.find((app) => !addressOf(app).startsWith("https://github.com/"));
+const noId = build.apps.find((app) => obtainiumFile(app) === "id");
+const noSource = build.apps.find((app) => obtainiumFile(app) === "source");
 
 interface File { schemaVersion: number; apps: Record<string, unknown>[] }
 
@@ -25,10 +29,10 @@ function saved(apps: readonly App[], more: object = {}): Record<string, string> 
 }
 
 function expectedEntry(app: App): object {
-  const id = obtainiumId(app);
-  const url = obtainiumSource(app) ?? "";
+  const entry = obtainiumFile(app);
+  const { id, url } = typeof entry === "object" ? entry : { id: null, url: "" };
   const author = url.startsWith("https://github.com/") ? url.split("/")[3] : url.startsWith("https://f-droid.org/") ? "F-Droid" : "IzzyOnDroid";
-  return { id: typeof id === "object" ? id.id : null, url, author, name: app.name, additionalSettings: "{}", overrideSource: null };
+  return { id, url, author, name: app.name, additionalSettings: "{}", overrideSource: null };
 }
 
 async function downloaded(page: Page, act: () => Promise<void>): Promise<{ name: string; file: File; text: string }> {
@@ -87,7 +91,7 @@ test("every app of the catalog saved at once: each goes or is named with its rea
   await page.getByRole("button", { name: "Export to Obtainium" }).click();
   const panel = page.getByRole("region", { name: "Export to Obtainium" });
   for (const [why, title] of [["id", "Package id uncertain"], ["source", "No confirmed source"]] as const) {
-    const left = build.apps.filter((app) => obtainiumId(app) === why);
+    const left = build.apps.filter((app) => obtainiumFile(app) === why);
     if (left.length === 0) continue;
     const names = await panel.getByRole("list", { name: `${title} · ${left.length.toLocaleString("en")}` }).getByRole("link").allTextContents();
     expect(names).toEqual(left.map((app) => app.name));
@@ -132,11 +136,11 @@ const exampleHosts = build.apps.filter((app) => app.listings.some((listing) => l
 
 test("the oracle these journeys go by gives the answers worked out by hand", () => {
   requireShape(exampleHosts.length === SOURCE_EXAMPLES.length, `${SOURCE_EXAMPLES.length} apps`);
-  SOURCE_EXAMPLES.forEach(({ what, repo, packages, channels, github, link, id }, at) => {
+  SOURCE_EXAMPLES.forEach(({ what, repo, packages, channels, github, link, read, file }, at) => {
     const host = exampleHosts[at];
     if (!host) return;
     const app: App = { ...host, atlas: { ...host.atlas, repo, packages, channels }, github: { ...NO_FACTS, ...github } };
-    expect([obtainiumSource(app), obtainiumId(app)], what).toEqual([link, id === null ? "id" : { id }]);
+    expect([obtainiumSource(app), obtainiumFile(app, read ?? "")], what).toEqual([link, file ?? "id"]);
   });
 });
 
@@ -148,14 +152,15 @@ test.describe("on Android", () => {
     await serveChanged(page, build, [
       { role: "atlas", change: (part) => { for (const app of part.apps as AtlasApp[]) Object.assign(app, examples.filter(({ host }) => host.id === app.id).map(({ repo, packages, channels }) => ({ repo, packages, channels }))[0]); } },
       { role: "github", change: (part) => { for (const { host, github } of examples) (part.apps as Record<string, object>)[host.id] = { facts: { ...NO_FACTS, ...github }, description: null, license: null, downloads: null }; } },
+      { role: "packages", change: (part) => { for (const { host, read } of examples) (part.apps as unknown[])[build.apps.indexOf(host)] = { yes: [], unknown: [], read: { version: null, from: "github", on: "2026-01-02", package: read } }; } },
     ]);
     await seedStorage(page, saved(examples.map(({ host }) => host)));
     await launch(page, "#/saved");
     await page.getByRole("button", { name: "Export to Obtainium" }).click();
     const panel = page.getByRole("region", { name: "Export to Obtainium" });
     const { file } = await downloaded(page, () => panel.getByRole("button", { name: "Download file" }).click());
-    expect(file.apps.map(({ id, url }) => ({ id, url }))).toEqual(examples.flatMap(({ id, link }) => (id === null ? [] : [{ id, url: link }])));
-    const left = examples.filter(({ id }) => id === null).map(({ host }) => host.name);
+    expect(file.apps.map(({ id, url }) => ({ id, url }))).toEqual(examples.flatMap((example) => example.file ?? []));
+    const left = examples.filter((example) => example.file === null).map(({ host }) => host.name);
     await expect(panel.getByRole("list", { name: `Package id uncertain · ${left.length}` }).getByRole("link")).toHaveText(left);
     for (const { host, link, what } of examples) {
       await page.goto(`/#/saved?app=${encodeURIComponent(host.id)}`);

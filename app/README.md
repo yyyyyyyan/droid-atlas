@@ -403,17 +403,17 @@ Saved → Export to Obtainium. A second file, for Obtainium's own import
   own defaults for the rest. Notes, dates, removed apps, pins and settings are
   not in the file.
 - The address is `importSource` in `links.ts`, the same as in "Add to
-  Obtainium": one rule, which prefers a confirmed store listing where the
-  package id of the released APK is in doubt.
+  Obtainium", with one exception: releases on GitHub go only with the package id
+  a reading of a release states. Without one a confirmed store listing goes
+  (docs/ARCHITECTURE.md § External links).
 - The file holds what Saved holds at that moment, whatever the page's search
   and filters show. An app saved under a retired id is in it as the app the
   redirect leads to.
 - The panel names each app left out, with the reason:
   - no source the catalog confirms: no GitHub release with an APK, and no live
     listing of the app itself;
-  - a package id the released APK may not have, and no confirmed listing to
-    take instead: none verified, several, one build's own (`.fdroid`,
-    `.beta`), a fork's, or that of a repository that ships several apps;
+  - a released APK whose package id no reading states, or a repository that
+    ships several apps, and no confirmed listing to take instead;
   - an id another saved app has.
 - Those gone from the catalogs are counted, and named in the page's own
   section. Obtainium refuses to install an APK whose id is not the one it
@@ -778,7 +778,7 @@ phrase of the sentence over a list reads its words followed by ", remove".
 | `state/state.test.ts` | stores, corrupt and newer-version storage, saved-app resolution across id changes, when each entry was saved |
 | `state/visit.test.ts` | the date of the catalog Saved was last opened with: the first visit, the same session, the next session, another window, a date that never moves back, blocked and damaged storage; which releases are marked: after a save, on the day of the visit, an index that states only the day |
 | `state/transfer.test.ts` | notes, merging saved apps, pins and settings, the export file, reading damaged and foreign files, a migration chain, importing, two windows |
-| `state/obtainium.test.ts` | the file for Obtainium, read by a checker written from Obtainium's own rules: ids, addresses, authors, names of every kind; the same source as the app's own link; nothing private in it; why an app stays behind |
+| `state/obtainium.test.ts` | the file for Obtainium, read by a checker written from Obtainium's own rules: ids, addresses, authors, names of every kind; the same source as the app's own link, except releases nobody has read; nothing private in it; why an app stays behind |
 | `offline/offline.test.ts` | every decision function; download, verify, store, make current; each way a download can be wrong; newer schema; the install requirement; pointers; a launch reading its stored build without the worker |
 | `ui/layout.test.ts` | the list window at rest and in motion, the room it keeps ahead of a scroll, scroll speed, the quick window, region map layout, the wide map's rows (this catalog's counts, the one before, one region far smaller, two equal small ones, thirteen equal: no sliver, names on whole words, categories listed, areas at their share), result stepping, row memo |
 | `ui/sheet-drag.test.ts` | where a dragged sheet comes to rest (spring back, next height, close), release speed, the keyboard test, map tile labels, names and labels |

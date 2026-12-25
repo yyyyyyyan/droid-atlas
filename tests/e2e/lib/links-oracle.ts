@@ -30,7 +30,7 @@
  * whether the page runs on Android.
  */
 
-import { loadBuild, type App } from "./catalog.ts";
+import { loadBuild, packagesOf, type App } from "./catalog.ts";
 
 export type Section = "Get it" | "Links" | "Where it leads";
 
@@ -108,33 +108,42 @@ export function sharesRepository(app: App): boolean {
   return app.atlas.repo?.multiPackage === true || url !== undefined && everyApp.filter((other) => other.atlas.repo?.url === url).length > 1;
 }
 
-/** The id a repository's released APK is known to have, or null where it is in doubt. */
-function releasedId(app: App): string | null {
+/** Whether the catalog's ids leave no doubt that the repository releases the one it lists. */
+function plainId(app: App): boolean {
   const [first, ...others] = app.atlas.packages;
-  if (!first || !PACKAGE.test(first) || sharesRepository(app) || app.github?.forkOf) return null;
+  if (!first || !PACKAGE.test(first) || sharesRepository(app) || app.github?.forkOf) return false;
   const named = VARIANTS.has(first.split(".").at(-1)?.toLowerCase() ?? "");
-  return named || others.some((pkg) => !pkg.startsWith(`${first}.`) || !VARIANTS.has(pkg.slice(first.length + 1).toLowerCase())) ? null : first;
+  return !named && others.every((pkg) => pkg.startsWith(`${first}.`) && VARIANTS.has(pkg.slice(first.length + 1).toLowerCase()));
 }
 
-/** The source Obtainium would track: GitHub releases with an APK, else a live F-Droid listing, else a live IzzyOnDroid one; a listing first where the APK's id is in doubt. */
-export function obtainiumSource(app: App): string | null {
-  const slug = githubSlug(app);
-  const releases = slug && app.github?.release?.hasApk ? `https://github.com/${slug}` : null;
-  if (releases && releasedId(app)) return releases;
+function listingOf(app: App): string | null {
   for (const type of ["fdroid", "izzy"] as const) {
     const channel = app.atlas.channels.find((c) => c.type === type && c.variant === null && c.listed === true && PACKAGE.test(c.pkg));
     if (channel) return storePage(type, channel.pkg).replace(/\/$/, "");
   }
-  return releases;
+  return null;
 }
 
-/** The id Obtainium would hold the app under, or why the app cannot be exported: "source" with nothing to track, "id" where the APK's own is in doubt. */
-export function obtainiumId(app: App): { id: string } | "source" | "id" {
+/** What "Add to Obtainium" gives: GitHub releases with an APK, else a live F-Droid listing, else a live IzzyOnDroid one; a listing first where the APK's id is in doubt. */
+export function obtainiumSource(app: App): string | null {
+  const slug = githubSlug(app);
+  const releases = slug && app.github?.release?.hasApk ? `https://github.com/${slug}` : null;
+  return releases && plainId(app) ? releases : listingOf(app) ?? releases;
+}
+
+/**
+ * What the exported file says of an app, or why it is left out: "source" with
+ * nothing to track, "id" where no reading of a release and no listing states
+ * the APK's own.
+ *
+ * @param read the id a reading of a release states
+ */
+export function obtainiumFile(app: App, read: string | undefined = packagesOf(loadBuild())?.[app.id]?.read?.package): { url: string; id: string } | "source" | "id" {
   const source = isResource(app) ? null : obtainiumSource(app);
   if (!source) return "source";
-  if (!source.startsWith("https://github.com/")) return { id: source.split("/").at(-1) ?? "" };
-  const id = releasedId(app);
-  return id ? { id } : "id";
+  if (source.startsWith("https://github.com/") && read && PACKAGE.test(read) && !sharesRepository(app)) return { url: source, id: read };
+  const url = listingOf(app);
+  return url ? { url, id: url.split("/").at(-1) ?? "" } : "id";
 }
 
 export function expectedActions(app: App, android = true): ExpectedAction[] {

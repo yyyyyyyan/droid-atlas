@@ -706,6 +706,9 @@ the documents leave open:
 - **An app whose permissions were read gets a permission count** in the part,
   distinct names as the indexes count them. The count is also how the app knows
   that the package's own list is behind the answers and is the one to quote.
+- **A file of a GitHub release has its package id in the part**, though it
+  repeats the catalog's where that has the same one. Its absence then means
+  that no release was read, in every build.
 - **`ACCESS_MEDIA_LOCATION` is not location.** It reads where a photo was
   taken, not where the phone is.
 - **A widget needs both of what Android asks for**: a receiver of

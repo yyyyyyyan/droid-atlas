@@ -135,6 +135,16 @@ test("an index that names fewer permissions than it counts leaves the rest unkno
   assert.ok(apps["a"]?.yes.includes("no-internet"), "the index says so of the internet whatever names it lists");
 });
 
+test("a reading of a GitHub release states the id of the file, the catalog's own or the first one known; an F-Droid reading needs none", () => {
+  const stated = (one: App, read: PackageReading) => packageStatements([one], [read], NO_DETAILS).apps["a"]?.read?.package;
+  const direct = reading({ pkg: "org.example.direct", slug: "o/a" });
+  assert.equal(stated(app("a", { slug: "o/a", packages: ["org.example.store", "org.example.direct"] }), direct), "org.example.direct");
+  assert.equal(stated(app("a", { slug: "o/a" }), direct), "org.example.direct");
+  assert.equal(stated(app("a", { index: [facts("izzy", "org.example.store")], slug: "o/a" }), direct), undefined, "the APK is not the one the listing names");
+  assert.equal(stated(app("a", { slug: "o/a", packages: ["org.ex.tools"] }), reading({ pkg: "org.ex.tools.beta", slug: "o/a" })), undefined);
+  assert.equal(stated(app("a", { index: [facts("fdroid", "org.example.app")], slug: "o/a" }), reading()), undefined);
+});
+
 test("an app nobody read or listed is absent, a guide never has an answer, and a listed app without a reading knows only permissions", () => {
   const { apps } = packageStatements([app("unknown"), app("guide", { kind: "resource", slug: "o/r" }), app("listed", { index: [facts("izzy", "org.example.b")] })], [reading({ slug: "o/r" })], NO_DETAILS);
   assert.deepEqual(Object.keys(apps), ["listed"]);

@@ -105,6 +105,7 @@ function readOf(reading: PackageReading): PackageRead {
     version: typeof reading.version.name === "string" ? reading.version.name : null,
     from: reading.source.host,
     on: reading.readAt.slice(0, 10),
+    ...(reading.source.host === "github" ? { package: reading.package } : {}),
     ...proofOf(reading),
     ...(names === null ? {} : { permissions: names }),
   };
@@ -176,7 +177,7 @@ export function packagesHeader(statements: PackageStatements, project: { url: st
     license: "CC0-1.0",
     licenseUrl: "https://creativecommons.org/publicdomain/zero/1.0/",
     attribution: "Read by Droid Atlas from each app’s package, as F-Droid or the project’s GitHub release serves it. For an app F-Droid or IzzyOnDroid lists, the permission answers also follow the permissions those indexes state.",
-    changes: `Compiled by Droid Atlas on ${project.date}: what each manifest declares, statically discovered and reduced to answers, counts, content types, Tasker roles, a version name, the host and a date. No package was run, and no text or file of an app is included.`,
+    changes: `Compiled by Droid Atlas on ${project.date}: what each manifest declares, statically discovered and reduced to answers, counts, content types, Tasker roles, a version name, the host and a date, with the package id for a file of a GitHub release. No package was run, and no text or file of an app is included.`,
     warranty: "Provided without warranty; see the license.",
   };
 }

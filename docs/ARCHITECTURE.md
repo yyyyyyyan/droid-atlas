@@ -420,8 +420,11 @@ The build publishes the answers as `sources/packages.json` when it is given
 the job's store (`--readings`). Each app has its yes and unknown answers (the
 rest are no), the version read, F-Droid or GitHub as where the file came from,
 the day, and the few facts a sentence about it needs: how many tiles and
-widgets, the Tasker roles, the narrowest content type that matched. The answers
-stand in the order of the atlas's apps and name none of them: the part is loaded
+widgets, the Tasker roles, the narrowest content type that matched. A file from
+GitHub also has the package id its manifest states (`read.package`), which the
+export to Obtainium needs (§ External links) and nothing else in the catalog
+states. A build without it names no release's id as certain. The answers
+stand in the order of the atlas's apps and have no app id: the part is loaded
 before the first view, and the ids were half of its size. A missing
 or unreadable store leaves the part out, an invalid entry leaves itself out,
 and the build report says which. The catalog's shape does not change, so an
@@ -1099,7 +1102,8 @@ are checked by hand on a phone: no automated test can prove them.
   name, and nothing the person wrote or chose. The file holds what Saved
   holds at that moment, whatever the page's search and filters show. An app
   saved under a retired id goes as the app its redirect leads to. An app with
-  no known source, or an id in doubt, is left out with the reason. It is a
+  no known source, or whose id nobody states for certain, is left out with the
+  reason (§ External links). It is a
   file and not an `obtainium://apps/` link, because a link's length grows with
   the list and nothing tells the page when one was too long to arrive.
 
@@ -1113,17 +1117,27 @@ with `target="_blank" rel="noopener"`. Always real `<a href>` elements followed
 by a direct tap. Actions are not rendered when the app is framed
 (`top !== self`).
 
-One rule, `importSource`, picks what Obtainium tracks, for the link, for the
-exported file and for the releases an app's own page links to (§ Entry pages): GitHub releases when the latest carries an APK, else a live
-F-Droid listing, else a live IzzyOnDroid one. Where the package id of the
-released APK is in doubt, a listing comes first, because it names the id it
-delivers and Obtainium refuses an APK with another id than the one it holds.
+One rule, `importSource`, picks what Obtainium tracks, for the link and for the
+releases an app's own page links to (§ Entry pages): GitHub releases when the
+latest carries an APK, else a live F-Droid listing, else a live IzzyOnDroid one.
+Where the package id of the released APK is in doubt, a listing comes first,
+because it names the id it delivers.
 The id is in doubt when several apps of the catalog share the repository or it
 is marked `multiPackage` (§ Identity, rule 2; Obtainium takes the latest
 release whichever app it is of), when the repository is a fork, when the id
 names one build (`.fdroid`, `.beta`), and when none or several are verified.
-With no listing the link still gives the repository, and the export leaves the
-app out.
+With no listing the link still gives the repository.
+
+The exported file follows the same rule and asks for more in one place. An
+import replaces what Obtainium holds under the same id, settings included, so a
+wrong id would overwrite another app's entry. The file therefore gives a
+repository only with the id a reading of one of its releases states
+(`read.package`, § Abilities), and never for a repository of several apps. The
+catalog's own ids come from store listings, which say nothing of the APK on
+GitHub. Without such a reading the file gives the confirmed listing, and with
+no listing the app is left out as "Package id uncertain". The link hands over
+an address and no id, and Obtainium reads the id from the APK itself, so the
+link may give releases nobody has read. The two differ there and nowhere else.
 
 ### Offline and updates
 

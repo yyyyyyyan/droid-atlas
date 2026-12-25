@@ -270,7 +270,7 @@ export function descriptionsOf(build: Build, appId: string): string[] {
 export interface PackageAnswers {
   yes: string[];
   unknown: string[];
-  read?: { version: string | null; from: "fdroid" | "github"; on: string; tiles?: number; widgets?: number; permissions?: number; types?: Record<string, string>; tasker?: string[] };
+  read?: { version: string | null; from: "fdroid" | "github"; on: string; package?: string; tiles?: number; widgets?: number; permissions?: number; types?: Record<string, string>; tasker?: string[] };
 }
 
 const packagesByBuild = new WeakMap<Build, Record<string, PackageAnswers> | null>();
