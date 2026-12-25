@@ -741,7 +741,7 @@ export function abilityNote(vocabulary: Vocabulary, base: readonly Entry[], quer
   }).length;
   const who = `${asked.some((id) => id.startsWith("no-")) ? "F-Droid, IzzyOnDroid and the" : "The"} apps’ packages state this`;
   if (unknown === 0) return `${who}.`;
-  return `${who}, so ${unknown.toLocaleString("en")} ${unknown === 1 ? "app" : "apps"} with no answer ${unknown === 1 ? "is" : "are"} left out.`;
+  return `${who}. For ${unknown.toLocaleString("en")} other ${unknown === 1 ? "app" : "apps"} it is unknown.`;
 }
 
 /**
