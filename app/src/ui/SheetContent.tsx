@@ -19,10 +19,10 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { ownValue } from "../../../schema/join.ts";
 import { iconOwner, iconSourceWords } from "../catalog/credits.ts";
-import { abilitiesFor, detailsSource, factLinkName, factsFor, hasStatistics, licenseLinks, ownerOthers, pricingLabel, privilegeWarning, sheetChips, statisticsFor, type Fact, type FactLink, type Statistics, valueLink } from "../catalog/facts.ts";
+import { abilitiesFor, detailsSource, factLinkName, factsFor, hasStatistics, licenseLinks, ownerOthers, privilegeWarning, sheetChips, statisticsFor, TAG_LABELS, type Fact, type FactLink, type Statistics, valueLink } from "../catalog/facts.ts";
 import type { DetailsRead, IconRecord } from "../catalog/load.ts";
 import { originName, type Entry } from "../catalog/model.ts";
-import type { Listing, ListingTag } from "../catalog/schema.ts";
+import type { Listing } from "../catalog/schema.ts";
 import { descriptionBlocks, descriptionSize, type DescriptionBlock } from "../catalog/description.ts";
 import { framedNote } from "../catalog/statements.ts";
 import { formatDate, licenseName, parseTime, timeAgo } from "../lib/format.ts";
@@ -53,18 +53,6 @@ const ACTION_GLYPH: Record<ActionKind, IconName> = { store: "store", import: "im
 export function actionGlyph(action: Action): IconName {
   return action.id === "releases" ? "store" : ACTION_GLYPH[action.kind];
 }
-
-const TAG_LABELS: Record<ListingTag, string> = {
-  recommended: "Recommended",
-  paid: "Paid",
-  iap: "In-app purchases",
-  trial: "Free trial",
-  ads: "Contains ads",
-  root: "Uses root",
-  "source-available": "Source-available",
-  "closed-source": "Closed source",
-  archived: "Archived",
-};
 
 /**
  * The words on the sheet's main button, in two parts: what a tap does, and
@@ -597,7 +585,7 @@ export function SheetContent({ entry }: { entry: Entry }) {
       <section class="sheet-section">
         {chips.length > 0 && (
           <p class="sheet-terms">
-            {chips.map((chip) => <span key={chip.key} class={`fchip fchip-${chip.tone}`} title={chip.title}>{chip.key === "paid" ? pricingLabel(entry) : chip.text}</span>)}
+            {chips.map((chip) => <span key={chip.key} class={`fchip fchip-${chip.tone}`} title={chip.title}>{chip.text}</span>)}
           </p>
         )}
         {warning && (

@@ -20,7 +20,7 @@ import { ABILITIES, abilityLabel, answerOf, choiceLabel, declaredWords, ownPermi
 import { isBareLicense, licenseTerms, ownerLabel, repositoryOwner } from "./fact-tokens.ts";
 import { antiFeatureMeaning, antiFeatureName, downloadSortOrigin, type SortId } from "./filters.ts";
 import { originName, type Entry, type Model } from "./model.ts";
-import { type DownloadOrigin, type DownloadStat, type IndexFacts, type Openness, type Origin, type Pricing, type Sourced } from "./schema.ts";
+import { type DownloadOrigin, type DownloadStat, type IndexFacts, type ListingTag, type Openness, type Origin, type Pricing, type Sourced } from "./schema.ts";
 
 export type Tone = "neutral" | "good" | "caution" | "alert" | "place";
 
@@ -62,6 +62,19 @@ const PRICING_LABEL: Record<Pricing, string> = {
   paid: "Paid",
   iap: "In-app purchases",
   trial: "Free trial",
+};
+
+/** What a list's own tags are called. */
+export const TAG_LABELS: Record<ListingTag, string> = {
+  recommended: "Recommended",
+  paid: "Paid",
+  iap: "In-app purchases",
+  trial: "Free trial",
+  ads: "Contains ads",
+  root: "Uses root",
+  "source-available": "Source-available",
+  "closed-source": "Closed source",
+  archived: "Archived",
 };
 
 /** An anti-feature's name: the defining index's, in sentence case; the bare key when the catalog does not define it. */
@@ -181,7 +194,7 @@ export function allChips(model: Model, entry: Entry): Chip[] {
 export function sheetChips(entry: Entry): Chip[] {
   const offline: Chip = { key: "no-internet", text: "No internet permission", tone: "good" };
   return [
-    ...termChips(entry),
+    ...termChips(entry).map((chip) => (chip.key === "paid" ? { ...chip, text: pricingLabel(entry) } : chip)),
     ...(answerOf(entry, "no-internet") === "yes" ? [offline] : []),
     ...(entry.releasedAt !== null ? [{ key: "released", text: `Updated ${formatDate(entry.releasedAt)}`, tone: "neutral" } as const] : []),
   ];

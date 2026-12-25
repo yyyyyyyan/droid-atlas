@@ -24,9 +24,10 @@ import type { App, Catalog, Category, Region } from "../../schema/catalog.ts";
 import type { AtlasPart, GithubPart, IconRecord, IndexPart, Manifest, PackagesPart, SourcePart } from "../../schema/parts.ts";
 import { ABILITIES, abilityTitle, choiceLabel, PLACE_LABELS, QUESTION, readPackages, type AbilityId } from "../src/catalog/abilities.ts";
 import { RENAMED_CATEGORIES } from "../src/catalog/former.ts";
+import { cautionsFor } from "../src/catalog/cautions.ts";
 import { iconOwner, iconSourceWords } from "../src/catalog/credits.ts";
 import { abilityNote, buildVocabulary, EMPTY_QUERY, offeredAbilities, runQuery } from "../src/catalog/filters.ts";
-import { buildModel } from "../src/catalog/model.ts";
+import { buildModel, type Model } from "../src/catalog/model.ts";
 import { compareText, fold, licenseName, monogram, plural } from "../src/lib/format.ts";
 import { actionsFor, isResource, LINK_FORMS, safeWebUrl } from "../src/links.ts";
 import { PRODUCT_DESCRIPTION, PRODUCT_NAME } from "../src/product.ts";
@@ -62,7 +63,8 @@ export interface EntryPage {
 
 const DESCRIPTION_LENGTH = 200;
 const HEAD = /<!--head-->[\s\S]*?<!--\/head-->/;
-const NO_SCRIPT = /<!--regions-->[\s\S]*?<!--\/regions-->/;
+const REGIONS = /<!--regions-->[\s\S]*?<!--\/regions-->/;
+const NO_SCRIPT = /\s*<noscript>[\s\S]*?<\/noscript>/;
 const TITLE = /<title>[\s\S]*?<\/title>/;
 const DESCRIPTION = /<meta name="description" content="[^"]*">/;
 
@@ -99,11 +101,15 @@ const MARK = readFileSync(new URL("../icons/d1-mark-dark.svg", import.meta.url),
   .replace(/^[\s\S]*?<svg[^>]*>|<\/svg>\s*$/g, "").replace(/ fill="[^"]*"/g, "");
 const TO_MAP = `<a class="icon-btn" href="./#/" aria-label="${escape(PRODUCT_NAME)}, the map"><span class="mark" aria-hidden="true"><svg viewBox="136 104 256 304" focusable="false">${MARK}</svg></span></a>`;
 
+/** For a reader without script, after the text the page has. */
+const SCRIPT_ADDS = '<noscript><p class="entry-script">JavaScript adds search, filters and full details.</p></noscript>';
+
 /** The page in the app's own frame: the header where the app draws it, in the color of a category's or region's place, then `content`. */
 function view(region: string | null, over: string | null, name: string, sub: string | null, content: string): string {
   return `<main id="entry" class="main entry"><div class="view view-list place${region === null ? "" : ` has-region" data-tone="${escape(region)}`}">
 <header class="place-head">${TO_MAP}<div class="head-main">${over ? `<p class="overline">${over}</p>` : ""}${name}</div>${sub ? `<p class="head-sub">${sub}</p>` : ""}</header>
 ${content}
+${SCRIPT_ADDS}
 </div></main>`;
 }
 
@@ -142,6 +148,7 @@ export function statementOf(app: App, source: Pick<EntrySource, "catalog" | "att
 }
 
 interface Places {
+  model: Model;
   regions: Map<string, Region>;
   categories: Map<string, Category>;
   /** The apps of each category that has any, by name. */
@@ -151,9 +158,8 @@ interface Places {
 }
 
 /** Asked of the app's own model and filters, so that a page counts and says what the list it opens does. */
-function abilitiesOf({ catalog, packages }: EntrySource): Places["abilities"] {
-  if (packages === null) return new Map();
-  const model = buildModel(catalog, 0, packages);
+function abilitiesOf(model: Model): Places["abilities"] {
+  if (!model.abilities) return new Map();
   const vocabulary = buildVocabulary(model);
   const scope = model.entries.filter((entry) => !entry.resource);
   return new Map(offeredAbilities(model, vocabulary).map((id) => {
@@ -167,11 +173,13 @@ function placesOf(source: EntrySource): Places {
   const held = new Map<string, App[]>();
   const named = catalog.apps.map((app) => ({ app, key: fold(app.name) })).sort((a, b) => compareText(a.key, b.key) || compareText(a.app.id, b.app.id));
   for (const { app } of named) held.set(app.category, [...(held.get(app.category) ?? []), app]);
+  const model = buildModel(catalog, 0, source.packages);
   return {
+    model,
     regions: new Map(catalog.regions.map((region) => [region.id, region])),
     categories: new Map(catalog.categories.map((category) => [category.id, category])),
     held,
-    abilities: abilitiesOf(source),
+    abilities: abilitiesOf(model),
   };
 }
 
@@ -181,6 +189,18 @@ const regionPath = (id: string): string => `region/${encodeURIComponent(id)}`;
 
 function counted(apps: readonly App[]): string {
   return apps.every(isResource) ? plural(apps.length, "link", "links") : plural(apps.length, "app", "apps");
+}
+
+/** What the app's details caution about, before the links. The reason an index gives is that index's text, and is left to the app. */
+function cautionParts(app: App, model: Model): { head: string; lines: string } {
+  const entry = model.byId.get(app.id);
+  if (!entry) return { head: "", lines: "" };
+  const { badges, warning, lines } = cautionsFor(model, entry);
+  return {
+    head: (badges.length ? `<p class="sheet-terms">${badges.map(({ text, tone }) => `<span class="fchip fchip-${tone}">${escape(text)}</span>`).join("")}</p>` : "")
+      + (warning ? `<p class="sheet-warning" role="note">${escape(warning)}</p>` : ""),
+    lines: lines.length ? `<dl class="facts">${lines.map(({ label, value, sources }) => `<div class="fact"><dt>${escape(label)}</dt><dd class="fact-line fact-caution has-source"><span class="fact-value" dir="auto">${escape(value)}</span><span class="fact-source">${escape(sources.join(", "))}</span></dd></div>`).join("")}</dl>` : "",
+  };
 }
 
 function appPage(app: App, source: EntrySource, places: Places): EntryPage {
@@ -195,12 +215,13 @@ function appPage(app: App, source: EntrySource, places: Places): EntryPage {
   /* What a catalog calls a link or a store's variant is that catalog's text: the links it adds are left to the app, and a variant is told by its package. */
   const plain = { ...app, channels: app.channels.map((channel) => ({ ...channel, variant: null })) };
   const links = actionsFor(plain, "desktop", false).filter((action) => action.webHref && !action.stale && !action.id.startsWith("extra-"));
+  const { head, lines } = cautionParts(app, places.model);
   const picture = icon
     ? `<span class="ico has-img"><img src="./data/${icon}" alt="" width="56" height="56"></span>`
     : resource ? "" : `<span class="ico is-mono"><span class="mono" aria-hidden="true">${escape(monogram(app.name))}</span></span>`;
   const content = `<article>
 <header class="sheet-head">${picture}<div class="sheet-title"><h1 dir="auto">${escape(app.name)}</h1>${author ? `<p class="sheet-meta" dir="auto">${escape(author)}</p>` : ""}</div></header>
-${statement ? `<div class="sheet-section"><p class="sheet-summary" dir="auto">${escape(statement.text)}</p><p class="credit">${statement.credit}</p></div>` : ""}
+${statement || head || lines ? `<div class="sheet-section">${head}${statement ? `<p class="sheet-summary" dir="auto">${escape(statement.text)}</p><p class="credit">${statement.credit}</p>` : ""}${lines}</div>` : ""}
 ${links.length ? `<div class="sheet-section"><h2 class="overline">Links</h2><ul class="entry-list">${links.map((action) => `<li>${outside(action.webHref, action.label)}${action.detail ? ` <span dir="ltr">${escape(action.detail)}</span>` : ""}</li>`).join("")}</ul></div>` : ""}
 ${record ? `<p class="credit">Icon: ${escape(iconOwner(record.author))} · ${escape(iconSourceWords(record.rule))} · ${record.license === "not stated" ? "no license stated" : escape(licenseName(record.license))}</p>` : ""}
 </article>`;
@@ -405,7 +426,7 @@ function homePage(template: string, regions: readonly Region[], site: string | n
   const list = regions.map((region) => `<li>${link(`./${regionPath(region.id)}`, region.name)}</li>`).join("");
   const tags = headTags({ title: PRODUCT_NAME, description: PRODUCT_DESCRIPTION, path: "", alt: PRODUCT_NAME, trail: [], card }, site);
   const html = put(template, HEAD, `<!--head-->\n  ${tags}\n  <!--/head-->`);
-  return put(html, NO_SCRIPT, `<!--regions--><ul class="entry-list">${list}</ul><!--/regions-->`);
+  return put(html, REGIONS, `<!--regions--><ul class="entry-list">${list}</ul><!--/regions-->`);
 }
 
 /**
@@ -417,7 +438,7 @@ export function notFoundPage(template: string, site: string | null): string {
   const root = site ? new URL(site).pathname : "/";
   let html = put(template, TITLE, `<title>${escape(titled("Not found"))}</title>`);
   html = put(put(html, HEAD, '<meta name="robots" content="noindex">'), NO_SCRIPT, "");
-  html = html.replace(/\s*<script type="module"[^>]*><\/script>/g, "").replace(/\s*<noscript>[\s\S]*?<\/noscript>/, "");
+  html = html.replace(/\s*<script type="module"[^>]*><\/script>/g, "");
   html = html.replace('<div id="app"></div>', '<main class="status"><div class="status-inner"><h1 class="status-title">Not found</h1><div class="status-actions"><a class="btn" href="./#/">Back to the map</a></div></div></main>');
   return html.replaceAll('="./', () => `="${root}`);
 }
