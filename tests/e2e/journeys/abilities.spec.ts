@@ -489,6 +489,20 @@ test("over a list the regions count what each would show, and a category's butto
   }
 });
 
+test("the line over the list names the order in force: a search by its match, a chosen order by its name", async ({ page }) => {
+  const [token] = ABILITY_TOKENS.filter((one) => holding(one).length > 0);
+  needs(token !== undefined, "ability");
+  if (!token) return;
+  const word = holding(token)[0]?.name.split(/\s+/).at(-1) ?? "";
+  const line = page.getByRole("main").locator("p.sort-note");
+  await launch(page, `#/all?q=${encodeURIComponent(word)}&f=${token}`);
+  await expect(line).toHaveText("Best match first");
+  for (const [sort, words] of [["name", "By name"], ["stars", "By GitHub stars"], ["added", "Recently added first"]] as const) {
+    await launch(page, `#/all?f=${token}&sort=${sort}`);
+    await expect(line).toHaveText(words);
+  }
+});
+
 test("a pinned question stands in Saved too, where kept things are looked for, and leads to its apps", async ({ page }) => {
   needs(holding("no-camera").length > 0, "app that never asks for the camera");
   await launch(page, "#/saved");
