@@ -31,6 +31,10 @@ function searchHash(text: string, filters: string[]): string {
   return `#/search${query ? `?${query}` : ""}`;
 }
 
+function expectedCount(text: string, filters: string[]): string {
+  return filteredCount(build, matchingApps(build, text, filters));
+}
+
 const CASES: { text: string; filters: string[] }[] = [
   { text: "", filters: ["shizuku"] },
   { text: "", filters: ["shizuku", "no-internet"] },
@@ -56,9 +60,8 @@ test.describe("counts match an independent count from the catalog parts", () => 
     const label = `${text ? `“${text}”` : "no text"} + [${filters.join(", ")}]`;
     test(label, async ({ page }) => {
       requireShape(filters.every(isOffered), `entry for every token of ${filters.join(", ")}`);
-      const expected = filteredCount(build, matchingApps(build, text, filters));
       await launch(page, searchHash(text, filters));
-      await expect(countStatus(page)).toHaveText(new RegExp(`^${escapeRegExp(expected)}$`));
+      await expect(countStatus(page)).toHaveText(expectedCount(text, filters));
     });
   }
 
@@ -252,8 +255,7 @@ test("filters chosen in the panel combine, and the panel's option counts are wha
   }
   await panel.getByRole("button", { name: /^(Show \d+ entr|No entries match)/ }).click();
   await expect(panel).toBeHidden();
-  const expected = countMatches(build, "", ["shizuku", "no-internet"]);
-  await expect(countStatus(page)).toHaveText(new RegExp(`^${expected} of `));
+  await expect(countStatus(page)).toHaveText(expectedCount("", ["shizuku", "no-internet"]));
 });
 
 test("typing and a filter, then the field's clear and the filter's chip, reset to the whole catalog without adding history; nothing else offers to clear", async ({ page }) => {
@@ -268,7 +270,7 @@ test("typing and a filter, then the field's clear and the filter's chip, reset t
   await expect(page).toHaveURL(/&f=/);
   const token = new URLSearchParams(hashOf(page).split("?")[1]).get("f") ?? "";
   await page.keyboard.press("Escape");
-  await expect(countStatus(page)).toHaveText(new RegExp(`^${countMatches(build, word, [token])} of `));
+  await expect(countStatus(page)).toHaveText(expectedCount(word, [token]));
   await expect(page.getByRole("button", { name: "Clear", exact: true }), "one way to clear the text: the field's own").toHaveCount(0);
   await expect(page.getByRole("button", { name: /^Remove search text/ })).toHaveCount(0);
   await page.getByRole("button", { name: "Clear search", exact: true }).click();
@@ -284,7 +286,7 @@ test("typing and a filter, then the field's clear and the filter's chip, reset t
 test("a token the catalog no longer has is dropped from the URL rather than matching nothing", async ({ page }) => {
   const lens = biggestLens();
   await launch(page, `#/search?f=${lens.key},no-such-token`);
-  await expect(countStatus(page)).toHaveText(new RegExp(`^${countMatches(build, "", [lens.key])} of `));
+  await expect(countStatus(page)).toHaveText(expectedCount("", [lens.key]));
 });
 
 test("a pinned query is kept on the device, survives reload and reapplies the query", async ({ page }) => {
