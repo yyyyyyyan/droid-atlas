@@ -11,6 +11,7 @@ import { expect, test } from "@playwright/test";
 import { loadBuild } from "../lib/catalog.ts";
 import { SYNTHETIC } from "../lib/pick.ts";
 import { cacheDir } from "./audit-config.ts";
+import { expectedFdroidDownloads } from "./fdroid-downloads.ts";
 
 const build = loadBuild();
 const dir = cacheDir();
@@ -44,27 +45,15 @@ test("every figure has its origin, a period of whole days, and at least one down
   expect(problems).toEqual([]);
 });
 
-test("F-Droid figures are the APK hits in the cached weekly files of the period, for the app's package", () => {
+test("F-Droid figures are the APK hits in the latest complete common cached weeks, for the app's package", () => {
   const metrics = join(dir ?? "", "downloads", "fdroid-metrics");
   const figures = Object.entries(build.fdroid.apps).map(([id, record]) => ({ id, pkg: record.facts.pkg, stat: statOf(record) }));
-  const period = figures.find((f) => f.stat)?.stat;
-  test.skip(!period, "this build has no F-Droid figures");
-  const hits = new Map<string, number>();
-  for (const name of existsSync(metrics) ? readdirSync(metrics) : []) {
-    const week = /^(http\d\d\.fdroid\.net)\.(\d{4}-\d{2}-\d{2})\.json$/.exec(name);
-    if (!week) continue;
-    const file = JSON.parse(readFileSync(join(metrics, name), "utf8")) as { firstProcessedDate: string; lastProcessedDate: string; paths: Record<string, { hits: number }> };
-    if (file.firstProcessedDate.slice(0, 10) < (period?.from ?? "") || file.lastProcessedDate.slice(0, 10) > (period?.to ?? "")) continue;
-    for (const [path, { hits: n }] of Object.entries(file.paths)) {
-      const pkg = /^\/(?:repo|archive)\/(.+)_\d+\.apk$/.exec(path)?.[1];
-      if (pkg) hits.set(pkg, (hits.get(pkg) ?? 0) + n);
-    }
-  }
+  const expected = expectedFdroidDownloads(metrics, build.version.generatedAt);
   const problems: string[] = [];
   for (const { id, pkg, stat } of figures) {
-    const expected = hits.get(pkg) ?? 0;
-    if ((stat?.count ?? 0) !== expected) problems.push(`${id} (${pkg}): figure ${stat?.count ?? "none"}, cached files ${expected}`);
-    if (stat && (stat.from !== period?.from || stat.to !== period?.to)) problems.push(`${id}: period ${stat.from}–${stat.to} differs from the build's ${period?.from}–${period?.to}`);
+    const count = expected?.hits.get(pkg) ?? 0;
+    if ((stat?.count ?? 0) !== count) problems.push(`${id} (${pkg}): figure ${stat?.count ?? "none"}, cached files ${count}`);
+    if (stat && (stat.from !== expected?.period.from || stat.to !== expected?.period.to)) problems.push(`${id}: period ${stat.from}–${stat.to} differs from the cached common weeks' ${expected?.period.from}–${expected?.period.to}`);
   }
   expect(problems).toEqual([]);
 });
